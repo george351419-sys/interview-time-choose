@@ -405,7 +405,7 @@ function dayStrength(p) {
   total += 3;
   if (SHENG[moonWX] === me || moonWX === me) support += 3;
   /* 日支、年支、时支 */
-  var others = [dzhiWX[p.dIdx % 12], dzhiWX[p.hZhi]];
+  var others = [dzhiWX[p.dIdx % 12], dzhiWX[p.yIdx % 12], dzhiWX[p.hZhi]];
   others.forEach(function (w) {
     total += 1.5;
     if (SHENG[w] === me || w === me) support += 1.5;

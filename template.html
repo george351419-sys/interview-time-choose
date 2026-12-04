@@ -708,7 +708,7 @@ function vLight(){
   var low = rows.filter(function(r){return r.score<T_MID;}).sort(byScore);
   var best = hot[0] || mid[0] || null;
   var role = ROLES.filter(function(r){return r.id===S.role;})[0];
-  var q = (best || rows[0]).qimen;
+  var q = (best || rows[0] || {}).qimen || {};
   var given = (S.timeMode==='fixed' || candCustom()) && rows.length;
   var gTitle = "";
   if (given) {
@@ -723,7 +723,7 @@ function vLight(){
   <div class="res-head">
     <div class="res-date">${rangeLabel()} · ${S.city||"基准120°"} · ${S.form==="remote"?"远程":"面对面"} · ${role.tag}${S.date < todayStr() ? " · 这一天已经过去" : ""}</div>
     <h1 class="res-title">${given ? gTitle : (best && best.score >= T_MID ? best.slot.name+" "+best.slot.t+"<br>"+(best.score >= T_HI ? "这一格最值得守。" : "是相对最好的一格。") : "没有明显的好格子，能挪就挪。")}</h1>
-    <p class="res-sub">${q.term}${q.yuan} · ${q.yinYang}${q.ju}局</p>
+    <p class="res-sub">${q.term ? q.term+q.yuan+" · "+q.yinYang+q.ju+"局" : ""}</p>
     <p class="w-line">权重 ${weightText()}<br>${S.form==="remote"?"远程，地利不计":"面对面，地利计入"}　·　${ROLE_WHY[S.role]}</p>
     ${noteBlock()}
   </div>
@@ -937,7 +937,7 @@ function drawCard(){
   ctx.fillText("面 试 择 时", 84, 132);
 
   ctx.fillStyle = "#1C1916"; ctx.font = "600 42px 'Noto Serif SC',serif";
-  ctx.fillText(dateShow.replace(/-/g," / "), 84, 216);
+  ctx.fillText(dateShow.replace(/-/g," / ") + "　" + weekDay(dateShow), 84, 216);
 
   ctx.fillStyle = "#93897D"; ctx.font = "24px 'Noto Serif SC',serif";
   ctx.fillText(role.tag + "　·　" + (S.city||"基准120°") + "　·　" + (S.form==="remote"?"远程":"面对面"), 84, 266);
@@ -1110,7 +1110,7 @@ function saveRecord(){
   var rec = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     savedAt: new Date().toISOString(),
-    date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role,
+    date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthHour: S.birthHour || "",
     best: { name: best.slot.name, t: best.slot.t, score: best.score, say: headline(best) },
@@ -1137,8 +1137,8 @@ function delRecord(id){
 function restoreRecord(id){
   var r = loadRecords().filter(function(x){ return x.id === id; })[0];
   if (!r) return;
-  S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
-  S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice();
+  S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
+  S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || "";
   S.birthDate = r.birthDate || ""; S.birthHour = r.birthHour || "";
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
