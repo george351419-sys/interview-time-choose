@@ -840,6 +840,7 @@ function scoreMoment(ms, lon, opts) {
   if (oN.indexOf("空亡") >= 0) hardAdj -= 3;
   if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 3;
   if (fanyin) hardAdj -= 5;
+  if (doorFanyin) hardAdj -= 3;
   if (mN.indexOf("入墓") >= 0) hardAdj -= 4;
   if (mine.jixing) hardAdj -= 4;
   if (other.jixing) hardAdj -= 2;
@@ -854,6 +855,9 @@ function scoreMoment(ms, lon, opts) {
   var zhishiPal = 0, _dk;
   for (_dk in q.doors) { if (q.doors[_dk] === q.fuDoor) { zhishiPal = +_dk; break; } }
   var jadeGirl = q.stemPalace["丁"] === zhishiPal;
+  /* 门反吟：值使门落对冲宫；门伏吟：值使门归旬首本宫 */
+  var doorFanyin = CHONG[q.fuPalace] === zhishiPal;
+  var doorFuyin = zhishiPal === q.fuPalace;
 
   var bias = opts.bias || 0;
   score += bias;
@@ -875,7 +879,7 @@ function scoreMoment(ms, lon, opts) {
       rel: relation(WUXING_OF[fuPal], WUXING_OF[myPal]),
       myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal],
       facts: {
-        fuyin: fuyin, fanyin: fanyin,
+        fuyin: fuyin, fanyin: fanyin, doorFuyin: doorFuyin, doorFanyin: doorFanyin,
         maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,

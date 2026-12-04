@@ -965,6 +965,7 @@ function scoreMoment(ms, lon, opts) {
   if (oN.indexOf("空亡") >= 0) hardAdj -= 3;
   if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 3;
   if (fanyin) hardAdj -= 5;
+  if (doorFanyin) hardAdj -= 3;
   if (mN.indexOf("入墓") >= 0) hardAdj -= 4;
   if (mine.jixing) hardAdj -= 4;
   if (other.jixing) hardAdj -= 2;
@@ -979,6 +980,9 @@ function scoreMoment(ms, lon, opts) {
   var zhishiPal = 0, _dk;
   for (_dk in q.doors) { if (q.doors[_dk] === q.fuDoor) { zhishiPal = +_dk; break; } }
   var jadeGirl = q.stemPalace["丁"] === zhishiPal;
+  /* 门反吟：值使门落对冲宫；门伏吟：值使门归旬首本宫 */
+  var doorFanyin = CHONG[q.fuPalace] === zhishiPal;
+  var doorFuyin = zhishiPal === q.fuPalace;
 
   var bias = opts.bias || 0;
   score += bias;
@@ -1000,7 +1004,7 @@ function scoreMoment(ms, lon, opts) {
       rel: relation(WUXING_OF[fuPal], WUXING_OF[myPal]),
       myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal],
       facts: {
-        fuyin: fuyin, fanyin: fanyin,
+        fuyin: fuyin, fanyin: fanyin, doorFuyin: doorFuyin, doorFanyin: doorFanyin,
         maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,
@@ -1204,7 +1208,7 @@ function cautions(r){
   if (nm.indexOf("空亡") >= 0) out.push("你这一宫逢空：临场容易发不上力，或对方临时改期。把要说的事压成一页，前五分钟讲完。");
   if (no.indexOf("空亡") >= 0) out.push("对方那一宫逢空：容易心不在焉、被别的事拉走。开场先确认一句「您现在时间够吗」。");
   if (nm.indexOf("伏吟") >= 0 || no.indexOf("伏吟") >= 0) out.push("伏吟局：一件事容易反复。别指望一次谈定，主动留一句「需要二面我随时可以」。");
-  if (fc0 && fc0.fanyin) out.push("反吟局：局面对冲，容易变卦、改口或来回拉扯。重大结论别在这一格拍板，会后留书面确认。");
+  if (fc0 && (fc0.fanyin || fc0.doorFanyin)) out.push("反吟局：局面对冲，容易变卦、改口或来回拉扯。重大结论别在这一格拍板，会后留书面确认。");
   if (fc0 && fc0.jixingMine) out.push("你这一宫击刑：容易自我较劲、被细节卡住。提前把最可能被追问的点演练一遍。");
   var _pats = ((fc0 && fc0.patsMine) || []).concat((fc0 && fc0.patsOther) || []);
   if (_pats.some(function(x){ return x.v === "凶"; })) out.push("盘面带凶格：口舌、文书或冲突上易翻车。材料核对两遍，措辞少用情绪词。");
@@ -1321,8 +1325,9 @@ function deepBlock(r){
 
   var fc = d.facts || {};
   var fbits = [];
-  if (fc.fuyin) fbits.push("伏吟局：事易反复");
-  if (fc.fanyin) fbits.push("反吟局：对冲，易生变故或变卦");
+  if (fc.fuyin || fc.doorFuyin) fbits.push("伏吟局：事易反复、原地踏步");
+  if (fc.fanyin) fbits.push("星反吟：天时/局势对冲，易生变故");
+  if (fc.doorFanyin) fbits.push("门反吟：行动/人事对冲，流程易反复");
   if (fc.jixingMine) fbits.push("你宫六仪击刑：内耗、受制、细节易卡");
   if (fc.jixingOther && !samePal) fbits.push("对方宫六仪击刑：其内部也有牵制");
   var allPats = (fc.patsMine || []).concat(fc.patsOther || []);
