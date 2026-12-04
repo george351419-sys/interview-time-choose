@@ -480,7 +480,8 @@ function qimenPan(p) {
   if (tianStars[2] === "天芮" || tianStars[2] === "天禽") tianStems[2] = earth[2] || tianStems[2];
 
   /* 日旬空亡 */
-  var dIdx60 = p.dIdx;
+  /* 时家奇门 论 时空亡：以「时干支」所在之旬定空亡（旧版误用日旬，与排盘图不符） */
+  var dIdx60 = hGZ;
   var xunB = (dIdx60 - (dIdx60 % 10)) % 12;
   var kong = [ (xunB + 10) % 12, (xunB + 11) % 12 ];
 
@@ -1104,7 +1105,7 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[56,69], lead:[54,72], peer:[55,73], exec:[53,70], pay:[54,69], group:[53,72] };
+var TIER_CAL = { hr:[56,68], lead:[54,71], peer:[55,73], exec:[53,70], pay:[54,69], group:[53,73] };
 var T_HI = 72, T_MID = 54;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }

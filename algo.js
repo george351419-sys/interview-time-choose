@@ -355,7 +355,8 @@ function qimenPan(p) {
   if (tianStars[2] === "天芮" || tianStars[2] === "天禽") tianStems[2] = earth[2] || tianStems[2];
 
   /* 日旬空亡 */
-  var dIdx60 = p.dIdx;
+  /* 时家奇门 论 时空亡：以「时干支」所在之旬定空亡（旧版误用日旬，与排盘图不符） */
+  var dIdx60 = hGZ;
   var xunB = (dIdx60 - (dIdx60 % 10)) % 12;
   var kong = [ (xunB + 10) % 12, (xunB + 11) % 12 ];
 
