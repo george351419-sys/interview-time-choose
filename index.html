@@ -637,6 +637,8 @@ var JIXING = { "戊":3, "己":2, "庚":8, "辛":9, "壬":4, "癸":8 };
 var CHONG = { 1:9, 9:1, 2:8, 8:2, 3:7, 7:3, 4:6, 6:4, 5:2 };
 /* 驿马（三合局）：申子辰马寅(8)、寅午戌马申(2)、亥卯未马巳(4)、巳酉丑马亥(6) */
 var MA = { "申":8, "子":8, "辰":8, "寅":2, "午":2, "戌":2, "亥":4, "卯":4, "未":4, "巳":6, "酉":6, "丑":6 };
+/* 驿马地支（与上表同源，标注用）：申子辰→寅，寅午戌→申，亥卯未→巳，巳酉丑→亥 */
+var MA_ZHI = { "申":"寅", "子":"寅", "辰":"寅", "寅":"申", "午":"申", "戌":"申", "亥":"巳", "卯":"巳", "未":"巳", "巳":"亥", "酉":"亥", "丑":"亥" };
 var XUN_FULL = ["甲子","甲戌","甲申","甲午","甲辰","甲寅"];
 var DINGMA = { "甲子":"卯", "甲戌":"丑", "甲申":"亥", "甲午":"酉", "甲辰":"未", "甲寅":"巳" };
 /* 十二长生：阳干顺行、阴干逆行，锚点为各自长生支 */
@@ -1058,7 +1060,7 @@ function scoreMoment(ms, lon, opts) {
       myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal],
       facts: {
         fuyin: fuyin, fanyin: fanyin, doorFuyin: doorFuyin, doorFanyin: doorFanyin,
-        maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
+        maPal: maPal, maZhi: MA_ZHI[ZHI[p.hZhi]] || "", dingPal: dingPal, dingZhi: dingZhi,
         kongDayZhi: q.kongDayZhi,
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,
@@ -1111,19 +1113,26 @@ var TOPICS = [
   { id:"will", n:"意愿确认" }, { id:"pay", n:"薪资条件" }
 ];
 
-/* 时辰：面试常见时段，每格两小时 */
+/* 时辰：全天十二时辰，默认只勾辰到戌，可在表单里增删 */
 var SLOTS = [
+  { zhi:0,  name:"子时", t:"23:00–01:00", h:0  },
+  { zhi:1,  name:"丑时", t:"01:00–03:00", h:2  },
+  { zhi:2,  name:"寅时", t:"03:00–05:00", h:4  },
+  { zhi:3,  name:"卯时", t:"05:00–07:00", h:6  },
   { zhi:4,  name:"辰时", t:"07:00–09:00", h:8  },
   { zhi:5,  name:"巳时", t:"09:00–11:00", h:10 },
   { zhi:6,  name:"午时", t:"11:00–13:00", h:12 },
   { zhi:7,  name:"未时", t:"13:00–15:00", h:14 },
   { zhi:8,  name:"申时", t:"15:00–17:00", h:16 },
   { zhi:9,  name:"酉时", t:"17:00–19:00", h:18 },
-  { zhi:10, name:"戌时", t:"19:00–21:00", h:20 }
+  { zhi:10, name:"戌时", t:"19:00–21:00", h:20 },
+  { zhi:11, name:"亥时", t:"21:00–23:00", h:22 }
 ];
+/* 默认勾选：辰时到戌时（白天到晚间常见面试时段） */
+var DEFAULT_CAND = [4,5,6,7,8,9,10];
 
 var S = {
-  date:"", date2:"", city:"上海", lon:121.47, role:"lead", form:"remote", formTouched:false, mode:"free", cand:[], dir:"", noteTags:[],
+  date:"", date2:"", city:"上海", lon:121.47, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), dir:"", noteTags:[],
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthHour:"8", gender:"f", job:"money", topic:"cap"
 };
@@ -1136,7 +1145,10 @@ function toast(msg){
   _toastEl.textContent=msg; _toastEl.classList.add('on');
   clearTimeout(_toastTimer); _toastTimer=setTimeout(function(){ _toastEl.classList.remove('on'); },1800);
 }
-function cityLon(n){ for (var i=0;i<CITIES.length;i++) if (CITIES[i].n===n) return CITIES[i].lon; return 121.47; }
+function cityLon(n){ for (var i=0;i<CITIES.length;i++) if (CITIES[i].n===n) return CITIES[i].lon; return 120.0; }
+function resetCand(){ S.cand = DEFAULT_CAND.slice(); _dayCache = {}; render(true); }
+function clearCand(){ S.cand = []; _dayCache = {}; render(true); }
+function candCustom(){ var d = DEFAULT_CAND; if (S.cand.length !== d.length) return true; return S.cand.some(function(x,i){ return x !== d[i]; }); }
 function roleBias(id, h){
   if (id==="hr")   return h<12 ? 4 : -2;
   if (id==="lead") return h<12 ? -1 : 3;
@@ -1178,7 +1190,7 @@ function noteBlock(){
 
 var _dayCache = {};
 function evalDay(dateStr, lon, light){
-  var key = [dateStr, lon, light?1:0, S.form, S.role, S.job, S.topic, S.birthDate, S.birthHour, S.mode, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
+  var key = [dateStr, lon, light?1:0, S.form, S.role, S.job, S.topic, S.birthDate, S.birthHour, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
@@ -1192,10 +1204,8 @@ function evalDay(dateStr, lon, light){
   }
   S._prof = prof;
   var rows = [];
-  var list = SLOTS;
-  if (S.mode === "given" && S.cand.length) {
-    list = SLOTS.filter(function(x){ return S.cand.indexOf(x.zhi) >= 0; });
-  }
+  var picked = S.cand.length ? S.cand : DEFAULT_CAND;
+  var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
   for (var i=0;i<list.length;i++){
     var s = list[i];
     var ms = Date.UTC(y, m-1, d, s.h - 8, 30);
@@ -1274,7 +1284,10 @@ function cautions(r){
   var _pats = ((fc0 && fc0.patsMine) || []).concat((fc0 && fc0.patsOther) || []);
   if (_pats.some(function(x){ return x.v === "凶"; })) out.push("盘面带凶格：口舌、文书或冲突上易翻车。材料核对两遍，措辞少用情绪词。");
   if (_pats.some(function(x){ return x.v === "吉"; })) out.push("盘面带吉格：顺势推一把，把最想被记住的诉求放在前半段。");
-  if (fc0 && fc0.maPal) out.push("驿马临盘：事靠主动联络和跑动推进，跟进一步比等回复有效。");
+  if (fc0 && fc0.maPal && (fc0.maPal===r.detail.myPal || fc0.maPal===r.detail.fuPal)) {
+    var maTxt = fc0.maPal===r.detail.myPal ? "你这一宫临驿马" : "对方那一宫临驿马";
+    out.push(maTxt+"：事靠主动联络和跑动推进，跟进一步比等回复有效。");
+  }
   if (nm.indexOf("入墓") >= 0) out.push("你这一宫天盘入墓：表达容易绕，你讲清了他未必接住。少讲概念，多讲一个具体案例。");
   if (f["人和"] < 45) out.push("人和偏低、八门受制：通道不顺，别在会上争辩。分歧点记下来，会后补一封邮件。");
   var dropF = USE_FACTOR[S.role] || "";
@@ -1295,8 +1308,8 @@ function givenBlock(arr){
       '<div class="slot-tip"><span>'+pick(TIP[dom], S.city+r.slot.name)+'</span></div>'+
       '<div class="slot-tip note"><span>注意：'+cautions(r)[0]+'</span></div></div></div>';
   }).join("");
-  return '<div class="card tier"><div class="tier-hd"><span class="dot mid"></span><span class="tier-name">对方给的时段 · 按分数排</span><span class="tier-n">'+arr.length+' 格</span></div><div class="slot-list">'+items+'</div></div>'+
-    '<p class="hint" style="margin:10px 2px 0;">只在对方给的范围内排序，不为了更好的格子去谈判——排出来的每一格都附了盘面注意事项。</p>';
+  return '<div class="card tier"><div class="tier-hd"><span class="dot mid"></span><span class="tier-name">勾选的时段 · 按分数排</span><span class="tier-n">'+arr.length+' 格</span></div><div class="slot-list">'+items+'</div></div>'+
+    '<p class="hint" style="margin:10px 2px 0;">只在勾选的时段内排序；每一格都附了盘面注意事项。</p>';
 }
 
 
@@ -1396,8 +1409,8 @@ function deepBlock(r){
   if (fc.csMine) fbits.push("你日干「" + d.myStem + "」长生十二态：" + fc.csMine);
   if (fc.csOther) fbits.push("用神宫天盘干长生十二态：" + fc.csOther);
   if (fc.kongDayZhi && fc.kongDayZhi.length) fbits.push("日空亡：" + fc.kongDayZhi.map(function(i){ return ZHI[i]; }).join("、") + "（参考，不并入扣分）");
-  if (fc.maPal) fbits.push("驿马在 " + fc.maPal + " 宫（" + fc.maZhi + "），主动跑动之象");
-  if (fc.dingPal) fbits.push("丁马在 " + fc.dingPal + " 宫");
+  if (fc.maPal) fbits.push("驿马在 " + fc.maPal + " 宫（" + fc.maZhi + "），明面上的跑动、联络之象");
+  if (fc.dingPal) fbits.push("丁马（丁神）在 " + fc.dingPal + " 宫（" + fc.dingZhi + "），主暗动、消息来得快");
   if (fc.jadeGirl) fbits.push("玉女守门：流程中人或暗线相助");
   if (fbits.length) parts.push({k:"盘面结构", v: fbits.join("；")});
 
@@ -1461,8 +1474,8 @@ function render(stay){
 }
 
 function vInput(){
-  var cityOpts = CITIES.map(function(c){
-    return '<option '+(c.n===S.city?"selected":"")+'>'+c.n+'</option>';
+  var cityOpts = '<option value="" '+(S.city===""?"selected":"")+'>不填（按基准东经 120°）</option>' + CITIES.map(function(c){
+    return '<option value="'+c.n+'" '+(c.n===S.city?"selected":"")+'>'+c.n+'</option>';
   }).join("");
   var roleCards = ROLES.map(function(r){
     return '<div class="role '+(r.id===S.role?"on":"")+'" data-role="'+r.id+'">'+
@@ -1486,14 +1499,13 @@ function vInput(){
       ${S.date && S.date < todayStr() ? '<p class="err-tip">这一天已经过去，结果仅作回看对照。</p>' : ''}</div>
     <div class="field"><label class="field-lbl" for="f-date2">对方还给了另一天？（可选）</label>
       <input class="input" type="date" id="f-date2" value="${S.date2}"></div>
-    <div class="field"><label class="field-lbl">这一天的时段由谁来定</label>
-      <div class="seg"><div class="seg-item ${S.mode==='free'?'on':''}" data-mode="free">辰时到戌时，自己挑</div><div class="seg-item ${S.mode==='given'?'on':''}" data-mode="given">对方只给了几个</div></div>
-      ${S.mode==='given'
-        ? '<div class="chips">'+SLOTS.map(function(x){ return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</div>'; }).join('')+'</div><p class="hint">勾上对方给的时间段，只在这几个里排序。</p>'
-        : '<p class="hint">只算辰时（07:00）到戌时（21:00），不看半夜——面试很少约在子丑寅时。</p>'}
+    <div class="field"><label class="field-lbl">参与排序的时辰（默认辰到戌，可增删）</label>
+      <div class="chips">${SLOTS.map(function(x){ return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</div>'; }).join('')}</div>
+      <p class="hint">只在勾选的时辰里排序；半夜时段按需勾选。<span style="color:var(--red);cursor:pointer;" onclick="resetCand()">恢复辰戌</span>　·　<span style="color:var(--ink3);cursor:pointer;" onclick="clearCand()">清空</span></p>
     </div>
-    <div class="field"><label class="field-lbl" for="f-city">面试所在城市</label>
-      <select class="input" id="f-city">${cityOpts}</select></div>
+    <div class="field"><label class="field-lbl" for="f-city">面试所在城市（可选）</label>
+      <select class="input" id="f-city">${cityOpts}</select>
+      <p class="hint">城市只用于把真太阳时校准到当地经度；远程面试影响很小，留空按基准东经 120°。到场面试时方位另计。</p></div>
     <div class="field"><label class="field-lbl">${S.role==="pay"?"谈薪怎么谈":"面试形式"}</label>
       <div class="seg"><div class="seg-item ${S.form==='remote'?'on':''}" data-form="remote">${S.role==="pay"?"电话 / 线上":"远程视频"}</div><div class="seg-item ${S.form==='onsite'?'on':''}" data-form="onsite">${S.role==="pay"?"面对面坐谈":"面对面"}</div></div>
       <p class="hint">${S.role==="pay" ? (S.form==="remote" ? "线上谈薪，地利不计——没有空间压迫，靠话术和时机" : "面对面坐谈，地利算进来——场地与压场是真实优势") : FORM_TXT[S.form]}。六个要素的权重会跟着变。</p>
@@ -1541,19 +1553,19 @@ function vLight(){
   var best = hot[0] || mid[0] || null;
   var role = ROLES.filter(function(r){return r.id===S.role;})[0];
   var q = (best || rows[0]).qimen;
-  var given = S.mode === "given" && rows.length;
+  var given = candCustom() && rows.length;
   var gTitle = "";
   if (given) {
     var gBest = rows.slice().sort(byScore)[0];
     gTitle = gBest.score >= T_MID
-      ? gBest.slot.name+" "+gBest.slot.t+"<br>"+(rows.length > 1 ? "是对方给的这几个里，最该守的一格。" : "是对方给的唯一一格。")
-      : "对方给的这几个<br>没有明显好格，能调整就跟对方商量。";
+      ? gBest.slot.name+" "+gBest.slot.t+"<br>"+(rows.length > 1 ? "是勾选的这几格里，最该守的一格。" : "是勾选的唯一一格。")
+      : "勾选的这几个<br>没有明显好格，能调整就另选时段。";
   }
 
   return `
   <span class="back" onclick="go('#/input')">← 改条件</span>
   <div class="res-head">
-    <div class="res-date">${alt ? shortDate(S.date)+" 与 "+shortDate(S.date2)+" 二选一" : fmtDate(S.date)} · ${S.city} · ${S.form==="remote"?"远程":"面对面"} · ${role.tag}${S.date < todayStr() ? " · 这一天已经过去" : ""}</div>
+    <div class="res-date">${alt ? shortDate(S.date)+" 与 "+shortDate(S.date2)+" 二选一" : fmtDate(S.date)} · ${S.city||"基准120°"} · ${S.form==="remote"?"远程":"面对面"} · ${role.tag}${S.date < todayStr() ? " · 这一天已经过去" : ""}</div>
     <h1 class="res-title">${given ? gTitle : (best && best.score >= T_MID ? best.slot.name+" "+best.slot.t+"<br>"+(best.score >= T_HI ? (alt ? "是两天里最该守的一格。" : "这一格最值得守。") : "是这两天相对最好的一格。") : "这两天<br>没有明显的好格子，能挪就挪。")}</h1>
     <p class="res-sub">${q.term}${q.yuan} · ${q.yinYang}${q.ju}局</p>
     <p class="w-line">权重 ${weightText()}<br>${S.form==="remote"?"远程，地利不计":"面对面，地利计入"}　·　${ROLE_WHY[S.role]}</p>
@@ -1625,7 +1637,7 @@ function vResult(){
   var cmpHtml = compareBlock(false);
   var alt = (S._cmp && S._cmp.b.score > S._cmp.a.score) ? S._cmp.b : null;
   var rows = evalDay(alt ? S.date2 : S.date, S.lon, false).sort(byScore);
-  var given = S.mode === "given" && rows.length > 0;
+  var given = candCustom() && rows.length > 0;
   var top = given ? rows.slice(0, 7) : rows.slice(0, 3);
   var role = ROLES.filter(function(r){return r.id===S.role;})[0];
   var job = JOBS.filter(function(j){return j.id===S.job;})[0];
@@ -1660,8 +1672,8 @@ function vResult(){
   return `
   <span class="back" onclick="go('#/input')">← 改条件</span>
   <div class="res-head">
-    <div class="res-date">${alt ? shortDate(S.date)+" 与 "+shortDate(S.date2)+" 二选一" : fmtDate(S.date)} · ${S.city} · ${S.form==="remote"?"远程":"面对面"} · ${role.tag} · ${job.n}${S.date < todayStr() ? " · 这一天已经过去" : ""}</div>
-    <h1 class="res-title">${given ? (top[0].score < T_MID ? "对方给的这几个<br>没有明显好格，能跟对方商量就商量。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(rows.length > 1 ? "是对方给的这几个里，最该争的一格。" : "是对方给的唯一一格，只能在这一格里做足准备。")) : (top[0].score < T_MID ? "这一天<br>没有明显的好格子，能挪就挪。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(top[0].score >= T_HI ? (alt ? "是两天里最该守的一格。" : "是这一天最该守的一格。") : "是这一天相对最好的一格，但不算顺。"))}</h1>
+    <div class="res-date">${alt ? shortDate(S.date)+" 与 "+shortDate(S.date2)+" 二选一" : fmtDate(S.date)} · ${S.city||"基准120°"} · ${S.form==="remote"?"远程":"面对面"} · ${role.tag} · ${job.n}${S.date < todayStr() ? " · 这一天已经过去" : ""}</div>
+    <h1 class="res-title">${given ? (top[0].score < T_MID ? "勾选的这几个<br>没有明显好格，能调整就另选时段。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(rows.length > 1 ? "是勾选的这几格里，最该争的一格。" : "是勾选的唯一一格，只能在这一格里做足准备。")) : (top[0].score < T_MID ? "这一天<br>没有明显的好格子，能挪就挪。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(top[0].score >= T_HI ? (alt ? "是两天里最该守的一格。" : "是这一天最该守的一格。") : "是这一天相对最好的一格，但不算顺。"))}</h1>
     <p class="res-sub">${q.term}${q.yuan} · ${q.yinYang}${q.ju}局 ｜ 对方取用神：${USE_TXT[S.role] || "开门"}</p>
     <p class="w-line">权重 ${weightText()}<br>${FORM_TXT[S.form]}　·　${ROLE_WHY[S.role]}</p>
     ${noteBlock()}
@@ -1670,13 +1682,13 @@ function vResult(){
   ${cmpHtml}
   ${cards}
   <div class="card" style="padding:16px;margin-top:4px;">
-    <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">${given ? "你手上这几个时段" : "全天分布（辰时到戌时）"}</div>
+    <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">${given ? "勾选的时段" : "时段分布（默认辰到戌，可在表单增删）"}</div>
     ${rows.slice().sort(function(a,b){return a.slot.h-b.slot.h;}).map(function(r){
       return '<div class="bar-row"><span class="bar-lbl">'+r.slot.name+'</span><div class="bar-track"><div class="bar-fill '+(r.score>=T_HI?'hot':'')+'" style="width:'+r.score+'%"></div></div><span style="font-size:11px;color:var(--ink3);width:24px;text-align:right;">'+r.score+'</span></div>';
     }).join("")}
   </div>
   <div class="card" style="padding:16px;margin-top:12px;${given ? "display:none;" : ""}">
-    <div style="font-size:11px;color:var(--ink3);margin-bottom:7px;">对方只给首选这一格时</div>
+    <div style="font-size:11px;color:var(--ink3);margin-bottom:7px;">只守首选这一格时</div>
     <p style="font-size:13px;margin:0;color:var(--ink2);line-height:1.85;">${singleAdvice(top[0])}</p>
     ${S.lastSay ? '<button class="copy-link" onclick="copySay()">复制要发给 HR 的那句话 →</button>' : ''}
   </div>
@@ -1788,7 +1800,7 @@ function drawCard(){
   ctx.fillText(dateShow.replace(/-/g," / "), 84, 216);
 
   ctx.fillStyle = "#93897D"; ctx.font = "24px 'Noto Serif SC',serif";
-  ctx.fillText(role.tag + "　·　" + S.city + "　·　" + (S.form==="remote"?"远程":"面对面"), 84, 266);
+  ctx.fillText(role.tag + "　·　" + (S.city||"基准120°") + "　·　" + (S.form==="remote"?"远程":"面对面"), 84, 266);
 
   ctx.strokeStyle = "#E3DACB"; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(84,310); ctx.lineTo(W-84,310); ctx.stroke();
@@ -1892,12 +1904,6 @@ function bind(){
   document.querySelectorAll("[data-job]").forEach(function(el){
     el.onclick = function(){ S.job = el.dataset.job; render(true); };
   });
-  document.querySelectorAll("[data-mode]").forEach(function(el){
-    el.onclick = function(){
-      S.mode = el.dataset.mode;
-      _dayCache = {}; render(true);
-    };
-  });
   document.querySelectorAll("[data-note]").forEach(function(el){
     el.onclick = function(){
       var t = el.dataset.note, i = S.noteTags.indexOf(t);
@@ -1940,7 +1946,7 @@ function submitPro(){
   var ph = document.getElementById("p-hour");
   if (ph) S.birthHour = ph.value;
   if (!S.date) S.date = todayStr();
-  if (S.mode === "given" && !S.cand.length) { toast("请先勾选对方给的时间段"); return; }
+  if (!S.cand.length) { toast("请至少勾选一个参与排序的时辰"); return; }
   go("#/result");
 }
 

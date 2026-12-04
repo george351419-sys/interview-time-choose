@@ -481,6 +481,8 @@ var JIXING = { "戊":3, "己":2, "庚":8, "辛":9, "壬":4, "癸":8 };
 var CHONG = { 1:9, 9:1, 2:8, 8:2, 3:7, 7:3, 4:6, 6:4, 5:2 };
 /* 驿马（三合局）：申子辰马寅(8)、寅午戌马申(2)、亥卯未马巳(4)、巳酉丑马亥(6) */
 var MA = { "申":8, "子":8, "辰":8, "寅":2, "午":2, "戌":2, "亥":4, "卯":4, "未":4, "巳":6, "酉":6, "丑":6 };
+/* 驿马地支（与上表同源，标注用）：申子辰→寅，寅午戌→申，亥卯未→巳，巳酉丑→亥 */
+var MA_ZHI = { "申":"寅", "子":"寅", "辰":"寅", "寅":"申", "午":"申", "戌":"申", "亥":"巳", "卯":"巳", "未":"巳", "巳":"亥", "酉":"亥", "丑":"亥" };
 var XUN_FULL = ["甲子","甲戌","甲申","甲午","甲辰","甲寅"];
 var DINGMA = { "甲子":"卯", "甲戌":"丑", "甲申":"亥", "甲午":"酉", "甲辰":"未", "甲寅":"巳" };
 /* 十二长生：阳干顺行、阴干逆行，锚点为各自长生支 */
@@ -902,7 +904,7 @@ function scoreMoment(ms, lon, opts) {
       myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal],
       facts: {
         fuyin: fuyin, fanyin: fanyin, doorFuyin: doorFuyin, doorFanyin: doorFanyin,
-        maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
+        maPal: maPal, maZhi: MA_ZHI[ZHI[p.hZhi]] || "", dingPal: dingPal, dingZhi: dingZhi,
         kongDayZhi: q.kongDayZhi,
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,
