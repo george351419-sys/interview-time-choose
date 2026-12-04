@@ -280,8 +280,8 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[56,68], lead:[54,71], peer:[55,73], exec:[53,70], pay:[54,69], group:[53,73] };
-var T_HI = 72, T_MID = 54;
+var TIER_CAL = { hr:[54,67], lead:[53,70], peer:[54,72], exec:[52,69], pay:[53,68], group:[52,71] };
+var T_HI = 71, T_MID = 53;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
 
@@ -303,6 +303,7 @@ var RISK = {
 /* 盘面注意事项：把术语翻成面试里能做的动作 */
 function cautions(r){
   var out = [];
+  var fc0 = r.detail.facts || {};
   var mn = r.detail.mine, ot = r.detail.other;
   var nm = (mn.notes || []).join(","), no = (ot.notes || []).join(",");
   var f = mn.f, g = ot.f;
@@ -310,6 +311,12 @@ function cautions(r){
   if (nm.indexOf("空亡") >= 0) out.push("你这一宫逢空：临场容易发不上力，或对方临时改期。把要说的事压成一页，前五分钟讲完。");
   if (no.indexOf("空亡") >= 0) out.push("对方那一宫逢空：容易心不在焉、被别的事拉走。开场先确认一句「您现在时间够吗」。");
   if (nm.indexOf("伏吟") >= 0 || no.indexOf("伏吟") >= 0) out.push("伏吟局：一件事容易反复。别指望一次谈定，主动留一句「需要二面我随时可以」。");
+  if (fc0 && fc0.fanyin) out.push("反吟局：局面对冲，容易变卦、改口或来回拉扯。重大结论别在这一格拍板，会后留书面确认。");
+  if (fc0 && fc0.jixingMine) out.push("你这一宫击刑：容易自我较劲、被细节卡住。提前把最可能被追问的点演练一遍。");
+  var _pats = ((fc0 && fc0.patsMine) || []).concat((fc0 && fc0.patsOther) || []);
+  if (_pats.some(function(x){ return x.v === "凶"; })) out.push("盘面带凶格：口舌、文书或冲突上易翻车。材料核对两遍，措辞少用情绪词。");
+  if (_pats.some(function(x){ return x.v === "吉"; })) out.push("盘面带吉格：顺势推一把，把最想被记住的诉求放在前半段。");
+  if (fc0 && fc0.maPal) out.push("驿马临盘：事靠主动联络和跑动推进，跟进一步比等回复有效。");
   if (nm.indexOf("入墓") >= 0) out.push("你这一宫天盘入墓：表达容易绕，你讲清了他未必接住。少讲概念，多讲一个具体案例。");
   if (f["人和"] < 45) out.push("人和偏低、八门受制：通道不顺，别在会上争辩。分歧点记下来，会后补一封邮件。");
   var dropF = USE_FACTOR[S.role] || "";
@@ -419,6 +426,21 @@ function deepBlock(r){
     .filter(function(x,i,arr){ return arr.indexOf(x) === i; });
   parts.push({k:"动作", v:acts.join("；") });
 
+  var fc = d.facts || {};
+  var fbits = [];
+  if (fc.fuyin) fbits.push("伏吟局：事易反复");
+  if (fc.fanyin) fbits.push("反吟局：对冲，易生变故或变卦");
+  if (fc.jixingMine) fbits.push("你宫六仪击刑：内耗、受制、细节易卡");
+  if (fc.jixingOther && !samePal) fbits.push("对方宫六仪击刑：其内部也有牵制");
+  var allPats = (fc.patsMine || []).concat(fc.patsOther || []);
+  if (allPats.length) fbits.push(allPats.map(function(x){ return (x.v === "吉" ? "吉格 · " : "凶格 · ") + x.n; }).join("、"));
+  if (fc.csMine) fbits.push("你日干「" + d.myStem + "」长生十二态：" + fc.csMine);
+  if (fc.csOther) fbits.push("用神宫天盘干长生十二态：" + fc.csOther);
+  if (fc.maPal) fbits.push("驿马在 " + fc.maPal + " 宫（" + fc.maZhi + "），主动跑动之象");
+  if (fc.dingPal) fbits.push("丁马在 " + fc.dingPal + " 宫");
+  if (fc.jadeGirl) fbits.push("玉女守门：流程中人或暗线相助");
+  if (fbits.length) parts.push({k:"盘面结构", v: fbits.join("；")});
+
   var ns = mine.notes.concat(other.notes).filter(function(x,i,arr){ return arr.indexOf(x)===i; });
   if (ns.length) parts.push({k:"结构", v:"另外有 " + ns.join("、") + "，处理办法见上面「注意」那行。"});
 
@@ -507,7 +529,7 @@ function vHome(){
     </div>
   </div>
   <div class="foot">
-    <b>算法口径</b>：时家奇门转盘拆补法起局（北京时间定局），宫位按天时、地利、人和、神助、格局、周期六因子加权；八字用真太阳时（经度＋均时差），喜用取《穷通宝鉴》调候与旺衰扶抑分判。节气按太阳视黄经求解，与香港天文台 2026 年逐节气比对误差在 5 分钟内；交节前后两小时内的判定仍建议复核。<br><b>流派</b>：转盘拆补法、23 点换日，未并入置闰与阴盘，与其他排盘工具在格局细节上可能有差异。<br><b>范围</b>：内容仅作决策参考，不构成结果承诺。
+    <b>算法口径</b>：时家奇门转盘拆补法起局（北京时间定局），宫位按天时、地利、人和、神助、格局、周期六因子加权；八字用真太阳时（经度＋均时差），喜用取《穷通宝鉴》调候与旺衰扶抑分判。节气按太阳视黄经求解，与香港天文台 2026 年逐节气比对误差在 5 分钟内；交节前后两小时内的判定仍建议复核。<br><b>流派</b>：转盘拆补法、23 点换日，未并入置闰与阴盘，与其他排盘工具在格局细节上可能有差异。<br><b>已纳入要素</b>：六仪击刑、反吟/伏吟、六组经典格局（青龙返首、飞鸟跌穴、玉女守门、青龙逃走、白虎猖狂、朱雀投江、螣蛇妖娇）、十二长生、驿马与丁马。<br><b>八神口径</b>：古典派阳遁第五、六位作勾陈、朱雀，本工具按现代常见排盘统一显示白虎、玄武；二者同位异名，断事性质相同。<br><b>范围</b>：内容仅作决策参考，不构成结果承诺。
   </div>`;
 }
 

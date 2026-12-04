@@ -366,7 +366,8 @@ function qimenPan(p) {
     earth: earth, stemPalace: stemPalace,
     fuPalace: fuPalace, fuStar: fuStar, fuDoor: fuDoor,
     tianFuPalace: tianFuPalace, tianStars: tianStars, doors: doors, gods: gods,
-    xunStem: xunStem, tianStems: tianStems, tianStemsExtra: tianStemsExtra, qinPal: qinPal, kongZhi: kong
+    xunStem: xunStem, tianStems: tianStems, tianStemsExtra: tianStemsExtra, qinPal: qinPal, kongZhi: kong,
+    hGZ: hGZ, fuPalace: fuPalace
   };
 }
 
@@ -468,6 +469,39 @@ var MONTH_WX = ["水", "土", "木", "木", "土", "火", "火", "土", "金", "
 var TIAOHOU = {"甲":{"寅":{"g":["丙","癸"],"ji":[],"seg":[]},"卯":{"g":["庚","戊"],"ji":[],"seg":[]},"辰":{"g":["庚","壬"],"ji":[],"seg":[]},"巳":{"g":["癸","丁"],"ji":[],"seg":[]},"午":{"g":["癸","丁","庚"],"ji":[],"seg":[]},"未":{"g":["丁","庚"],"ji":[],"seg":[]},"申":{"g":["丁","庚"],"ji":["丁"],"seg":[]},"酉":{"g":["丁","丙","庚"],"ji":[],"seg":[]},"戌":{"g":["丁","癸"],"ji":[],"seg":[]},"亥":{"g":["庚","丁","丙"],"ji":["壬"],"seg":[]},"子":{"g":["丁","庚","丙"],"ji":[],"seg":[]},"丑":{"g":["庚","丁"],"ji":[],"seg":[]}},"乙":{"寅":{"g":["丙","癸"],"ji":[],"seg":[]},"卯":{"g":["丙","癸"],"ji":["庚"],"seg":[]},"辰":{"g":["癸","丙"],"ji":["己","庚"],"seg":[]},"巳":{"g":["癸"],"ji":[],"seg":[]},"午":{"g":[],"ji":["戊","己"],"seg":[{"label":"上半月","gans":["癸"],"raw":"上半月 癸"},{"label":"下半月","gans":["丙","癸"],"raw":"下半月 丙、癸"}]},"未":{"g":["癸","丙"],"ji":[],"seg":[]},"申":{"g":["丙","癸"],"ji":[],"seg":[]},"酉":{"g":["丙","癸"],"ji":[],"seg":[]},"戌":{"g":["癸","辛"],"ji":["戊","丙"],"seg":[]},"亥":{"g":["丙","戊"],"ji":[],"seg":[]},"子":{"g":["丙"],"ji":["癸"],"seg":[]},"丑":{"g":["丙"],"ji":[],"seg":[]}},"丙":{"寅":{"g":["壬","庚"],"ji":[],"seg":[]},"卯":{"g":["壬"],"ji":[],"seg":[]},"辰":{"g":["壬","甲"],"ji":[],"seg":[]},"巳":{"g":["壬","庚"],"ji":["戊"],"seg":[]},"午":{"g":["壬","庚"],"ji":[],"seg":[]},"未":{"g":["壬","庚"],"ji":[],"seg":[]},"申":{"g":["壬"],"ji":[],"seg":[]},"酉":{"g":["壬"],"ji":[],"seg":[]},"戌":{"g":["甲","壬"],"ji":[],"seg":[]},"亥":{"g":[],"ji":[],"seg":[]},"子":{"g":["壬","戊"],"ji":[],"seg":[]},"丑":{"g":["壬"],"ji":[],"seg":[]}},"丁":{"寅":{"g":["甲","庚"],"ji":[],"seg":[]},"卯":{"g":["庚","甲"],"ji":["乙"],"seg":[]},"辰":{"g":["甲","庚"],"ji":[],"seg":[]},"巳":{"g":["甲","庚"],"ji":["癸"],"seg":[]},"午":{"g":["庚","壬"],"ji":[],"seg":[]},"未":{"g":["甲","壬"],"ji":[],"seg":[]},"申":{"g":["甲","庚","丙"],"ji":[],"seg":[]},"酉":{"g":["甲","丙","庚"],"ji":[],"seg":[]},"戌":{"g":["甲","庚"],"ji":[],"seg":[]},"亥":{"g":["甲","庚"],"ji":[],"seg":[]},"子":{"g":["甲","庚"],"ji":[],"seg":[]},"丑":{"g":["甲","庚"],"ji":[],"seg":[]}},"戊":{"寅":{"g":["丙","甲","癸"],"ji":[],"seg":[]},"卯":{"g":["丙","甲","癸"],"ji":[],"seg":[]},"辰":{"g":["甲","丙","癸"],"ji":[],"seg":[]},"巳":{"g":["甲","丙","癸"],"ji":[],"seg":[]},"午":{"g":["壬","甲","丙"],"ji":[],"seg":[]},"未":{"g":["癸","丙","甲"],"ji":[],"seg":[]},"申":{"g":["丙","癸","甲"],"ji":[],"seg":[]},"酉":{"g":["丙","癸"],"ji":["甲"],"seg":[]},"戌":{"g":["甲","癸"],"ji":["丙"],"seg":[]},"亥":{"g":["甲","丙"],"ji":[],"seg":[]},"子":{"g":["丙","甲"],"ji":[],"seg":[]},"丑":{"g":["丙","甲"],"ji":[],"seg":[]}},"己":{"寅":{"g":["丙"],"ji":["壬"],"seg":[]},"卯":{"g":["甲","癸","丙"],"ji":["壬"],"seg":[]},"辰":{"g":["丙","癸","甲"],"ji":[],"seg":[]},"巳":{"g":["癸","丙"],"ji":[],"seg":[]},"午":{"g":["癸","丙"],"ji":[],"seg":[]},"未":{"g":["癸","丙"],"ji":[],"seg":[]},"申":{"g":["癸","丙","辛"],"ji":[],"seg":[]},"酉":{"g":["癸","丙","辛"],"ji":[],"seg":[]},"戌":{"g":["癸","丙","辛","甲"],"ji":[],"seg":[]},"亥":{"g":["丙","甲"],"ji":["戊","癸"],"seg":[]},"子":{"g":["丙","甲"],"ji":[],"seg":[]},"丑":{"g":["丙","甲"],"ji":[],"seg":[]}},"庚":{"寅":{"g":["丙","甲","丁"],"ji":[],"seg":[]},"卯":{"g":["丁","甲","庚"],"ji":["丁"],"seg":[]},"辰":{"g":["甲","丁"],"ji":["庚"],"seg":[]},"巳":{"g":["壬","戊","丙"],"ji":[],"seg":[]},"午":{"g":["壬","癸"],"ji":[],"seg":[]},"未":{"g":["丁","甲"],"ji":[],"seg":[]},"申":{"g":["丁","甲"],"ji":["壬","癸"],"seg":[]},"酉":{"g":["丁","甲","丙"],"ji":[],"seg":[]},"戌":{"g":["甲","壬"],"ji":[],"seg":[]},"亥":{"g":["丁","丙","甲"],"ji":[],"seg":[]},"子":{"g":["丁","甲","丙"],"ji":[],"seg":[]},"丑":{"g":["丙","丁","甲"],"ji":[],"seg":[]}},"辛":{"寅":{"g":["己","壬","庚"],"ji":["甲"],"seg":[]},"卯":{"g":["壬"],"ji":["戊","己"],"seg":[]},"辰":{"g":["壬","甲"],"ji":[],"seg":[]},"巳":{"g":["壬"],"ji":["丙"],"seg":[]},"午":{"g":["壬","己"],"ji":[],"seg":[]},"未":{"g":["壬","庚"],"ji":["戊"],"seg":[]},"申":{"g":["壬"],"ji":["癸"],"seg":[]},"酉":{"g":["壬"],"ji":[],"seg":[]},"戌":{"g":["壬","甲"],"ji":[],"seg":[]},"亥":{"g":["壬","丙"],"ji":[],"seg":[]},"子":{"g":["壬","丙"],"ji":["癸","戊"],"seg":[]},"丑":{"g":["丙","壬","戊","己"],"ji":[],"seg":[]}},"壬":{"寅":{"g":["庚","丙"],"ji":[],"seg":[]},"卯":{"g":["戊","辛","庚"],"ji":["丙"],"seg":[]},"辰":{"g":["甲","庚"],"ji":[],"seg":[]},"巳":{"g":["壬","辛","庚"],"ji":["癸"],"seg":[]},"午":{"g":["癸","庚"],"ji":[],"seg":[]},"未":{"g":["辛","甲","癸"],"ji":[],"seg":[]},"申":{"g":["戊","丁"],"ji":[],"seg":[]},"酉":{"g":["甲","庚"],"ji":["戊"],"seg":[]},"戌":{"g":["甲","丙"],"ji":[],"seg":[]},"亥":{"g":["戊","丙","庚"],"ji":[],"seg":[]},"子":{"g":["戊","丙"],"ji":[],"seg":[]},"丑":{"g":["丙"],"ji":[],"seg":[]}},"癸":{"寅":{"g":["辛","丙"],"ji":[],"seg":[]},"卯":{"g":["庚","辛"],"ji":[],"seg":[]},"辰":{"g":[],"ji":[],"seg":[{"label":"清明后","gans":["丙"],"raw":"清明后 丙"},{"label":"谷雨后","gans":["丙","辛","甲"],"raw":"谷雨后 丙、辛、甲"}]},"巳":{"g":["辛","庚"],"ji":["丁"],"seg":[]},"午":{"g":["庚","辛"],"ji":[],"seg":[]},"未":{"g":["庚","辛"],"ji":["丁"],"seg":[]},"申":{"g":["丁"],"ji":[],"seg":[]},"酉":{"g":["辛","丙"],"ji":[],"seg":[]},"戌":{"g":["辛","甲"],"ji":["戊"],"seg":[]},"亥":{"g":["庚","辛"],"ji":["丁"],"seg":[]},"子":{"g":["丙","辛"],"ji":["壬","癸"],"seg":[]},"丑":{"g":["丙","壬"],"ji":[],"seg":[]}}};
 var GAN_WX = { "甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土", "己": "土", "庚": "金", "辛": "金", "壬": "水", "癸": "水" };
 var PAL_ZHI = { 1: 0, 2: 7, 3: 3, 4: 5, 6: 10, 7: 9, 8: 1, 9: 6 };
+
+/* 六仪击刑宫：仪 → 刑宫（甲子戊刑震三、甲戌己刑坤二、甲申庚刑艮八、甲午辛刑离九、甲辰壬刑巽四、甲寅癸刑艮八） */
+var JIXING = { "戊":3, "己":2, "庚":8, "辛":9, "壬":4, "癸":8 };
+/* 六冲宫 */
+var CHONG = { 1:9, 9:1, 2:8, 8:2, 3:7, 7:3, 4:6, 6:4, 5:2 };
+/* 驿马（三合局）：申子辰马寅(8)、寅午戌马申(2)、亥卯未马巳(4)、巳酉丑马亥(6) */
+var MA = { "申":8, "子":8, "辰":8, "寅":2, "午":2, "戌":2, "亥":4, "卯":4, "未":4, "巳":6, "酉":6, "丑":6 };
+var XUN_FULL = ["甲子","甲戌","甲申","甲午","甲辰","甲寅"];
+var DINGMA = { "甲子":"卯", "甲戌":"丑", "甲申":"亥", "甲午":"酉", "甲辰":"未", "甲寅":"巳" };
+/* 十二长生：阳干顺行、阴干逆行，锚点为各自长生支 */
+var CS_ANCHOR = { "甲":["亥",0], "丙":["寅",0], "戊":["寅",0], "庚":["巳",0], "壬":["申",0],
+                  "乙":["午",1], "丁":["酉",1], "己":["酉",1], "辛":["子",1], "癸":["卯",1] };
+var CS_STAGE = ["长生","沐浴","冠带","临官","帝旺","衰","病","死","墓","绝","胎","养"];
+
+function twelveStage(stem, pal) {
+  var zi = PAL_ZHI[pal]; if (zi == null) return "";
+  var a = CS_ANCHOR[stem]; if (!a) return "";
+  var ai = ZHI.indexOf(a[0]);
+  var off = a[1] === 1 ? ((ai - zi + 12) % 12) : ((zi - ai + 12) % 12);
+  return CS_STAGE[off];
+}
+
+/* 经典格局：天盘干 + 地盘干 组合（吉格/凶格） */
+function palacePatterns(tg, eg) {
+  var out = [];
+  if (tg === "戊" && eg === "丙") out.push({ n:"青龙返首", v:"吉", t:"贵人相助、谋事易成" });
+  if (tg === "丙" && eg === "戊") out.push({ n:"飞鸟跌穴", v:"吉", t:"机遇临门、一举可得" });
+  if (tg === "乙" && eg === "辛") out.push({ n:"青龙逃走", v:"凶", t:"失脱被动、计划易落空" });
+  if (tg === "辛" && eg === "乙") out.push({ n:"白虎猖狂", v:"凶", t:"争斗冲突、易有伤损" });
+  if (tg === "丁" && eg === "癸") out.push({ n:"朱雀投江", v:"凶", t:"口舌文书受阻、消息失实" });
+  if (tg === "癸" && eg === "丁") out.push({ n:"螣蛇妖娇", v:"凶", t:"缠绕惊恐、反复难断" });
+  return out;
+}
 
 function monthStateScore(monthWX, srcWX) {
   if (monthWX === srcWX) return 100;
@@ -668,12 +702,18 @@ function palaceScore(q, p, pal, useWX, w) {
 
   var shen = GOD_JI[god] || 50;
 
-  /* 格局：三奇临宫与值符得使 */
+  /* 格局：三奇临宫、值符得使、经典吉/凶格 */
   var ge = 50, geNote = [];
   var tianGan = (q.tianStems || {})[pal] || "";
+  var earthGan = (q.earth || {})[pal] || "";
+  var pats = palacePatterns(tianGan, earthGan);
   if (tianGan === "乙" || tianGan === "丙" || tianGan === "丁") { ge += 12; geNote.push("三奇临宫"); }
   if (pal === q.tianFuPalace && (tianGan === "乙" || tianGan === "丙" || tianGan === "丁")) { ge += 8; geNote.push("值符得使"); }
-  if (ge > 92) ge = 92;
+  pats.forEach(function (pt) {
+    geNote.push(pt.n);
+    ge += (pt.v === "吉" ? 10 : -12);
+  });
+  if (ge > 92) ge = 92; if (ge < 10) ge = 10;
 
   /* 周期：旬空、入墓、伏吟 */
   var zhou = 62, zhouNote = [];
@@ -684,6 +724,8 @@ function palaceScore(q, p, pal, useWX, w) {
   /* 入墓（通行口诀：乙丙戊入乾戌、丁己庚入艮丑、辛壬入巽辰、癸入坤未），值为此地支索引 */
   var ruMu = { "乙":10, "丙":10, "戊":10, "丁":1, "己":1, "庚":1, "辛":4, "壬":4, "癸":7 };
   if (tianGan && ruMu[tianGan] === zhiIdx) { zhou -= 8; zhouNote.push("天盘入墓"); }
+  if (JIXING[tianGan] === pal) { zhou -= 8; zhouNote.push("六仪击刑"); }
+  var cs = twelveStage(tianGan, pal);
   if (zhou < 10) zhou = 10;
 
   if (!w) w = { "天时":0.25, "地利":0.25, "人和":0.25, "神助":0.10, "格局":0.10, "周期":0.05 };
@@ -692,7 +734,8 @@ function palaceScore(q, p, pal, useWX, w) {
     total: Math.round(total),
     f: { 天时: Math.round(tian), 地利: Math.round(di), 人和: Math.round(ren), 神助: Math.round(shen), 格局: Math.round(ge), 周期: Math.round(zhou) },
     star: star, door: door, god: god, gan: tianGan, notes: geNote.concat(zhouNote),
-    doorRel: doorRel, diParts: diParts
+    doorRel: doorRel, diParts: diParts, pats: pats, cs: cs,
+    jixing: JIXING[tianGan] === pal
   };
 }
 
@@ -786,14 +829,31 @@ function scoreMoment(ms, lon, opts) {
   else if (stemRel) relAdj = Math.round(relAdj * 0.6);
   score += relAdj;
 
-  /* 结构硬伤：空亡、伏吟、入墓直接扣，不参与加权 */
+  /* 盘面级结构：伏吟（值符归本宫）、反吟（值符落对冲宫） */
+  var fuyin = q.tianFuPalace === q.fuPalace;
+  var fanyin = CHONG[q.fuPalace] === q.tianFuPalace;
+
+  /* 结构硬伤：空亡、伏吟、反吟、入墓、击刑直接扣，不参与加权 */
   var hardAdj = 0;
   var mN = mine.notes.join(","), oN = other.notes.join(",");
   if (mN.indexOf("空亡") >= 0) hardAdj -= 6;
   if (oN.indexOf("空亡") >= 0) hardAdj -= 3;
   if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 3;
+  if (fanyin) hardAdj -= 5;
   if (mN.indexOf("入墓") >= 0) hardAdj -= 4;
+  if (mine.jixing) hardAdj -= 4;
+  if (other.jixing) hardAdj -= 2;
   score += hardAdj;
+
+  /* 马星：驿马按时支三合；丁马按日/时旬首 */
+  var maPal = MA[ZHI[p.hZhi]];
+  var xunHeadIdx = Math.floor(((q.hGZ || 0) % 60) / 10);
+  var dingZhi = DINGMA[XUN_FULL[xunHeadIdx]] || "";
+  var dingPal = dingZhi ? MA[dingZhi] : null;
+  /* 玉女守门：地盘丁临值使门落宫 */
+  var zhishiPal = 0, _dk;
+  for (_dk in q.doors) { if (q.doors[_dk] === q.fuDoor) { zhishiPal = +_dk; break; } }
+  var jadeGirl = q.stemPalace["丁"] === zhishiPal;
 
   var bias = opts.bias || 0;
   score += bias;
@@ -813,7 +873,15 @@ function scoreMoment(ms, lon, opts) {
       mine: mine, other: other, myPal: myPal, fuPal: fuPal, use: use, myStem: myStem,
       hourWX: MONTH_WX[p.hZhi], xiyong: opts.xiyong || null,
       rel: relation(WUXING_OF[fuPal], WUXING_OF[myPal]),
-      myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal]
+      myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal],
+      facts: {
+        fuyin: fuyin, fanyin: fanyin,
+        maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
+        jadeGirl: jadeGirl,
+        patsMine: mine.pats, patsOther: other.pats,
+        csMine: mine.cs, csOther: other.cs,
+        jixingMine: mine.jixing, jixingOther: other.jixing
+      }
     },
     calc: {
       w: w, mineTotal: mine.total, otherTotal: other.total,
