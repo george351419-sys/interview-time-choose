@@ -861,7 +861,7 @@ function scoreMoment(ms, lon, opts) {
   var mN = mine.notes.join(","), oN = other.notes.join(",");
   if (mN.indexOf("空亡") >= 0) hardAdj -= 6;
   if (oN.indexOf("空亡") >= 0) hardAdj -= 3;
-  if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 3;
+  if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 6;
   if (fanyin) hardAdj -= 5;
   if (doorFanyin) hardAdj -= 3;
   if (mN.indexOf("入墓") >= 0) hardAdj -= 4;
