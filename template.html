@@ -284,7 +284,7 @@ function noteBlock(){
 
 var _dayCache = {};
 function evalDay(dateStr, lon, light){
-  var key = [dateStr, lon, light?1:0, S.form, S.role, S.job, S.topic, S.birthDate, S.birthHour, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
+  var key = [dateStr, lon, light?1:0, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthHour, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
@@ -436,7 +436,7 @@ function givenBlock(arr){
     return '<div class="slot"><div class="slot-t">'+r.slot.name+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body"><div class="slot-say"><span>'+headline(r)+'</span></div>'+
       '<div class="slot-tip"><span>'+pick(TIP[dom], S.city+r.slot.name)+'</span></div>'+
-      '<div class="slot-tip note"><span>注意：'+cautions(r)[0]+'</span></div></div></div>';
+      '<div class="slot-tip note"><span>注意：'+(cautions(r)[0] || "盘面无明显硬伤，按准备好的顺序讲即可。")+'</span></div></div></div>';
   }).join("");
   return '<div class="card tier"><div class="tier-hd"><span class="dot mid"></span><span class="tier-name">勾选的时段 · 按分数排</span><span class="tier-n">'+arr.length+' 格</span></div><div class="slot-list">'+items+'</div></div>'+
     '<p class="hint" style="margin:10px 2px 0;">只在勾选的时段内排序；每一格都附了盘面注意事项。</p>';
@@ -746,7 +746,7 @@ function tierBlock(name, cls, arr){
 function byScore(a,b){ return b.score - a.score; }
 
 var WEEK = ["日","一","二","三","四","五","六"];
-function weekDay(s){ if (!s) return ""; var d = new Date(s+"T00:00:00Z"); return "周"+WEEK[d.getUTCDay()]; }
+function weekDay(s){ if (!s) return ""; var d = new Date(s+"T00:00:00Z"); var i = d.getUTCDay(); return isNaN(i) ? "" : "周"+WEEK[i]; }
 function shortDate(s){
   if (!s) return "";
   var a = s.split("-");
@@ -866,13 +866,13 @@ function copySay(){
 function copySummary(e){
   var rows = collectRows(false);
   if (!rows.length) return;
-  var top = rows[0], date = top.date || S.date, k = top.score >= 70 ? "hot" : "mid";
+  var top = rows[0], date = top.date || S.date, k = top.score >= T_HI ? "hot" : (top.score >= T_MID ? "mid" : "low");
   var txt = "【面试择时】" + fmtDate(date) + " " + top.slot.name + " " + top.slot.t + "（" + top.score + " 分）\n"
     + headline(top) + "\n"
     + "结论：" + pick(SAY[k], date + top.slot.name + "c") + "\n"
     + "风险：" + pick(RISK[k], date + top.slot.name + "r") + "\n"
     + "话术：我" + top.slot.t.split("–")[0] + "前后比较方便，您看会不会太赶？\n"
-    + "注意：" + cautions(top)[0] + "\n"
+    + "注意：" + (cautions(top)[0] || "按准备好的顺序讲，别临场加内容。") + "\n"
     + "—— 择时 · 面试时段";
   copyText(txt, e && e.target);
 }
@@ -1138,7 +1138,7 @@ function restoreRecord(id){
   var r = loadRecords().filter(function(x){ return x.id === id; })[0];
   if (!r) return;
   S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
-  S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || "";
+  S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
   S.birthDate = r.birthDate || ""; S.birthHour = r.birthHour || "";
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
@@ -1167,13 +1167,14 @@ function vHistory(){
         opts.map(function(o){ return '<option value="'+o[0]+'" '+(val===o[0]?"selected":"")+'>'+o[1]+'</option>'; }).join("") +
         '</select>';
     };
-    var rowsLine = r.rows.map(function(x){ return (x.date ? shortDate(x.date)+" " : "") + x.name+" "+x.score; }).join(" · ");
-    var d = new Date(r.savedAt);
-    var when = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    var rowsLine = (r.rows||[]).map(function(x){ return (x.date ? shortDate(x.date)+" " : "") + x.name+" "+x.score; }).join(" · ");
+    var d = new Date(r.savedAt || Date.now());
+    var when = isNaN(d.getTime()) ? "" : d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    var best = r.best || { name:"", t:"", score:"", say:"" };
     return `<div class="card hist-card">
       <div class="hist-meta">${when} 保存 · ${fmtDate(r.date)} · ${r.city||"基准120°"} · ${r.form==="remote"?"远程":"面对面"} · ${roleN(r.role)} · ${jobN(r.job)} · ${topicN(r.topic)}${(r.noteTags&&r.noteTags.length)?' · '+escapeHtml(r.noteTags.join("、")):""}</div>
-      <div class="hist-best">${r.best.name} ${r.best.t} <span>${r.best.score} 分</span></div>
-      <div class="hist-rows">备选：${escapeHtml(rowsLine)}<br>${escapeHtml(r.best.say)}</div>
+      <div class="hist-best">${best.name} ${best.t} <span>${best.score} 分</span></div>
+      <div class="hist-rows">备选：${escapeHtml(rowsLine)}<br>${escapeHtml(best.say)}</div>
       <div class="hist-fb">
         <label>判断准不准${fbSel("accurate", r.accurate)}</label>
         <label>最终结果${fbSel("passed", r.passed)}</label>
