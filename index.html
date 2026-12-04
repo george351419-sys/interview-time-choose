@@ -1132,7 +1132,7 @@ var SLOTS = [
 var DEFAULT_CAND = [4,5,6,7,8,9,10];
 
 var S = {
-  date:"", dateEnd:"", cands:[], city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
+  date:"", dateEnd:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthHour:"8", gender:"f", job:"money", topic:"cap"
 };
@@ -1150,6 +1150,7 @@ function resetCand(){ S.cand = DEFAULT_CAND.slice(); _dayCache = {}; render(true
 function clearCand(){ S.cand = []; _dayCache = {}; render(true); }
 function candCustom(){ var d = DEFAULT_CAND; if (S.cand.length !== d.length) return true; return S.cand.some(function(x,i){ return x !== d[i]; }); }
 function toggleCandOpen(){ S.candOpen = !S.candOpen; render(true); }
+function toggleAdv(el){ var b = el.parentElement.querySelector(".fold-body"); b.classList.toggle("on"); S.advOpen = b.classList.contains("on"); }
 function addCand(){
   var d = document.getElementById("c-date").value;
   var z = +document.getElementById("c-zhi").value;
@@ -1257,7 +1258,7 @@ function dateRangeDates(){
   return out;
 }
 function collectItems(){
-  if (S.cands && S.cands.length) return S.cands.map(function(c){ return { date: c.date, zhi: c.zhi }; });
+  if (S.timeMode === "fixed") return (S.cands||[]).map(function(c){ return { date: c.date, zhi: c.zhi }; });
   var items = [];
   dateRangeDates().forEach(function(ds){
     SLOTS.forEach(function(s){ if (S.cand.indexOf(s.zhi) >= 0) items.push({ date: ds, zhi: s.zhi }); });
@@ -1276,11 +1277,11 @@ function collectRows(light){
   return out.sort(byScore);
 }
 function rangeLabel(){
-  if (S.cands && S.cands.length) return "固定候选 " + S.cands.length + " 个时段";
+  if (S.timeMode === "fixed") return "固定候选 " + (S.cands||[]).length + " 个时段";
   if (S.dateEnd && S.dateEnd !== S.date) return shortDate(S.date) + " ～ " + shortDate(S.dateEnd);
   return fmtDate(S.date);
 }
-function multiDay(){ return (S.cands && S.cands.length) || (S.dateEnd && S.dateEnd !== S.date); }
+function multiDay(){ return S.timeMode === "fixed" || (S.dateEnd && S.dateEnd !== S.date); }
 
 /* 分档线来自全量标定：2026–2030 五年、每天 12 个时辰，按「阴阳遁+局数+时干支+日干+月支」
    去重后得 8640 个互不重复的时局（一年只有 4380 时辰，覆盖不到一半，五年才饱和）。
@@ -1536,63 +1537,77 @@ function vInput(){
   var noteChips = NOTE_RULES.map(function(r){
     return '<div class="chip '+(S.noteTags.indexOf(r.tag)>=0?'on':'')+'" data-note="'+r.tag+'">'+r.tag+'</div>';
   }).join("");
+
+  var slotChips = SLOTS.filter(function(x){ return S.candOpen || DEFAULT_CAND.indexOf(x.zhi)>=0; }).map(function(x){
+    return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</div>';
+  }).join("");
+  var zhiOpts = SLOTS.map(function(x){ return '<option value="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</option>'; }).join("");
+
+  var rangeBody =
+    '<div class="field"><label class="field-lbl" for="f-date">开始日期（默认今天）</label>'+
+      '<input class="input" type="date" id="f-date" value="'+S.date+'">'+
+      (S.date && S.date < todayStr() ? '<p class="err-tip">这一天已经过去，结果仅作回看对照。</p>' : '')+'</div>'+
+    '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（留空即只排当天）</label>'+
+      '<input class="input" type="date" id="f-dateEnd" value="'+S.dateEnd+'">'+
+      '<p class="hint">填了结束日期，就在起止之间每一天 × 勾选时辰跨天混排；留空只排开始这一天。</p></div>'+
+    '<div class="field"><label class="field-lbl">每天参与排序的时辰</label>'+
+      '<div class="chips">'+slotChips+'</div>'+
+      '<p class="hint">默认辰时（07:00）到戌时（21:00），半夜时段按需勾选。<span style="color:var(--red);cursor:pointer;" onclick="toggleCandOpen()">'+(S.candOpen?'收起':'自定义时段')+'</span>'+(S.candOpen?'　·　<span style="color:var(--red);cursor:pointer;" onclick="resetCand()">恢复辰戌</span>':'')+'</p></div>';
+
+  var fixedBody =
+    '<div class="field"><label class="field-lbl">固定候选时段（可跨不同天）</label>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
+        '<input class="input" type="date" id="c-date" value="'+todayStr()+'" style="flex:1;min-width:130px;">'+
+        '<select class="input" id="c-zhi" style="flex:1;min-width:110px;">'+zhiOpts+'</select>'+
+        '<button class="btn ghost" type="button" onclick="addCand()">添加</button>'+
+      '</div>'+
+      (S.cands.length
+        ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+' '+(s?s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
+        : '<p class="hint">逐条添加对方给的日期与时辰；只在这些候选里排序。</p>')+
+    '</div>';
   return `
   <h2 class="sect-title">面试择时</h2>
   <p class="sect-sub">填完直接出详细结果，生辰用于叠命局喜忌</p>
   <div class="form-card">
-    <div class="group-lbl">时间与地点</div>
-    <div class="field"><label class="field-lbl" for="f-date">开始日期（默认今天）</label>
-      <input class="input" type="date" id="f-date" value="${S.date}">
-      ${S.date && S.date < todayStr() ? '<p class="err-tip">这一天已经过去，结果仅作回看对照。</p>' : ''}</div>
-    <div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（可选，只排一天则留空）</label>
-      <input class="input" type="date" id="f-dateEnd" value="${S.dateEnd}">
-      <p class="hint">填了结束日期，就在起止之间每一天 × 勾选时辰里跨天混排；留空只排开始这一天。</p></div>
-    <div class="field"><label class="field-lbl">对方给了固定几个时段？（可选，可跨天）</label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input class="input" type="date" id="c-date" value="${todayStr()}" style="flex:1;min-width:130px;">
-        <select class="input" id="c-zhi" style="flex:1;min-width:110px;">${SLOTS.map(function(x){ return '<option value="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</option>'; }).join('')}</select>
-        <button class="btn ghost" type="button" onclick="addCand()">添加</button>
-      </div>
-      ${S.cands.length
-        ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+' '+(s?s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
-        : '<p class="hint">填了固定候选后，只在这些时段里排序，起止日期范围不再参与。</p>'}
+    <div class="group-lbl">时间安排</div>
+    <div class="seg">
+      <div class="seg-item ${S.timeMode==='range'?'on':''}" data-timemode="range">自己排时间</div>
+      <div class="seg-item ${S.timeMode==='fixed'?'on':''}" data-timemode="fixed">对方给固定时段</div>
     </div>
-    <div class="field"><label class="field-lbl">每天参与排序的时辰</label>
-      <div class="chips">${SLOTS.filter(function(x){ return S.candOpen || DEFAULT_CAND.indexOf(x.zhi)>=0; }).map(function(x){ return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</div>'; }).join('')}</div>
-      <p class="hint">默认辰时（07:00）到戌时（21:00），半夜时段按需勾选。<span style="color:var(--red);cursor:pointer;" onclick="toggleCandOpen()">${S.candOpen?'收起':'自定义时段'}</span>${S.candOpen?'　·　<span style="color:var(--red);cursor:pointer;" onclick="resetCand()">恢复辰戌</span>':''}</p>
-    </div>
-    <div class="field"><label class="field-lbl" for="f-city">面试城市（一般留空即可）</label>
-      <select class="input" id="f-city">${cityOpts}</select>
-      <p class="hint">仅用于按经度校准时辰交界（影响时柱与起局时辰），不参与方位地利；白天面试、不贴着时辰边界时，留空按基准东经 120° 即可。</p></div>
-    <div class="field"><label class="field-lbl">${S.role==="pay"?"谈薪怎么谈":"面试形式"}</label>
-      <div class="seg"><div class="seg-item ${S.form==='remote'?'on':''}" data-form="remote">${S.role==="pay"?"电话 / 线上":"远程视频"}</div><div class="seg-item ${S.form==='onsite'?'on':''}" data-form="onsite">${S.role==="pay"?"面对面坐谈":"面对面"}</div></div>
-      <p class="hint">${S.role==="pay" ? (S.form==="remote" ? "线上谈薪，地利不计——没有空间压迫，靠话术和时机" : "面对面坐谈，地利算进来——场地与压场是真实优势") : FORM_TXT[S.form]}。六个要素的权重会跟着变。</p>
-      ${S.form==="onsite" ? '<p class="hint" style="margin-top:10px;">面试地点在你的哪个方向？（以你现在所在地为原点，可选，占地利 25%）</p><div class="chips">'+["北","东北","东","东南","南","西南","西","西北"].map(function(x){ return '<div class="chip '+(S.dir===x?'on':'')+'" data-dir="'+x+'">'+x+'</div>'; }).join('')+'<div class="chip '+(S.dir===''?'on':'')+'" data-dir="">不填</div></div>' : ''}</div>
-  </div>
-  <div class="form-card">
-    <div class="group-lbl">这一面</div>
+    ${S.timeMode==='fixed' ? fixedBody : rangeBody}
     <div class="field"><label class="field-lbl">这一面主要是谁在面</label>
       <div class="roles" id="f-roles">${roleCards}</div></div>
-    <div class="field"><label class="field-lbl">岗位性质</label>
-      <div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
-    <div class="field"><label class="field-lbl">这一面主要谈什么</label>
-      <div class="seg">${TOPICS.map(function(t){return '<div class="seg-item '+(t.id===S.topic?'on':'')+'" data-topic="'+t.id+'">'+t.n+'</div>';}).join("")}</div></div>
-    <div class="field"><label class="field-lbl">这一轮具体怎么安排？（可多选）</label>
-      <div class="chips">${noteChips}</div>
-      <p class="hint">勾选这一轮的实际安排，系统据此调整六个要素的权重。</p></div>
   </div>
-  <div class="form-card">
-    <div class="group-lbl">个人生辰</div>
-    <div class="field"><label class="field-lbl" for="p-date">出生日期</label><input class="input" type="date" id="p-date" value="${S.birthDate}"></div>
-    <div class="field"><label class="field-lbl" for="p-hour">出生时辰</label><select class="input" id="p-hour">${hourOpts}</select>
-      <p class="hint">23 点后出生的选子时、日期填当天。只算喜用与旺衰。</p></div>
+  <div class="fold adv-fold ${S.advOpen?'on':''}">
+    <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置（城市 / 形式 / 岗位 / 议题 / 安排 / 生辰）</span><span>▾</span></div>
+    <div class="fold-body">
+      <div class="form-card" style="margin-top:12px;">
+        <div class="field"><label class="field-lbl" for="f-city">面试城市（一般留空即可）</label>
+          <select class="input" id="f-city">${cityOpts}</select>
+          <p class="hint">仅用于按经度校准时辰交界（影响时柱与起局时辰），不参与方位地利；白天面试、不贴着时辰边界时，留空按基准东经 120° 即可。</p></div>
+        <div class="field"><label class="field-lbl">${S.role==="pay"?"谈薪怎么谈":"面试形式"}</label>
+          <div class="seg"><div class="seg-item ${S.form==='remote'?'on':''}" data-form="remote">${S.role==="pay"?"电话 / 线上":"远程视频"}</div><div class="seg-item ${S.form==='onsite'?'on':''}" data-form="onsite">${S.role==="pay"?"面对面坐谈":"面对面"}</div></div>
+          <p class="hint">${S.role==="pay" ? (S.form==="remote" ? "线上谈薪，地利不计——没有空间压迫，靠话术和时机" : "面对面坐谈，地利算进来——场地与压场是真实优势") : FORM_TXT[S.form]}。六个要素的权重会跟着变。</p>
+          ${S.form==="onsite" ? '<p class="hint" style="margin-top:10px;">面试地点在你的哪个方向？（以你现在所在地为原点，可选，占地利 25%）</p><div class="chips">'+["北","东北","东","东南","南","西南","西","西北"].map(function(x){ return '<div class="chip '+(S.dir===x?'on':'')+'" data-dir="'+x+'">'+x+'</div>'; }).join('')+'<div class="chip '+(S.dir===''?'on':'')+'" data-dir="">不填</div></div>' : ''}</div>
+        <div class="field"><label class="field-lbl">岗位性质</label>
+          <div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
+        <div class="field"><label class="field-lbl">这一面主要谈什么</label>
+          <div class="seg">${TOPICS.map(function(t){return '<div class="seg-item '+(t.id===S.topic?'on':'')+'" data-topic="'+t.id+'">'+t.n+'</div>';}).join("")}</div></div>
+        <div class="field"><label class="field-lbl">这一轮具体怎么安排？（可多选）</label>
+          <div class="chips">${noteChips}</div>
+          <p class="hint">勾选这一轮的实际安排，系统据此调整六个要素的权重。</p></div>
+        <div class="field"><label class="field-lbl" for="p-date">出生日期</label><input class="input" type="date" id="p-date" value="${S.birthDate}"></div>
+        <div class="field"><label class="field-lbl" for="p-hour">出生时辰</label><select class="input" id="p-hour">${hourOpts}</select>
+          <p class="hint">23 点后出生的选子时、日期填当天。只算喜用与旺衰。</p></div>
+      </div>
+    </div>
   </div>
   <button class="btn red" onclick="submitPro()">出详细结果</button>
   <div class="fold" style="margin-top:22px;">
     <div class="fold-hd" onclick="fold(this)"><span>项目背景与设计原则</span><span>▾</span></div>
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。</p>
-      <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法（北京时间定局），四柱与八字喜用按真太阳时（经度＋均时差），节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
+      <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
       <p style="margin:0 0 8px;"><b>评分原则</b>：天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神）、格局、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
@@ -1609,7 +1624,7 @@ function vLight(){
   var best = hot[0] || mid[0] || null;
   var role = ROLES.filter(function(r){return r.id===S.role;})[0];
   var q = (best || rows[0]).qimen;
-  var given = ((S.cands && S.cands.length) || candCustom()) && rows.length;
+  var given = (S.timeMode==='fixed' || candCustom()) && rows.length;
   var gTitle = "";
   if (given) {
     var gBest = rows.slice().sort(byScore)[0];
@@ -1645,9 +1660,12 @@ function tierBlock(name, cls, arr){
 
 function byScore(a,b){ return b.score - a.score; }
 
+var WEEK = ["日","一","二","三","四","五","六"];
+function weekDay(s){ if (!s) return ""; var d = new Date(s+"T00:00:00Z"); return "周"+WEEK[d.getUTCDay()]; }
 function shortDate(s){
+  if (!s) return "";
   var a = s.split("-");
-  return Number(a[1]) + "/" + Number(a[2]);
+  return Number(a[1]) + "/" + Number(a[2]) + " " + weekDay(s);
 }
 
 function compareBlock(){ return ""; }
@@ -1677,7 +1695,7 @@ function vResult(){
   S.lon = cityLon(S.city);
   var rows = collectRows(false);
   if (!rows.length) return '<span class="back" onclick="go(\'#/input\')">← 改条件</span><div class="card" style="padding:22px;text-align:center;color:var(--ink3);">没有可排序的时段，请返回勾选时辰或添加固定候选。</div>';
-  var given = ((S.cands && S.cands.length) || candCustom()) && rows.length > 0;
+  var given = (S.timeMode==='fixed' || candCustom()) && rows.length > 0;
   var top = given ? rows.slice(0, 7) : rows.slice(0, 3);
   var role = ROLES.filter(function(r){return r.id===S.role;})[0];
   var job = JOBS.filter(function(j){return j.id===S.job;})[0];
@@ -1928,6 +1946,9 @@ function bind(){
   var ph = document.getElementById("p-hour");
   if (ph) ph.onchange = function(e){ S.birthHour = e.target.value; };
 
+  document.querySelectorAll("[data-timemode]").forEach(function(el){
+    el.onclick = function(){ S.timeMode = el.dataset.timemode; _dayCache = {}; render(true); };
+  });
   document.querySelectorAll("#f-roles .role").forEach(function(el){
     el.onclick = function(){
       S.role = el.dataset.role;
@@ -1983,7 +2004,8 @@ function submitPro(){
   var ph = document.getElementById("p-hour");
   if (ph) S.birthHour = ph.value;
   if (!S.date) S.date = todayStr();
-  if (!S.cands.length && !S.cand.length) { toast("请至少勾选一个参与排序的时辰，或添加固定候选时段"); return; }
+  if (S.timeMode === "fixed") { if (!S.cands.length) { toast("请至少添加一个固定候选时段"); return; } }
+  else if (!S.cand.length) { toast("请至少勾选一个参与排序的时辰"); return; }
   go("#/result");
 }
 
@@ -2003,7 +2025,7 @@ function saveRecord(){
   var rec = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     savedAt: new Date().toISOString(),
-    date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), city: S.city, form: S.form, role: S.role,
+    date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role,
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthHour: S.birthHour || "",
     best: { name: best.slot.name, t: best.slot.t, score: best.score, say: headline(best) },
@@ -2030,7 +2052,7 @@ function delRecord(id){
 function restoreRecord(id){
   var r = loadRecords().filter(function(x){ return x.id === id; })[0];
   if (!r) return;
-  S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.city = r.city || ""; S.form = r.form;
+  S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
   S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice();
   S.birthDate = r.birthDate || ""; S.birthHour = r.birthHour || "";
   S._savedId = null;
@@ -2095,7 +2117,7 @@ function todayStr(){
 function fmtDate(s){
   if (!s) return "";
   var a = s.split("-");
-  return a[0]+" 年 "+Number(a[1])+" 月 "+Number(a[2])+" 日";
+  return a[0]+" 年 "+Number(a[1])+" 月 "+Number(a[2])+" 日 "+weekDay(s);
 }
 
 window.addEventListener("hashchange", render);
