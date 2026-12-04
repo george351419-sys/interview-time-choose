@@ -1,0 +1,793 @@
+/* ==========================================================================
+   择时 · 核心算法
+   1) 天文：太阳视黄经、24 节气时刻、均时差、真太阳时
+   2) 命理：四柱排盘（真太阳时、立春分年、节气分月）
+   3) 奇门：时家奇门拆补法起局（阴阳遁、符头定三元、九星八门八神）
+   4) 评分：盘面生克 + 命局喜忌，输出 0–100
+   口径说明：奇门用北京时间定局（不按经度改局），八字用真太阳时。
+   ========================================================================== */
+
+/* ---------- 1. 天文基础 ---------- */
+
+function toJD(y, m, d, hh) {
+  var yy = y, mm = m;
+  if (mm <= 2) { yy -= 1; mm += 12; }
+  var A = Math.floor(yy / 100);
+  var B = 2 - A + Math.floor(A / 4);
+  return Math.floor(365.25 * (yy + 4716)) + Math.floor(30.6001 * (mm + 1)) + d + B - 1524.5 + (hh || 0) / 24;
+}
+
+function jdToParts(jd) {
+  var Z = Math.floor(jd + 0.5);
+  var F = jd + 0.5 - Z;
+  var A = Z;
+  if (Z >= 2299161) {
+    var alpha = Math.floor((Z - 1867216.25) / 36524.25);
+    A = Z + 1 + alpha - Math.floor(alpha / 4);
+  }
+  var B = A + 1524;
+  var C = Math.floor((B - 122.1) / 365.25);
+  var D = Math.floor(365.25 * C);
+  var E = Math.floor((B - D) / 30.6001);
+  var day = B - D - Math.floor(30.6001 * E);
+  var month = E < 14 ? E - 1 : E - 13;
+  var year = month > 2 ? C - 4716 : C - 4715;
+  var hh = F * 24;
+  return {
+    y: year, m: month, d: Math.floor(day),
+    h: Math.floor(hh), min: Math.floor((hh - Math.floor(hh)) * 60)
+  };
+}
+
+/* 太阳视黄经（度），Meeus 低精度，误差约 ±0.01°（≈15 分钟） */
+function sunLon(jd) {
+  var T = (jd - 2451545.0) / 36525;
+  var L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+  var M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+  var Mr = M * Math.PI / 180;
+  var C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(Mr)
+        + (0.019993 - 0.000101 * T) * Math.sin(2 * Mr)
+        + 0.000289 * Math.sin(3 * Mr);
+  var om = (125.04 - 1934.136 * T) * Math.PI / 180;
+  var lon = L0 + C - 0.00569 - 0.00478 * Math.sin(om);
+  return ((lon % 360) + 360) % 360;
+}
+
+var TERMS = [
+  { n: "小寒", deg: 285 }, { n: "大寒", deg: 300 }, { n: "立春", deg: 315 }, { n: "雨水", deg: 330 },
+  { n: "惊蛰", deg: 345 }, { n: "春分", deg: 0 },   { n: "清明", deg: 15 },  { n: "谷雨", deg: 30 },
+  { n: "立夏", deg: 45 },  { n: "小满", deg: 60 },  { n: "芒种", deg: 75 },  { n: "夏至", deg: 90 },
+  { n: "小暑", deg: 105 }, { n: "大暑", deg: 120 }, { n: "立秋", deg: 135 }, { n: "处暑", deg: 150 },
+  { n: "白露", deg: 165 }, { n: "秋分", deg: 180 }, { n: "寒露", deg: 195 }, { n: "霜降", deg: 210 },
+  { n: "立冬", deg: 225 }, { n: "小雪", deg: 240 }, { n: "大雪", deg: 255 }, { n: "冬至", deg: 270 }
+];
+
+/* 求某年某节气的儒略日（UT）
+   以当年 1 月 1 日太阳黄经为基准做「展开」：太阳一年走一圈，
+   基准值约 280°，因此黄经 < 基准的节气（春分至冬至）落在第二圈。 */
+var _termCache = {};
+function findTermJD(year, deg) {
+  var key = year + "_" + deg;
+  if (_termCache[key] !== undefined) return _termCache[key];
+
+  var jd0 = toJD(year, 1, 1, 0);
+  var ref = sunLon(jd0);
+  var target = (deg >= ref) ? deg : deg + 360;
+
+  function cumLon(jd) {
+    var days = jd - jd0;
+    var expect = ref + days * 0.9856474;   // 太阳日均行度
+    var L = sunLon(jd);
+    while (L < expect - 180) L += 360;
+    while (L > expect + 180) L -= 360;
+    return L;
+  }
+
+  var lo = jd0, hi = jd0 + 366;
+  for (var i = 0; i < 64; i++) {
+    var mid = (lo + hi) / 2;
+    if (cumLon(mid) < target) lo = mid; else hi = mid;
+  }
+  var result = (lo + hi) / 2;
+  _termCache[key] = result;
+  return result;
+}
+
+/* 某年 24 节气时刻（北京时间） */
+function yearTerms(year) {
+  var out = [];
+  for (var i = 0; i < 24; i++) {
+    var jd = findTermJD(year, TERMS[i].deg);
+    out.push({ name: TERMS[i].n, deg: TERMS[i].deg, jd: jd, bj: jdToParts(jd + 8 / 24) });
+  }
+  return out;
+}
+
+/* 均时差（分钟） */
+function equationOfTime(ms) {
+  var bj = new Date(ms + 8 * 3600 * 1000);
+  var start = Date.UTC(bj.getUTCFullYear(), 0, 1);
+  var n = Math.floor((ms + 8 * 3600 * 1000 - start) / 86400000) + 1;
+  var B = 2 * Math.PI * (n - 81) / 364;
+  return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+}
+
+/* 世界时毫秒 → 真太阳时毫秒（先换算到北京时间，再叠加经度时差与均时差） */
+function toTrueSolar(ms, lon) {
+  var bj = ms + 8 * 3600 * 1000;            // 北京时间
+  var lonFixMin = (lon - 120) * 4;          // 经度时差：每度 4 分钟
+  var eot = equationOfTime(ms);             // 均时差
+  return bj + (lonFixMin + eot) * 60 * 1000;
+}
+
+/* ---------- 2. 四柱 ---------- */
+
+var GAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+var ZHI = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+
+function ganzhiName(idx) { return GAN[idx % 10] + ZHI[idx % 12]; }
+
+/* 儒略日 → 日干支序号（甲子=0） */
+function dayGZ(jdn) { return ((jdn + 49) % 60 + 60) % 60; }
+
+/* 取真太阳时对应的「年/月/日/时」四柱 */
+function fourPillars(ms, lon) {
+  var tms = toTrueSolar(ms, lon);
+  var d = new Date(tms);
+  var Y = d.getUTCFullYear(), M = d.getUTCMonth() + 1, D = d.getUTCDate();
+  var HH = d.getUTCHours(), MM = d.getUTCMinutes();
+  var clockMin = HH * 60 + MM;
+
+  /* 用于与节气比较的物理时刻（UTC 儒略日），不是真太阳时 */
+  var jdNow = ms / 86400000 + 2440587.5;
+
+  /* ------- 年柱：立春为界 ------- */
+  var lichun = findTermJD(Y, 315);
+  var yearForGZ = (jdNow < lichun) ? Y - 1 : Y;
+  var yGZ = ((yearForGZ - 4) % 60 + 60) % 60;
+
+  /* ------- 月柱：十二节为界（按时间轴排序取最近的一个节） ------- */
+  var JIE_DEG = [
+    [315, 2], [345, 3], [15, 4], [45, 5], [75, 6], [105, 7],
+    [135, 8], [165, 9], [195, 10], [225, 11], [255, 0], [285, 1]
+  ];
+  var cands = [];
+  for (var yy = Y - 1; yy <= Y + 1; yy++) {
+    for (var jj = 0; jj < JIE_DEG.length; jj++) {
+      cands.push({ jd: findTermJD(yy, JIE_DEG[jj][0]), zhi: JIE_DEG[jj][1] });
+    }
+  }
+  cands.sort(function (a, b) { return a.jd - b.jd; });
+  var monthZhi = 1;
+  for (var ci = 0; ci < cands.length; ci++) {
+    if (jdNow >= cands[ci].jd) monthZhi = cands[ci].zhi;
+    else break;
+  }
+
+  var yGan = yGZ % 10;
+  var offset = ((monthZhi - 2) % 12 + 12) % 12;
+  var yinGan = (yGan * 2 + 2) % 10;                 // 五虎遁：寅月天干
+  var mGan = (yinGan + offset) % 10;
+
+  /* ------- 日柱：23:00 换日 ------- */
+  var dayStart = (clockMin >= 23 * 60) ? 1 : 0;
+  var jdn = Math.floor(toJD(Y, M, D, 12) + 0.5) + dayStart;
+  var dGZ = dayGZ(jdn);
+
+  /* ------- 时柱：五鼠遁 ------- */
+  var hourZhi = Math.floor(((clockMin + 60) % 1440) / 120) % 12;
+  if (clockMin >= 23 * 60) hourZhi = 0;
+  var dGan = dGZ % 10;
+  var ziGan = (dGan * 2) % 10;
+  var hGan = (ziGan + hourZhi) % 10;
+
+  return {
+    year: ganzhiName(yGZ), month: GAN[mGan] + ZHI[monthZhi],
+    day: ganzhiName(dGZ), hour: GAN[hGan] + ZHI[hourZhi],
+    yIdx: yGZ, mGan: mGan, mZhi: monthZhi, dIdx: dGZ, hGan: hGan, hZhi: hourZhi,
+    trueSolar: { y: Y, m: M, d: D, h: HH, min: MM },
+    jdNow: jdNow, yearForGZ: yearForGZ
+  };
+}
+
+/* ---------- 3. 奇门（时家拆补法） ---------- */
+
+var JU_TABLE = {
+  "冬至": [1, 7, 4], "小寒": [2, 8, 5], "大寒": [3, 9, 6],
+  "立春": [8, 5, 2], "雨水": [9, 6, 3], "惊蛰": [1, 7, 4],
+  "春分": [3, 9, 6], "清明": [4, 1, 7], "谷雨": [5, 2, 8],
+  "立夏": [4, 1, 7], "小满": [5, 2, 8], "芒种": [6, 3, 9],
+  "夏至": [9, 3, 6], "小暑": [8, 2, 5], "大暑": [7, 1, 4],
+  "立秋": [2, 5, 8], "处暑": [1, 4, 7], "白露": [9, 3, 6],
+  "秋分": [7, 1, 4], "寒露": [6, 9, 3], "霜降": [5, 8, 2],
+  "立冬": [6, 9, 3], "小雪": [5, 8, 2], "大雪": [4, 7, 1]
+};
+
+var STAR_OF = { 1: "天蓬", 2: "天芮", 3: "天冲", 4: "天辅", 5: "天禽", 6: "天心", 7: "天柱", 8: "天任", 9: "天英" };
+var DOOR_OF = { 1: "休门", 2: "死门", 3: "伤门", 4: "杜门", 6: "开门", 7: "惊门", 8: "生门", 9: "景门" };
+var WUXING_OF = { 1: "水", 2: "土", 3: "木", 4: "木", 5: "土", 6: "金", 7: "金", 8: "土", 9: "火" };
+var GODS = ["值符", "螣蛇", "太阴", "六合", "白虎", "玄武", "九地", "九天"];
+
+/* 符头定三元 */
+var YUAN_UP = [0, 15, 30, 45];    // 甲子 己卯 甲午 己酉
+var YUAN_MID = [50, 5, 20, 35];   // 甲寅 己巳 甲申 己亥
+var YUAN_LOW = [40, 25, 10, 55];  // 甲辰 己丑 甲戌 己未
+
+function yuanOfDay(dGZ) {
+  for (var k = 0; k < 60; k++) {
+    var idx = ((dGZ - k) % 60 + 60) % 60;
+    if (idx % 10 === 0 || idx % 10 === 5) {
+      if (YUAN_UP.indexOf(idx) >= 0) return 0;
+      if (YUAN_MID.indexOf(idx) >= 0) return 1;
+      if (YUAN_LOW.indexOf(idx) >= 0) return 2;
+      return 1;
+    }
+  }
+  return 0;
+}
+
+function nextPalace(p, yin) {
+  if (!yin) return p === 9 ? 1 : p + 1;
+  return p === 1 ? 9 : p - 1;
+}
+function moveSkip5(start, steps, yin) {
+  var p = start;
+  for (var i = 0; i < steps; i++) {
+    do { p = nextPalace(p, yin); } while (p === 5);
+  }
+  return p;
+}
+
+/* 起局：返回完整盘面 */
+function qimenPan(p) {
+  var jd = p.jdNow;
+  var beijingDate = jdToParts(jd + 8 / 24);
+  var Y = beijingDate.y;
+
+  /* 当前节气（按北京时间定局） */
+  var terms = yearTerms(Y);
+  var curTerm = null, prevTerm = null, nextTerm = null;
+  var jdNow = jd;
+  for (var i = 0; i < terms.length; i++) {
+    if (jdNow >= terms[i].jd) { prevTerm = terms[i]; }
+    else { nextTerm = terms[i]; break; }
+  }
+  if (!prevTerm) { /* 早于当年小寒，取上年冬至 */
+    prevTerm = { name: "冬至", jd: findTermJD(Y - 1, 270) };
+  }
+  curTerm = prevTerm;
+
+  /* 阴阳遁：冬至后至夏至前为阳遁，其余为阴遁 */
+  var winterSolstice = findTermJD(Y, 270);
+  var summerSolstice = findTermJD(Y, 90);
+  var yang = (jdNow < summerSolstice) || (jdNow >= winterSolstice);
+
+  var yuan = yuanOfDay(p.dIdx);
+  var juNums = JU_TABLE[curTerm.name] || [1, 7, 4];
+  var ju = juNums[yuan];
+
+  /* 地盘：三奇六仪 */
+  var earth = {}, stemPalace = {};
+  var layout = ["戊", "己", "庚", "辛", "壬", "癸", "丁", "丙", "乙"];
+  var pal = ju;
+  for (var k = 0; k < 9; k++) {
+    earth[pal] = layout[k];
+    stemPalace[layout[k]] = pal;
+    pal = nextPalace(pal, !yang);
+  }
+
+  /* 旬首 */
+  var hGZ = p.hGan + 12 * p.hZhi % 12;
+  hGZ = ((p.hGan % 10) + 10 * (((p.hZhi - p.hGan) % 12 + 12) % 12)) % 60;
+  /* 用标准算法求时干支序号 */
+  hGZ = hourGZIndex(p);
+  var xunStart = hGZ - (hGZ % 10);
+  var xunStemMap = { 0: "戊", 10: "己", 20: "庚", 30: "辛", 40: "壬", 50: "癸" };
+  var xunStem = xunStemMap[xunStart];
+
+  var fuPalace = stemPalace[xunStem];
+  var fuStar = STAR_OF[fuPalace === 5 ? 5 : fuPalace];
+  var fuDoor = DOOR_OF[fuPalace === 5 ? 2 : fuPalace];
+
+  /* 天盘：值符随时干 */
+  var hourStem = p.hGan;
+  var tianTargetStem = (hourStem === 0) ? xunStem : GAN[hourStem];
+  var tianFuPalace = stemPalace[tianTargetStem] || fuPalace;
+  if (tianFuPalace === 5) tianFuPalace = 2;
+
+  /* 天盘八星飞布 */
+  var EIGHT = [1, 2, 3, 4, 6, 7, 8, 9];
+  var starOrder = [STAR_OF[1], STAR_OF[2], STAR_OF[3], STAR_OF[4], STAR_OF[6], STAR_OF[7], STAR_OF[8], STAR_OF[9]];
+  var tianStars = {};
+  var fuStarIdx = starOrder.indexOf(fuStar === "天禽" ? "天芮" : fuStar);
+  if (fuStarIdx < 0) fuStarIdx = 0;
+  var startPos = EIGHT.indexOf(tianFuPalace);
+  if (startPos < 0) startPos = 1;
+  for (var j = 0; j < 8; j++) {
+    var pos = yang ? (startPos + j) % 8 : ((startPos - j) % 8 + 8) % 8;
+    tianStars[EIGHT[pos]] = starOrder[(fuStarIdx + j) % 8];
+  }
+
+  /* 八门：值使随时宫 */
+  var steps = hGZ % 10;
+  var doorPalace = moveSkip5(fuPalace === 5 ? 2 : fuPalace, steps, !yang);
+  var doorOrder = [DOOR_OF[1], DOOR_OF[2], DOOR_OF[3], DOOR_OF[4], DOOR_OF[6], DOOR_OF[7], DOOR_OF[8], DOOR_OF[9]];
+  var doors = {};
+  var fuDoorIdx = doorOrder.indexOf(fuDoor);
+  var dStart = EIGHT.indexOf(doorPalace);
+  for (var m = 0; m < 8; m++) {
+    var dp = yang ? (dStart + m) % 8 : ((dStart - m) % 8 + 8) % 8;
+    doors[EIGHT[dp]] = doorOrder[(fuDoorIdx + m) % 8];
+  }
+
+  /* 八神 */
+  var gods = {};
+  var gStart = EIGHT.indexOf(tianFuPalace === 5 ? 2 : tianFuPalace);
+  for (var n = 0; n < 8; n++) {
+    var gp = yang ? (gStart + n) % 8 : ((gStart - n) % 8 + 8) % 8;
+    gods[EIGHT[gp]] = GODS[n];
+  }
+
+  /* 天盘干：随天盘九星，取该星原宫的地盘干 */
+  var tianStems = {};
+  for (var q1 = 0; q1 < 8; q1++) {
+    var pp = [1, 2, 3, 4, 6, 7, 8, 9][q1];
+    var st = tianStars[pp];
+    var srcPal = 1;
+    for (var q2 in STAR_OF) { if (STAR_OF[q2] === (st === "天禽" ? "天芮" : st)) { srcPal = Number(q2); break; } }
+    tianStems[pp] = earth[srcPal] || "";
+  }
+  if (tianStars[2] === "天芮" || tianStars[2] === "天禽") tianStems[2] = earth[2] || tianStems[2];
+
+  /* 日旬空亡 */
+  var dIdx60 = p.dIdx;
+  var xunB = (dIdx60 - (dIdx60 % 10)) % 12;
+  var kong = [ (xunB + 10) % 12, (xunB + 11) % 12 ];
+
+  return {
+    term: curTerm.name, yuan: ["上元", "中元", "下元"][yuan],
+    yinYang: yang ? "阳遁" : "阴遁", ju: ju,
+    earth: earth, stemPalace: stemPalace,
+    fuPalace: fuPalace, fuStar: fuStar, fuDoor: fuDoor,
+    tianFuPalace: tianFuPalace, tianStars: tianStars, doors: doors, gods: gods,
+    xunStem: xunStem, tianStems: tianStems, kongZhi: kong
+  };
+}
+
+function hourGZIndex(p) {
+  /* 由日干与时支推时干支序号 */
+  var hGan = p.hGan, hZhi = p.hZhi;
+  for (var i = 0; i < 60; i++) {
+    if (i % 10 === hGan && i % 12 === hZhi) return i;
+  }
+  return 0;
+}
+
+/* ---------- 4. 评分 ---------- */
+
+var SHENG = { "木": "火", "火": "土", "土": "金", "金": "水", "水": "木" };
+var KE = { "木": "土", "土": "水", "水": "火", "火": "金", "金": "木" };
+
+function relation(a, b) {
+  if (a === b) return "同";
+  if (SHENG[a] === b) return "生";   // a 生 b
+  if (SHENG[b] === a) return "被生";
+  if (KE[a] === b) return "克";      // a 克 b
+  if (KE[b] === a) return "被克";
+  return "同";
+}
+
+/* 简化的日主旺弱（扶抑法） */
+function dayStrength(p) {
+  var dzhiWX = ["水", "土", "木", "木", "土", "火", "火", "土", "金", "金", "土", "水"];
+  var dGanWX = ["木", "木", "火", "火", "土", "土", "金", "金", "水", "水"];
+  var me = dGanWX[p.dIdx % 10];
+  var support = 0, total = 0;
+  /* 月令权重最高 */
+  var moonWX = dzhiWX[p.mZhi];
+  total += 3;
+  if (SHENG[moonWX] === me || moonWX === me) support += 3;
+  /* 日支、年支、时支 */
+  var others = [dzhiWX[p.dIdx % 12], dzhiWX[p.hZhi]];
+  others.forEach(function (w) {
+    total += 1.5;
+    if (SHENG[w] === me || w === me) support += 1.5;
+  });
+  var ratio = support / total;
+  return { me: me, ratio: ratio, strong: ratio > 0.5 };
+}
+
+/* 组合总分：0–100
+   语义约定：relation(A,B) 中 A 为盘面对象（值符/开门/天辅），B 为「我」（日干落宫）。
+   「生」= 对象生我，吉；「被生」= 我生对象，泄气；「克」= 对象克我，凶；
+   「被克」= 我克对象，我能主导；「同」= 比和。 */
+function shengWo(wx) {
+  for (var k in SHENG) { if (SHENG[k] === wx) return k; }
+  return wx;
+}
+
+/* 本命盘：旺衰扶抑 + 《穷通宝鉴》调候，按寒暑优先调候、其余从扶抑 */
+function birthProfile(ms, lon) {
+  var p = fourPillars(ms, lon);
+  var ds = dayStrength(p);
+  var dayGan = GAN[p.dIdx % 10];
+  var mz = ZHI[p.mZhi];
+  var row = (TIAOHOU[dayGan] || {})[mz] || null;
+  var tiaoG = row ? (row.g || []) : [];
+  var tiaoWX = tiaoG.map(function (g) { return GAN_WX[g]; });
+
+  var yin = shengWo(ds.me);
+  var wsFav = ds.strong
+    ? [KE[ds.me], SHENG[ds.me], KE[ds.me] ? SHENG[KE[ds.me]] : ds.me]
+    : [yin, ds.me];
+
+  var cold = [11, 0, 1, 2].indexOf(p.mZhi) >= 0;
+  var hot  = [5, 6, 7].indexOf(p.mZhi) >= 0;
+  var primary, basis;
+
+  if (cold && tiaoWX.indexOf("火") >= 0) {
+    primary = "火"; basis = "调候：寒月取火暖局";
+  } else if (hot && tiaoWX.indexOf("水") >= 0) {
+    primary = "水"; basis = "调候：暑月取水润局";
+  } else {
+    primary = wsFav[0] || SHENG[ds.me] || ds.me;
+    basis = ds.strong ? "扶抑：身旺取克泄耗" : "扶抑：身弱取印比生扶";
+  }
+
+  var favored = [primary].concat(tiaoWX.filter(function (w) { return w && w !== primary; }).slice(0, 1));
+  return {
+    pillars: p, me: ds.me, strong: ds.strong,
+    xiyong: primary, favored: favored, basis: basis,
+    tiaoG: tiaoG, tiaoWX: tiaoWX, dayGan: dayGan, monthZhi: mz
+  };
+}
+
+/* ========== 奇门六因子评分（口径参考 qimendunjia-lifa） ========== */
+var STAR_JI = { "天蓬": 58, "天任": 82, "天冲": 52, "天辅": 88, "天英": 55, "天芮": 26, "天柱": 28, "天心": 84, "天禽": 82 };
+var DOOR_JI = { "休门": 85, "生门": 92, "伤门": 32, "杜门": 52, "景门": 78, "死门": 18, "惊门": 26, "开门": 90 };
+var GOD_JI  = { "值符": 92, "螣蛇": 24, "太阴": 58, "六合": 86, "白虎": 26, "玄武": 22, "九地": 58, "九天": 78 };
+var DOOR_WX = { "休门": "水", "生门": "土", "伤门": "木", "杜门": "木", "景门": "火", "死门": "土", "惊门": "金", "开门": "金" };
+var STAR_WX = { "天蓬": "水", "天任": "土", "天冲": "木", "天辅": "木", "天英": "火", "天芮": "土", "天柱": "金", "天心": "金", "天禽": "土" };
+var MONTH_WX = ["水", "土", "木", "木", "土", "火", "火", "土", "金", "金", "土", "水"];
+var TIAOHOU = {"甲":{"寅":{"g":["丙","癸"],"ji":[],"seg":[]},"卯":{"g":["庚","戊"],"ji":[],"seg":[]},"辰":{"g":["庚","壬"],"ji":[],"seg":[]},"巳":{"g":["癸","丁"],"ji":[],"seg":[]},"午":{"g":["癸","丁","庚"],"ji":[],"seg":[]},"未":{"g":["丁","庚"],"ji":[],"seg":[]},"申":{"g":["丁","庚"],"ji":["丁"],"seg":[]},"酉":{"g":["丁","丙","庚"],"ji":[],"seg":[]},"戌":{"g":["丁","癸"],"ji":[],"seg":[]},"亥":{"g":["庚","丁","丙"],"ji":["壬"],"seg":[]},"子":{"g":["丁","庚","丙"],"ji":[],"seg":[]},"丑":{"g":["庚","丁"],"ji":[],"seg":[]}},"乙":{"寅":{"g":["丙","癸"],"ji":[],"seg":[]},"卯":{"g":["丙","癸"],"ji":["庚"],"seg":[]},"辰":{"g":["癸","丙"],"ji":["己","庚"],"seg":[]},"巳":{"g":["癸"],"ji":[],"seg":[]},"午":{"g":[],"ji":["戊","己"],"seg":[{"label":"上半月","gans":["癸"],"raw":"上半月 癸"},{"label":"下半月","gans":["丙","癸"],"raw":"下半月 丙、癸"}]},"未":{"g":["癸","丙"],"ji":[],"seg":[]},"申":{"g":["丙","癸"],"ji":[],"seg":[]},"酉":{"g":["丙","癸"],"ji":[],"seg":[]},"戌":{"g":["癸","辛"],"ji":["戊","丙"],"seg":[]},"亥":{"g":["丙","戊"],"ji":[],"seg":[]},"子":{"g":["丙"],"ji":["癸"],"seg":[]},"丑":{"g":["丙"],"ji":[],"seg":[]}},"丙":{"寅":{"g":["壬","庚"],"ji":[],"seg":[]},"卯":{"g":["壬"],"ji":[],"seg":[]},"辰":{"g":["壬","甲"],"ji":[],"seg":[]},"巳":{"g":["壬","庚"],"ji":["戊"],"seg":[]},"午":{"g":["壬","庚"],"ji":[],"seg":[]},"未":{"g":["壬","庚"],"ji":[],"seg":[]},"申":{"g":["壬"],"ji":[],"seg":[]},"酉":{"g":["壬"],"ji":[],"seg":[]},"戌":{"g":["甲","壬"],"ji":[],"seg":[]},"亥":{"g":[],"ji":[],"seg":[]},"子":{"g":["壬","戊"],"ji":[],"seg":[]},"丑":{"g":["壬"],"ji":[],"seg":[]}},"丁":{"寅":{"g":["甲","庚"],"ji":[],"seg":[]},"卯":{"g":["庚","甲"],"ji":["乙"],"seg":[]},"辰":{"g":["甲","庚"],"ji":[],"seg":[]},"巳":{"g":["甲","庚"],"ji":["癸"],"seg":[]},"午":{"g":["庚","壬"],"ji":[],"seg":[]},"未":{"g":["甲","壬"],"ji":[],"seg":[]},"申":{"g":["甲","庚","丙"],"ji":[],"seg":[]},"酉":{"g":["甲","丙","庚"],"ji":[],"seg":[]},"戌":{"g":["甲","庚"],"ji":[],"seg":[]},"亥":{"g":["甲","庚"],"ji":[],"seg":[]},"子":{"g":["甲","庚"],"ji":[],"seg":[]},"丑":{"g":["甲","庚"],"ji":[],"seg":[]}},"戊":{"寅":{"g":["丙","甲","癸"],"ji":[],"seg":[]},"卯":{"g":["丙","甲","癸"],"ji":[],"seg":[]},"辰":{"g":["甲","丙","癸"],"ji":[],"seg":[]},"巳":{"g":["甲","丙","癸"],"ji":[],"seg":[]},"午":{"g":["壬","甲","丙"],"ji":[],"seg":[]},"未":{"g":["癸","丙","甲"],"ji":[],"seg":[]},"申":{"g":["丙","癸","甲"],"ji":[],"seg":[]},"酉":{"g":["丙","癸"],"ji":["甲"],"seg":[]},"戌":{"g":["甲","癸"],"ji":["丙"],"seg":[]},"亥":{"g":["甲","丙"],"ji":[],"seg":[]},"子":{"g":["丙","甲"],"ji":[],"seg":[]},"丑":{"g":["丙","甲"],"ji":[],"seg":[]}},"己":{"寅":{"g":["丙"],"ji":["壬"],"seg":[]},"卯":{"g":["甲","癸","丙"],"ji":["壬"],"seg":[]},"辰":{"g":["丙","癸","甲"],"ji":[],"seg":[]},"巳":{"g":["癸","丙"],"ji":[],"seg":[]},"午":{"g":["癸","丙"],"ji":[],"seg":[]},"未":{"g":["癸","丙"],"ji":[],"seg":[]},"申":{"g":["癸","丙","辛"],"ji":[],"seg":[]},"酉":{"g":["癸","丙","辛"],"ji":[],"seg":[]},"戌":{"g":["癸","丙","辛","甲"],"ji":[],"seg":[]},"亥":{"g":["丙","甲"],"ji":["戊","癸"],"seg":[]},"子":{"g":["丙","甲"],"ji":[],"seg":[]},"丑":{"g":["丙","甲"],"ji":[],"seg":[]}},"庚":{"寅":{"g":["丙","甲","丁"],"ji":[],"seg":[]},"卯":{"g":["丁","甲","庚"],"ji":["丁"],"seg":[]},"辰":{"g":["甲","丁"],"ji":["庚"],"seg":[]},"巳":{"g":["壬","戊","丙"],"ji":[],"seg":[]},"午":{"g":["壬","癸"],"ji":[],"seg":[]},"未":{"g":["丁","甲"],"ji":[],"seg":[]},"申":{"g":["丁","甲"],"ji":["壬","癸"],"seg":[]},"酉":{"g":["丁","甲","丙"],"ji":[],"seg":[]},"戌":{"g":["甲","壬"],"ji":[],"seg":[]},"亥":{"g":["丁","丙","甲"],"ji":[],"seg":[]},"子":{"g":["丁","甲","丙"],"ji":[],"seg":[]},"丑":{"g":["丙","丁","甲"],"ji":[],"seg":[]}},"辛":{"寅":{"g":["己","壬","庚"],"ji":["甲"],"seg":[]},"卯":{"g":["壬"],"ji":["戊","己"],"seg":[]},"辰":{"g":["壬","甲"],"ji":[],"seg":[]},"巳":{"g":["壬"],"ji":["丙"],"seg":[]},"午":{"g":["壬","己"],"ji":[],"seg":[]},"未":{"g":["壬","庚"],"ji":["戊"],"seg":[]},"申":{"g":["壬"],"ji":["癸"],"seg":[]},"酉":{"g":["壬"],"ji":[],"seg":[]},"戌":{"g":["壬","甲"],"ji":[],"seg":[]},"亥":{"g":["壬","丙"],"ji":[],"seg":[]},"子":{"g":["壬","丙"],"ji":["癸","戊"],"seg":[]},"丑":{"g":["丙","壬","戊","己"],"ji":[],"seg":[]}},"壬":{"寅":{"g":["庚","丙"],"ji":[],"seg":[]},"卯":{"g":["戊","辛","庚"],"ji":["丙"],"seg":[]},"辰":{"g":["甲","庚"],"ji":[],"seg":[]},"巳":{"g":["壬","辛","庚"],"ji":["癸"],"seg":[]},"午":{"g":["癸","庚"],"ji":[],"seg":[]},"未":{"g":["辛","甲","癸"],"ji":[],"seg":[]},"申":{"g":["戊","丁"],"ji":[],"seg":[]},"酉":{"g":["甲","庚"],"ji":["戊"],"seg":[]},"戌":{"g":["甲","丙"],"ji":[],"seg":[]},"亥":{"g":["戊","丙","庚"],"ji":[],"seg":[]},"子":{"g":["戊","丙"],"ji":[],"seg":[]},"丑":{"g":["丙"],"ji":[],"seg":[]}},"癸":{"寅":{"g":["辛","丙"],"ji":[],"seg":[]},"卯":{"g":["庚","辛"],"ji":[],"seg":[]},"辰":{"g":[],"ji":[],"seg":[{"label":"清明后","gans":["丙"],"raw":"清明后 丙"},{"label":"谷雨后","gans":["丙","辛","甲"],"raw":"谷雨后 丙、辛、甲"}]},"巳":{"g":["辛","庚"],"ji":["丁"],"seg":[]},"午":{"g":["庚","辛"],"ji":[],"seg":[]},"未":{"g":["庚","辛"],"ji":["丁"],"seg":[]},"申":{"g":["丁"],"ji":[],"seg":[]},"酉":{"g":["辛","丙"],"ji":[],"seg":[]},"戌":{"g":["辛","甲"],"ji":["戊"],"seg":[]},"亥":{"g":["庚","辛"],"ji":["丁"],"seg":[]},"子":{"g":["丙","辛"],"ji":["壬","癸"],"seg":[]},"丑":{"g":["丙","壬"],"ji":[],"seg":[]}}};
+var GAN_WX = { "甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土", "己": "土", "庚": "金", "辛": "金", "壬": "水", "癸": "水" };
+var PAL_ZHI = { 1: 0, 2: 7, 3: 3, 4: 5, 6: 10, 7: 9, 8: 1, 9: 6 };
+
+function monthStateScore(monthWX, srcWX) {
+  if (monthWX === srcWX) return 100;
+  if (SHENG[monthWX] === srcWX) return 90;
+  if (SHENG[srcWX] === monthWX) return 50;
+  if (KE[monthWX] === srcWX) return 0;
+  return 30;
+}
+
+/* 用神五行与宫位五行的生克 → 0-100 */
+function palaceWuxingScore(useWX, palWX) {
+  if (!useWX || !palWX) return 50;
+  if (KE[useWX] === palWX) return 62;      // 我克宫：努力有得
+  if (KE[palWX] === useWX) return 8;       // 宫克我：多阻
+  if (SHENG[useWX] === palWX) return 26;   // 我生宫：消耗
+  if (SHENG[palWX] === useWX) return 92;   // 宫生我：得地
+  return 78;                               // 比和：平顺
+}
+
+/* 前往方位：八方向 → 九宫；仅现场面试且用户选了方向时启用 */
+var DIR_PAL = { "北":1, "东北":8, "东":3, "东南":4, "南":9, "西南":2, "西":7, "西北":6 };
+
+function dirScore(q, dir) {
+  var pal = DIR_PAL[dir];
+  if (!pal) return null;
+  var star = q.tianStars[pal] || "", door = q.doors[pal] || "";
+  return 0.6 * (DOOR_JI[door] || 50) + 0.4 * (STAR_JI[star] || 50);
+}
+
+/* 单个宫位的六因子分 */
+/* ===================== 面试场景权重 ===================== */
+/* 通用比例（天地人主导法）放到"面试"这一具体事件上要重排：
+   天时=这场对话本身的分量与对方当下的势
+   地利=场所、奔波、坐向（远程面试没有空间差，几乎作废）
+   人和=人与人的通道是否打开，面试本质是沟通
+   神助=隐性助力、贵人、对方主观好恶
+   格局=流程、材料、审批链的结构性顺逆
+   周期=迟滞、拖延、反复（入墓、空亡、伏吟） */
+var SCENE_BASE = { 天时:0.26, 地利:0.16, 人和:0.28, 神助:0.12, 格局:0.12, 周期:0.06 };
+var ROLE_ADJ = {
+  hr:   { 天时:-0.03, 地利:0.00, 人和:-0.05, 神助:-0.02, 格局:0.08, 周期:0.02 },
+  lead: { 天时:0.02, 地利:0.00, 人和:0.05, 神助:-0.02, 格局:-0.03, 周期:-0.02 },
+  exec: { 天时:0.04, 地利:0.00, 人和:-0.04, 神助:0.07, 格局:-0.06, 周期:-0.01 },
+  pay:  { 天时:-0.05, 地利:0.06, 人和:0.02, 神助:0.02, 格局:0.00, 周期:-0.03 },
+  /* 同级交叉面：只问"能不能一起干活"，流程与迟滞都不重要 */
+  peer: { 天时:-0.02, 地利:0.00, 人和:0.06, 神助:0.03, 格局:-0.05, 周期:-0.02 },
+  /* 群面/无领导：多人同场，靠存在感与位置，跟流程无关 */
+  group:{ 天时:0.02, 地利:0.04, 人和:0.08, 神助:0.03, 格局:-0.10, 周期:-0.07 }
+};
+var TOPIC_ADJ = {
+  cap:  { 天时:-0.01, 地利:0.00, 人和:0.02, 神助:-0.01, 格局:0.01, 周期:-0.01 },
+  fit:  { 天时:-0.02, 地利:0.00, 人和:0.02, 神助:0.04, 格局:-0.02, 周期:-0.02 },
+  will: { 天时:0.00, 地利:-0.02, 人和:0.01, 神助:-0.03, 格局:0.01, 周期:0.03 },
+  pay:  { 天时:-0.03, 地利:0.03, 人和:0.02, 神助:-0.03, 格局:-0.01, 周期:0.02 }
+};
+/* ===================== 面试说明 → 权重调整 ===================== */
+/* 自由文本无法直接进算法，先解析成"读到了什么 + 各因子该加多少"，
+   再交给权重层归一。这一步是本地规则，同一句话永远同一个结果。 */
+var NOTE_RULES = [
+  { re:/现场|实操|写代码|手撕|白板|coding|做题|机试|上机|case|演示|demo/gi, tag:"现场动手",
+    w:{人和:0.06, 天时:0.03, 格局:0.02, 神助:-0.02},
+    why:"有现场动手或演示，看的是临场状态与表达，不是提前背好的稿子" },
+  { re:/peer|同级|交叉|研发同学|未来同事|平级/gi, tag:"同级交叉",
+    w:{人和:0.05, 神助:0.04, 格局:-0.04},
+    why:"同级主要判断跟你合不合得来、好不好共事，流程细节不重要" },
+  { re:/群面|无领导|小组|多人/gi, tag:"多人同场",
+    w:{人和:0.05, 地利:0.04, 神助:0.03, 格局:-0.07},
+    why:"多人同场靠被看见的位置和存在感，很难靠流程分" },
+  { re:/笔试|测评|问卷|性格测试/gi, tag:"笔试测评",
+    w:{格局:0.07, 周期:0.02, 人和:-0.04, 神助:-0.03},
+    why:"笔试测评是静态输出，看的是一板一眼的完整度" },
+  { re:/英文|英文面|外语|英语/gi, tag:"外语表达",
+    w:{人和:0.05, 天时:0.02},
+    why:"外语面表达成本更高，通道是否畅通更关键" },
+  { re:/汇报|讲方案|讲思路|作品集|PPT|方案/gi, tag:"讲方案",
+    w:{人和:0.03, 天时:0.03, 格局:0.02},
+    why:"要讲东西，气势与结构比回答更重要" },
+  { re:/压力|打压|挑战|刁难|质疑/gi, tag:"压力面",
+    w:{神助:0.05, 天时:0.02, 人和:-0.03},
+    why:"压力面拼的是不被带走的定力，不是话说得多顺" },
+  { re:/老板|高管|CEO|CTO|创始人|VP|总裁|终面/gi, tag:"高层拍板",
+    w:{神助:0.05, 天时:0.03, 格局:-0.04},
+    why:"高层看的印象与意愿，流程细节他不关心" },
+  { re:/谈薪|薪资|薪酬|offer|年包|package|涨薪/gi, tag:"谈条件",
+    w:{地利:0.04, 人和:0.02, 天时:-0.03},
+    why:"谈条件靠现场压场与话术节奏，不靠撞时机" },
+  { re:/长时间|半天|一整天|三个小时|3小时|两小时|2小时|多轮/gi, tag:"长时段",
+    w:{周期:0.06, 天时:0.02},
+    why:"时间拉长，后半程掉状态和被打断的风险都上升" },
+  { re:/视频|远程|线上|zoom|腾讯会议|飞书会议/gi, tag:"线上进行",
+    w:{地利:-0.12, 人和:0.05, 天时:0.04, 神助:0.03},
+    why:"线上不共用空间，地利基本作废，权重让给沟通通道" },
+  { re:/面对面|现场面|到公司|办公室|线下/gi, tag:"到场见面",
+    w:{地利:0.10, 人和:-0.03},
+    why:"到场见面，场地、奔波与坐向重新变得重要" },
+  { re:/直属|主管|汇报线|业务负责人|带队/gi, tag:"直属主管",
+    w:{人和:0.04, 天时:0.02, 格局:-0.03},
+    why:"直属主管要判断你能不能干活，专业问答就是主战场" },
+  { re:/背调|资料|材料|表格|简历|离职证明/gi, tag:"材料流程",
+    w:{格局:0.06, 周期:0.02},
+    why:"材料与流程占比高，容易在细节上出岔" }
+];
+
+function noteAdj(text) {
+  var w = {}, tags = [], seen = {}, i, k;
+  if (!text) return { w: w, tags: tags };
+  for (i = 0; i < NOTE_RULES.length; i++) {
+    var r = NOTE_RULES[i];
+    r.re.lastIndex = 0;
+    var m = text.match(r.re);
+    if (!m || seen[r.tag]) continue;
+    seen[r.tag] = 1;
+    var hit = m[0];
+    tags.push({ tag: r.tag, hit: hit, why: r.why });
+    for (k in r.w) w[k] = (w[k] || 0) + r.w[k];
+  }
+  return { w: w, tags: tags };
+}
+
+var W_KEYS = ["天时","地利","人和","神助","格局","周期"];
+
+function sceneWeights(form, role, topic, noteText) {
+  var w = {}, i;
+  for (i = 0; i < 6; i++) w[W_KEYS[i]] = SCENE_BASE[W_KEYS[i]];
+  var ra = ROLE_ADJ[role] || {}, ta = TOPIC_ADJ[topic] || {};
+  for (i = 0; i < 6; i++) w[W_KEYS[i]] += (ra[W_KEYS[i]] || 0) + (ta[W_KEYS[i]] || 0);
+  var na = noteAdj(noteText).w, sumAdj = 0, kk;
+  for (kk in na) sumAdj += Math.abs(na[kk]);
+  if (sumAdj > 0.14) { var sf = 0.14 / sumAdj; for (kk in na) na[kk] *= sf; }   /* 说明解读的总影响力设上限，避免被一段话带跑 */
+  for (i = 0; i < 6; i++) w[W_KEYS[i]] += (na[W_KEYS[i]] || 0);
+  if (form === "remote") {
+    /* 远程不共用空间：地利让位给"沟通通道"与"时段势能" */
+    var move = w["地利"] - 0.01;
+    w["地利"] = 0.01;
+    w["人和"] += move * 0.30;
+    w["天时"] += move * 0.35;
+    w["神助"] += move * 0.20;
+    w["格局"] += move * 0.15;
+  }
+  /* 地板：任何一项都不至于被压到无声；远程地利单独留 1% 表示"作废" */
+  for (i = 0; i < 6; i++) {
+    var floor = (W_KEYS[i] === "地利" && form === "remote") ? 0.01 : 0.05;
+    if (w[W_KEYS[i]] < floor) w[W_KEYS[i]] = floor;
+  }
+  var sum = 0;
+  for (i = 0; i < 6; i++) sum += w[W_KEYS[i]];
+  var out = {};
+  for (i = 0; i < 6; i++) out[W_KEYS[i]] = w[W_KEYS[i]] / sum;
+  /* 软上限：任何单项不超过 42%，避免一段说明把排序压成单因子 */
+  if (out["人和"] > 0.42) {
+    var ex = out["人和"] - 0.42, rest = 0;
+    out["人和"] = 0.42;
+    for (i = 0; i < 6; i++) if (W_KEYS[i] !== "人和") rest += out[W_KEYS[i]];
+    for (i = 0; i < 6; i++) if (W_KEYS[i] !== "人和") out[W_KEYS[i]] += ex * (out[W_KEYS[i]] / rest);
+  }
+  return out;
+}
+
+function palaceScore(q, p, pal, useWX, w) {
+  if (pal === 5) pal = 2;
+  var star = q.tianStars[pal] || "";
+  var door = q.doors[pal] || "";
+  var god = q.gods[pal] || "";
+  var palWX = WUXING_OF[pal];
+  var mWX = MONTH_WX[p.mZhi];
+
+  var starWX = STAR_WX[star] || "土";
+  var tian = 0.65 * (STAR_JI[star] || 50) + 0.35 * monthStateScore(mWX, starWX);
+
+  /* 地利三项：宫对我的生克（40%）＋ 月令对宫的旺衰（35%）＋ 前往方位（25%，仅现场） */
+  var dayWX = GAN_WX[p.dIdx % 10];
+  var relScore = palaceWuxingScore(dayWX, palWX);
+  var monthScore = monthStateScore(mWX, palWX);
+  var dirS = useWX ? null : null;
+  var di, diParts = { rel: relScore, month: monthScore, dir: null };
+  if (arguments.length > 5 && arguments[5] && arguments[5].dirPal) {
+    var ds = dirScore(q, arguments[5].dirPal);
+    if (ds !== null) { diParts.dir = Math.round(ds); di = 0.40 * relScore + 0.35 * monthScore + 0.25 * ds; }
+    else { di = 0.55 * relScore + 0.45 * monthScore; }
+  } else {
+    di = 0.55 * relScore + 0.45 * monthScore;
+  }
+
+  /* 门宫四等（《奇门法窍》《烟波钓叟歌》《景祐遁甲符应经》口径）
+     迫：门克宫 → 吉门吉减去、凶门祸更重（整体下压）
+     制：宫克门 → 吉事不吉、凶事不凶（双向向 50 收敛）
+     和：门生宫 → 吉门更吉、凶门得生祸难避（放大离差）
+     义：宫生门 → 同上，幅度略小 */
+  var doorBase = DOOR_JI[door] || 50;
+  var dwx = DOOR_WX[door];
+  var doorRel = "";
+  if (KE[dwx] === palWX) { doorBase = doorBase * 0.62; doorRel = "门迫"; }
+  else if (KE[palWX] === dwx) { doorBase = 50 + (doorBase - 50) * 0.74; doorRel = "宫制"; }
+  else if (SHENG[dwx] === palWX) { doorBase = 50 + (doorBase - 50) * 1.10; doorRel = "和"; }
+  else if (SHENG[palWX] === dwx) { doorBase = 50 + (doorBase - 50) * 1.05; doorRel = "义"; }
+  if (doorBase > 99) doorBase = 99; if (doorBase < 3) doorBase = 3;
+  var ren = doorBase;
+
+  var shen = GOD_JI[god] || 50;
+
+  /* 格局：三奇临宫与值符得使 */
+  var ge = 50, geNote = [];
+  var tianGan = (q.tianStems || {})[pal] || "";
+  if (tianGan === "乙" || tianGan === "丙" || tianGan === "丁") { ge += 12; geNote.push("三奇临宫"); }
+  if (pal === q.tianFuPalace && (tianGan === "乙" || tianGan === "丙" || tianGan === "丁")) { ge += 8; geNote.push("值符得使"); }
+  if (ge > 92) ge = 92;
+
+  /* 周期：旬空、入墓、伏吟 */
+  var zhou = 62, zhouNote = [];
+  var kong = q.kongZhi || [];
+  var zhiIdx = PAL_ZHI[pal];
+  if (zhiIdx !== null && kong.indexOf(zhiIdx) >= 0) { zhou -= 12; zhouNote.push("宫逢空亡"); }
+  if (star === q.fuStar && pal === q.fuPalace) { zhou -= 6; zhouNote.push("伏吟"); }
+  /* 入墓（通行口诀：乙丙戊入乾戌、丁己庚入艮丑、辛壬入巽辰、癸入坤未），值为此地支索引 */
+  var ruMu = { "乙":10, "丙":10, "戊":10, "丁":1, "己":1, "庚":1, "辛":4, "壬":4, "癸":7 };
+  if (tianGan && ruMu[tianGan] === zhiIdx) { zhou -= 8; zhouNote.push("天盘入墓"); }
+  if (zhou < 10) zhou = 10;
+
+  if (!w) w = { "天时":0.25, "地利":0.25, "人和":0.25, "神助":0.10, "格局":0.10, "周期":0.05 };
+  var total = w["天时"]*tian + w["地利"]*di + w["人和"]*ren + w["神助"]*shen + w["格局"]*ge + w["周期"]*zhou;
+  return {
+    total: Math.round(total),
+    f: { 天时: Math.round(tian), 地利: Math.round(di), 人和: Math.round(ren), 神助: Math.round(shen), 格局: Math.round(ge), 周期: Math.round(zhou) },
+    star: star, door: door, god: god, gan: tianGan, notes: geNote.concat(zhouNote),
+    doorRel: doorRel, diParts: diParts
+  };
+}
+
+/* 按角色取用神（问什么看什么）：
+   hr   → 值使门（流程关卡、执行推进）
+   lead → 开门（职务、事业、能力）
+   peer → 月干（同辈，占同辈看月干）
+   exec → 值符（领导、拍板）
+   pay  → 生门（财）
+   group→ 六合（多人聚合）
+   取到哪一宫，就以那一宫为「对方」，并在计分时剔除该用神自身那一项（坐标不当分数）。 */
+function useGodPalace(q, p, role) {
+  var MAP = {
+    hr: ["door", "值使"], lead: ["door", "开门"], peer: ["stem", "月干"],
+    exec: ["god", "值符"], pay: ["door", "生门"], group: ["god", "六合"]
+  };
+  var spec = MAP[role] || MAP.lead, t = spec[0], which = spec[1];
+  var pal = 0, label = "", k;
+  if (t === "door") {
+    var want = which === "值使" ? q.fuDoor : which;
+    for (k in q.doors) { if (q.doors[k] === want) { pal = +k; break; } }
+    label = which === "值使" ? ("值使" + q.fuDoor) : which;
+  } else if (t === "god") {
+    if (which === "值符") { pal = q.tianFuPalace; label = "值符"; }
+    else { for (k in q.gods) { if (q.gods[k] === which) { pal = +k; break; } } label = which; }
+  } else if (t === "stem") {
+    var ch = GAN[p.mGan];
+    var ts = q.tianStems || {};
+    for (k in ts) { if (ts[k] === ch) { pal = +k; break; } }
+    if (!pal && q.stemPalace[ch]) pal = q.stemPalace[ch];
+    label = "月干" + ch;
+  }
+  if (!pal || pal === 5) { pal = (q.tianFuPalace === 5 ? 2 : q.tianFuPalace); label += "（寄宫）"; }
+  var drop = t === "door" ? "人和" : (t === "god" ? "神助" : null);
+  return { pal: pal, type: t, which: which, label: label, drop: drop };
+}
+
+function scoreMoment(ms, lon, opts) {
+  opts = opts || {};
+  var p = fourPillars(ms, lon);
+  var q = qimenPan(p);
+  var ds = dayStrength(p);
+
+  var myStem = GAN[p.dIdx % 10];
+  var myPal = q.stemPalace[myStem] || p.dIdx % 9 + 1;
+  if (myPal === 5) myPal = 2;
+  var use = useGodPalace(q, p, opts.role || "lead");
+  var fuPal = use.pal;
+
+  var useWX = opts.me ? null : WUXING_OF[myPal];
+  var w = opts.weights || sceneWeights("remote", "lead", "cap");
+  var mine = palaceScore(q, p, myPal, null, w, opts);
+  /* 用神既然用来定位对方宫（值符落宫），其自身吉凶（神助恒 92）不再计分，
+     否则等于「坐标当成分数」：该因子在对方宫里是常数，只抬基线、不含信息。
+     其余五项按原比例重新归一。 */
+  var dropF = use.drop, ow = {}, s2 = 0, kk;
+  for (kk in w) { if (kk === dropF) { ow[kk] = 0; } else { ow[kk] = w[kk]; s2 += w[kk]; } }
+  for (kk in ow) { if (kk !== dropF) ow[kk] = ow[kk] / s2; }
+  var other = palaceScore(q, p, fuPal, null, ow, null);
+
+  var raw = 0.62 * mine.total + 0.38 * other.total;
+  var score = 55 + (raw - 55) * 1.55;
+  /* 局面修正：以宫论宫（日干落宫 vs 用神落宫，主流取法：宫为地、为体）
+     另取天盘干做一层校验：干同向则加固，干与宫相反则减半 */
+  var relType = relation(WUXING_OF[fuPal], WUXING_OF[myPal]);
+  var REL_ADJ = { "生": 4, "被克": 3, "同": 0, "被生": -3, "克": -5 };
+  var relAdj = REL_ADJ[relType] || 0;
+  var fuStem = (q.tianStems || {})[fuPal] || "";
+  var stemRel = (fuStem && GAN_WX[fuStem]) ? relation(GAN_WX[fuStem], GAN_WX[myStem]) : "";
+  if (stemRel === relType) relAdj = relAdj + (relAdj >= 0 ? 2 : -2);
+  else if (stemRel) relAdj = Math.round(relAdj * 0.6);
+  score += relAdj;
+
+  /* 结构硬伤：空亡、伏吟、入墓直接扣，不参与加权 */
+  var hardAdj = 0;
+  var mN = mine.notes.join(","), oN = other.notes.join(",");
+  if (mN.indexOf("空亡") >= 0) hardAdj -= 6;
+  if (oN.indexOf("空亡") >= 0) hardAdj -= 3;
+  if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 3;
+  if (mN.indexOf("入墓") >= 0) hardAdj -= 4;
+  score += hardAdj;
+
+  var bias = opts.bias || 0;
+  score += bias;
+  var xiyongAdj = 0;
+
+  /* 命局喜忌：时支五行落在喜用一侧加成 */
+  if (opts.xiyong) {
+    var hourWX = MONTH_WX[p.hZhi];
+    if (hourWX === opts.xiyong) { score += 8; xiyongAdj = 8; }
+    else if (hourWX === KE[opts.xiyong]) { score -= 8; xiyongAdj = -8; }
+  }
+
+  score = Math.max(30, Math.min(94, Math.round(score)));
+  return {
+    score: score, pillars: p, qimen: q, strength: ds,
+    detail: {
+      mine: mine, other: other, myPal: myPal, fuPal: fuPal, use: use,
+      hourWX: MONTH_WX[p.hZhi], xiyong: opts.xiyong || null,
+      rel: relation(WUXING_OF[fuPal], WUXING_OF[myPal]),
+      myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal]
+    },
+    calc: {
+      w: w, mineTotal: mine.total, otherTotal: other.total,
+      raw: Math.round(raw * 10) / 10, bias: bias, xiyongAdj: xiyongAdj, final: Math.round(score),
+      relAdj: relAdj, relType: relType, stemRel: stemRel, doorRel: mine.doorRel, use: use, hardAdj: hardAdj
+    }
+  };
+}
+
+/* ---------- 导出 ---------- */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, GAN, ZHI };
+}
