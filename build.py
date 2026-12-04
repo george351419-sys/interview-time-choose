@@ -15,11 +15,15 @@ var _ls={};
 global.localStorage={getItem:function(k){return _ls[k]||null;},setItem:function(k,v){_ls[k]=v;},removeItem:function(k){delete _ls[k];}};
 """
 tail = """
-S.date="2026-12-03"; S.date2="2026-12-04";
+S.date="2026-12-03"; S.dateEnd="2026-12-05";
 ["input","light","pro","result","card","history"].forEach(function(r){
   location.hash="#/"+r;
   try{render();console.log(r,"OK");}catch(e){console.log(r,"ERR",e.message);}
 });
+console.log("range rows", collectRows(false).length, "rangeLabel", rangeLabel());
+S.dateEnd=""; S.cands=[{date:"2026-12-05",zhi:4},{date:"2026-12-06",zhi:10}];
+render();
+console.log("cand rows", collectRows(false).length, "candLabel", rangeLabel());
 location.hash="#/light";render();
 var t=_v.innerHTML.replace(/<[^>]+>/g,"|").replace(/[|]+/g,"|");
 console.log(t.slice(0,300));
