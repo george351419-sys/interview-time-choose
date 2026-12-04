@@ -91,6 +91,10 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .fold-hd{font-size:11.5px;color:var(--ink3);cursor:pointer;display:flex;justify-content:space-between;user-select:none;}
 .fold-body{display:none;margin-top:10px;font-size:11.5px;color:var(--ink3);line-height:1.9;}
 .fold-body.on{display:block;}
+.adv-fold{margin-top:16px;border:1px solid #DCE7F1;border-radius:14px;background:#F3F7FB;padding:13px 15px;}
+.adv-fold .fold-hd{color:#2F5D8A;font-size:13px;font-weight:600;align-items:center;gap:10px;}
+.adv-fold .adv-tag{margin-left:auto;font-size:10.5px;font-weight:400;color:#2F5D8A;background:#E4EEF7;border-radius:20px;padding:3px 11px;white-space:nowrap;}
+.adv-fold .fold-body{margin-top:12px;}
 .pan{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 8px;}
 .pan-cell{border:1px solid var(--line);border-radius:8px;padding:7px 6px;text-align:center;font-size:10.5px;line-height:1.6;}
 .pan-cell b{display:block;font-size:11.5px;color:var(--ink2);}
@@ -616,21 +620,24 @@ function vInput(){
     return '<div class="chip '+(S.noteTags.indexOf(r.tag)>=0?'on':'')+'" data-note="'+r.tag+'">'+r.tag+'</div>';
   }).join("");
 
-  var slotChips = SLOTS.filter(function(x){ return S.candOpen || DEFAULT_CAND.indexOf(x.zhi)>=0; }).map(function(x){
+  var slotChips = SLOTS.map(function(x){
     return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</div>';
   }).join("");
   var zhiOpts = SLOTS.map(function(x){ return '<option value="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</option>'; }).join("");
+
+  var candField = S.candOpen
+    ? '<div class="chips">'+slotChips+'</div><p class="hint">可增删半夜时段。<span style="color:var(--red);cursor:pointer;" onclick="resetCand()">恢复辰戌</span>　·　<span style="color:var(--red);cursor:pointer;" onclick="toggleCandOpen()">收起</span></p>'
+    : '<p class="hint">默认辰时（07:00）到戌时（21:00），半夜时段按需勾选。<span style="color:var(--red);cursor:pointer;" onclick="toggleCandOpen()">自定义时段</span></p>';
 
   var rangeBody =
     '<div class="field"><label class="field-lbl" for="f-date">开始日期（默认今天）</label>'+
       '<input class="input" type="date" id="f-date" value="'+S.date+'">'+
       (S.date && S.date < todayStr() ? '<p class="err-tip">这一天已经过去，结果仅作回看对照。</p>' : '')+'</div>'+
-    '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（留空即只排当天）</label>'+
-      '<input class="input" type="date" id="f-dateEnd" value="'+S.dateEnd+'">'+
-      '<p class="hint">填了结束日期，就在起止之间每一天 × 勾选时辰跨天混排；留空只排开始这一天。</p></div>'+
+    '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（默认今天）</label>'+
+      '<input class="input" type="date" id="f-dateEnd" value="'+(S.dateEnd||todayStr())+'">'+
+      '<p class="hint">默认与开始同一天；填更晚的日期，就在起止之间每一天 × 勾选时辰跨天混排。</p></div>'+
     '<div class="field"><label class="field-lbl">每天参与排序的时辰</label>'+
-      '<div class="chips">'+slotChips+'</div>'+
-      '<p class="hint">默认辰时（07:00）到戌时（21:00），半夜时段按需勾选。<span style="color:var(--red);cursor:pointer;" onclick="toggleCandOpen()">'+(S.candOpen?'收起':'自定义时段')+'</span>'+(S.candOpen?'　·　<span style="color:var(--red);cursor:pointer;" onclick="resetCand()">恢复辰戌</span>':'')+'</p></div>';
+      candField+'</div>';
 
   var fixedBody =
     '<div class="field"><label class="field-lbl">固定候选时段（可跨不同天）</label>'+
@@ -657,7 +664,7 @@ function vInput(){
       <div class="roles" id="f-roles">${roleCards}</div></div>
   </div>
   <div class="fold adv-fold ${S.advOpen?'on':''}">
-    <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置（城市 / 形式 / 岗位 / 议题 / 安排 / 生辰）</span><span>▾</span></div>
+    <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置<span style="font-weight:400;color:#6B8AA6;font-size:11px;">　城市 · 形式 · 岗位 · 议题 · 安排 · 生辰</span></span><span class="adv-tag">${S.advOpen?'收起 ▴':'展开 ▾'}</span></div>
     <div class="fold-body">
       <div class="form-card" style="margin-top:12px;">
         <div class="field"><label class="field-lbl" for="f-city">面试城市（一般留空即可）</label>
