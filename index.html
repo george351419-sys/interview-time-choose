@@ -478,10 +478,11 @@ function qimenPan(p) {
   if (tianStars[2] === "天芮" || tianStars[2] === "天禽") tianStems[2] = earth[2] || tianStems[2];
 
   /* 日旬空亡 */
-  /* 时家奇门 论 时空亡：以「时干支」所在之旬定空亡（旧版误用日旬，与排盘图不符） */
-  var dIdx60 = hGZ;
-  var xunB = (dIdx60 - (dIdx60 % 10)) % 12;
-  var kong = [ (xunB + 10) % 12, (xunB + 11) % 12 ];
+  /* 空亡：时空亡以「时干支」旬定（论盘主用）；日空亡以「日干支」旬定（并列参考） */
+  var hourXunB = (hGZ - (hGZ % 10)) % 12;
+  var kong = [ (hourXunB + 10) % 12, (hourXunB + 11) % 12 ];
+  var dayXunB = (p.dIdx - (p.dIdx % 10)) % 12;
+  var kongDay = [ (dayXunB + 10) % 12, (dayXunB + 11) % 12 ];
 
   return {
     term: curTerm.name, yuan: ["上元", "中元", "下元"][yuan],
@@ -489,7 +490,8 @@ function qimenPan(p) {
     earth: earth, stemPalace: stemPalace,
     fuPalace: fuPalace, fuStar: fuStar, fuDoor: fuDoor,
     tianFuPalace: tianFuPalace, tianStars: tianStars, doors: doors, gods: gods,
-    xunStem: xunStem, tianStems: tianStems, tianStemsExtra: tianStemsExtra, qinPal: qinPal, kongZhi: kong,
+    xunStem: xunStem, tianStems: tianStems, tianStemsExtra: tianStemsExtra, qinPal: qinPal,
+    kongZhi: kong, kongDayZhi: kongDay,
     hGZ: hGZ, fuPalace: fuPalace
   };
 }
@@ -594,6 +596,9 @@ var GAN_WX = { "甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "�
 /* 每宫所临地支：四正宫单支，四隅宫双支（如坤二临未、申） */
 var PAL_ZHI = { 1:[0], 2:[7,8], 3:[3], 4:[4,5], 6:[10,11], 7:[9], 8:[1,2], 9:[6] };
 function palZhis(pal) { return PAL_ZHI[pal] || []; }
+/* 地支 → 本宫位（丁马等按地支落宫，不套驿马三合） */
+var ZHI_PAL = {};
+(function () { for (var _pk in PAL_ZHI) PAL_ZHI[_pk].forEach(function (z) { ZHI_PAL[z] = +_pk; }); })();
 
 /* 六仪击刑宫：仪 → 刑宫（甲子戊刑震三、甲戌己刑坤二、甲申庚刑艮八、甲午辛刑离九、甲辰壬刑巽四、甲寅癸刑艮八） */
 var JIXING = { "戊":3, "己":2, "庚":8, "辛":9, "壬":4, "癸":8 };
@@ -973,9 +978,10 @@ function scoreMoment(ms, lon, opts) {
 
   /* 马星：驿马按时支三合；丁马按日/时旬首 */
   var maPal = MA[ZHI[p.hZhi]];
-  var xunHeadIdx = Math.floor(((q.hGZ || 0) % 60) / 10);
-  var dingZhi = DINGMA[XUN_FULL[xunHeadIdx]] || "";
-  var dingPal = dingZhi ? MA[dingZhi] : null;
+  /* 丁马按日干支所在旬首（与上游 dingMa 口径一致） */
+  var dayXunHeadIdx = Math.floor(p.dIdx / 10);
+  var dingZhi = DINGMA[XUN_FULL[dayXunHeadIdx]] || "";
+  var dingPal = dingZhi ? ZHI_PAL[ZHI.indexOf(dingZhi)] : null;
   /* 玉女守门：地盘丁临值使门落宫 */
   var zhishiPal = 0, _dk;
   for (_dk in q.doors) { if (q.doors[_dk] === q.fuDoor) { zhishiPal = +_dk; break; } }
@@ -1006,6 +1012,7 @@ function scoreMoment(ms, lon, opts) {
       facts: {
         fuyin: fuyin, fanyin: fanyin, doorFuyin: doorFuyin, doorFanyin: doorFanyin,
         maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
+        kongDayZhi: q.kongDayZhi,
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,
         csMine: mine.cs, csOther: other.cs,
@@ -1334,6 +1341,7 @@ function deepBlock(r){
   if (allPats.length) fbits.push(allPats.map(function(x){ return (x.v === "吉" ? "吉格 · " : "凶格 · ") + x.n; }).join("、"));
   if (fc.csMine) fbits.push("你日干「" + d.myStem + "」长生十二态：" + fc.csMine);
   if (fc.csOther) fbits.push("用神宫天盘干长生十二态：" + fc.csOther);
+  if (fc.kongDayZhi && fc.kongDayZhi.length) fbits.push("日空亡：" + fc.kongDayZhi.map(function(i){ return ZHI[i]; }).join("、") + "（参考，不并入扣分）");
   if (fc.maPal) fbits.push("驿马在 " + fc.maPal + " 宫（" + fc.maZhi + "），主动跑动之象");
   if (fc.dingPal) fbits.push("丁马在 " + fc.dingPal + " 宫");
   if (fc.jadeGirl) fbits.push("玉女守门：流程中人或暗线相助");
@@ -1427,7 +1435,7 @@ function vHome(){
     </div>
   </div>
   <div class="foot">
-    <b>算法口径</b>：时家奇门转盘拆补法起局（北京时间定局），宫位按天时、地利、人和、神助、格局、周期六因子加权；八字用真太阳时（经度＋均时差），喜用取《穷通宝鉴》调候与旺衰扶抑分判。节气按太阳视黄经求解，与香港天文台 2026 年逐节气比对误差在 5 分钟内；交节前后两小时内的判定仍建议复核。<br><b>流派</b>：转盘拆补法、23 点换日，未并入置闰与阴盘，与其他排盘工具在格局细节上可能有差异。<br><b>已纳入要素</b>：六仪击刑、反吟/伏吟（星反吟与门反吟分列）、六组经典格局（青龙返首、飞鸟跌穴、玉女守门、青龙逃走、白虎猖狂、朱雀投江、螣蛇妖娇）、十二长生、驿马与丁马。四隅宫（坤、巽、乾、艮）各临双支，空亡、入墓按两支任一命中判定。<br><b>八神口径</b>：古典派阳遁第五、六位作勾陈、朱雀，本工具按现代常见排盘统一显示白虎、玄武；二者同位异名，断事性质相同。<br><b>范围</b>：内容仅作决策参考，不构成结果承诺。
+    <b>算法口径</b>：时家奇门转盘拆补法起局（北京时间定局），宫位按天时、地利、人和、神助、格局、周期六因子加权；八字用真太阳时（经度＋均时差），喜用取《穷通宝鉴》调候与旺衰扶抑分判。节气按太阳视黄经求解，与香港天文台 2026 年逐节气比对误差在 5 分钟内；交节前后两小时内的判定仍建议复核。<br><b>流派</b>：转盘拆补法、23 点换日，未并入置闰与阴盘，与其他排盘工具在格局细节上可能有差异。<br><b>空亡口径</b>：论盘主用时旬空亡（时空），日旬空亡并列作参考；驿马按时支三合，丁马按日旬首。<br><b>已纳入要素</b>：六仪击刑、反吟/伏吟（星反吟与门反吟分列）、六组经典格局（青龙返首、飞鸟跌穴、玉女守门、青龙逃走、白虎猖狂、朱雀投江、螣蛇妖娇）、十二长生、驿马与丁马。四隅宫（坤、巽、乾、艮）各临双支，空亡、入墓按两支任一命中判定。<br><b>八神口径</b>：古典派阳遁第五、六位作勾陈、朱雀，本工具按现代常见排盘统一显示白虎、玄武；二者同位异名，断事性质相同。<br><b>范围</b>：内容仅作决策参考，不构成结果承诺。
   </div>`;
 }
 

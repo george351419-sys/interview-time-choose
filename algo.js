@@ -353,10 +353,11 @@ function qimenPan(p) {
   if (tianStars[2] === "天芮" || tianStars[2] === "天禽") tianStems[2] = earth[2] || tianStems[2];
 
   /* 日旬空亡 */
-  /* 时家奇门 论 时空亡：以「时干支」所在之旬定空亡（旧版误用日旬，与排盘图不符） */
-  var dIdx60 = hGZ;
-  var xunB = (dIdx60 - (dIdx60 % 10)) % 12;
-  var kong = [ (xunB + 10) % 12, (xunB + 11) % 12 ];
+  /* 空亡：时空亡以「时干支」旬定（论盘主用）；日空亡以「日干支」旬定（并列参考） */
+  var hourXunB = (hGZ - (hGZ % 10)) % 12;
+  var kong = [ (hourXunB + 10) % 12, (hourXunB + 11) % 12 ];
+  var dayXunB = (p.dIdx - (p.dIdx % 10)) % 12;
+  var kongDay = [ (dayXunB + 10) % 12, (dayXunB + 11) % 12 ];
 
   return {
     term: curTerm.name, yuan: ["上元", "中元", "下元"][yuan],
@@ -364,7 +365,8 @@ function qimenPan(p) {
     earth: earth, stemPalace: stemPalace,
     fuPalace: fuPalace, fuStar: fuStar, fuDoor: fuDoor,
     tianFuPalace: tianFuPalace, tianStars: tianStars, doors: doors, gods: gods,
-    xunStem: xunStem, tianStems: tianStems, tianStemsExtra: tianStemsExtra, qinPal: qinPal, kongZhi: kong,
+    xunStem: xunStem, tianStems: tianStems, tianStemsExtra: tianStemsExtra, qinPal: qinPal,
+    kongZhi: kong, kongDayZhi: kongDay,
     hGZ: hGZ, fuPalace: fuPalace
   };
 }
@@ -469,6 +471,9 @@ var GAN_WX = { "甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "�
 /* 每宫所临地支：四正宫单支，四隅宫双支（如坤二临未、申） */
 var PAL_ZHI = { 1:[0], 2:[7,8], 3:[3], 4:[4,5], 6:[10,11], 7:[9], 8:[1,2], 9:[6] };
 function palZhis(pal) { return PAL_ZHI[pal] || []; }
+/* 地支 → 本宫位（丁马等按地支落宫，不套驿马三合） */
+var ZHI_PAL = {};
+(function () { for (var _pk in PAL_ZHI) PAL_ZHI[_pk].forEach(function (z) { ZHI_PAL[z] = +_pk; }); })();
 
 /* 六仪击刑宫：仪 → 刑宫（甲子戊刑震三、甲戌己刑坤二、甲申庚刑艮八、甲午辛刑离九、甲辰壬刑巽四、甲寅癸刑艮八） */
 var JIXING = { "戊":3, "己":2, "庚":8, "辛":9, "壬":4, "癸":8 };
@@ -848,9 +853,10 @@ function scoreMoment(ms, lon, opts) {
 
   /* 马星：驿马按时支三合；丁马按日/时旬首 */
   var maPal = MA[ZHI[p.hZhi]];
-  var xunHeadIdx = Math.floor(((q.hGZ || 0) % 60) / 10);
-  var dingZhi = DINGMA[XUN_FULL[xunHeadIdx]] || "";
-  var dingPal = dingZhi ? MA[dingZhi] : null;
+  /* 丁马按日干支所在旬首（与上游 dingMa 口径一致） */
+  var dayXunHeadIdx = Math.floor(p.dIdx / 10);
+  var dingZhi = DINGMA[XUN_FULL[dayXunHeadIdx]] || "";
+  var dingPal = dingZhi ? ZHI_PAL[ZHI.indexOf(dingZhi)] : null;
   /* 玉女守门：地盘丁临值使门落宫 */
   var zhishiPal = 0, _dk;
   for (_dk in q.doors) { if (q.doors[_dk] === q.fuDoor) { zhishiPal = +_dk; break; } }
@@ -881,6 +887,7 @@ function scoreMoment(ms, lon, opts) {
       facts: {
         fuyin: fuyin, fanyin: fanyin, doorFuyin: doorFuyin, doorFanyin: doorFanyin,
         maPal: maPal, maZhi: ZHI[p.hZhi], dingPal: dingPal, dingZhi: dingZhi,
+        kongDayZhi: q.kongDayZhi,
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,
         csMine: mine.cs, csOther: other.cs,
