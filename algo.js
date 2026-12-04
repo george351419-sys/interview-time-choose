@@ -720,8 +720,18 @@ function scoreMoment(ms, lon, opts) {
   var q = qimenPan(p);
   var ds = dayStrength(p);
 
+  /* 日干为求测人，取「加临」之宫，即天盘日干所在宫；
+     不能取地盘日干宫——对方宫（值符/值使/门/神）都在天盘层，
+     一边天盘一边地盘就是混层比。 */
   var myStem = GAN[p.dIdx % 10];
-  var myPal = q.stemPalace[myStem] || p.dIdx % 9 + 1;
+  /* 甲日无甲可用：甲常隐于六仪，按旬首之仪代（甲子戊/甲戌己/甲申庚/甲午辛/甲辰壬/甲寅癸） */
+  if (myStem === "甲") {
+    var _xs = p.dIdx - (p.dIdx % 10);
+    myStem = ({ 0: "戊", 10: "己", 20: "庚", 30: "辛", 40: "壬", 50: "癸" })[_xs] || "戊";
+  }
+  var myPal = 0, _k, _ts = q.tianStems || {};
+  for (_k in _ts) { if (_ts[_k] === myStem) { myPal = +_k; break; } }
+  if (!myPal) myPal = q.stemPalace[myStem] || (p.dIdx % 9 + 1);
   if (myPal === 5) myPal = 2;
   var use = useGodPalace(q, p, opts.role || "lead");
   var fuPal = use.pal;
@@ -737,7 +747,16 @@ function scoreMoment(ms, lon, opts) {
   for (kk in ow) { if (kk !== dropF) ow[kk] = ow[kk] / s2; }
   var other = palaceScore(q, p, fuPal, null, ow, null);
 
-  var raw = 0.62 * mine.total + 0.38 * other.total;
+  /* 日干与用神同宫时不再按 0.62/0.38 拆（拆了也是同一个数），直接用本宫总分 */
+  /* 日干与用神同宫：只算一次，且同样剔除用神项，避免把「值符=贵人」既算成我的助力、又算成对方的坐标 */
+  var raw;
+  if (myPal === fuPal) {
+    var sameSc = palaceScore(q, p, myPal, null, ow, null);
+    raw = sameSc.total;
+    mine = sameSc;
+  } else {
+    raw = 0.62 * mine.total + 0.38 * other.total;
+  }
   var score = 55 + (raw - 55) * 1.55;
   /* 局面修正：以宫论宫（日干落宫 vs 用神落宫，主流取法：宫为地、为体）
      另取天盘干做一层校验：干同向则加固，干与宫相反则减半 */
@@ -774,7 +793,7 @@ function scoreMoment(ms, lon, opts) {
   return {
     score: score, pillars: p, qimen: q, strength: ds,
     detail: {
-      mine: mine, other: other, myPal: myPal, fuPal: fuPal, use: use,
+      mine: mine, other: other, myPal: myPal, fuPal: fuPal, use: use, myStem: myStem,
       hourWX: MONTH_WX[p.hZhi], xiyong: opts.xiyong || null,
       rel: relation(WUXING_OF[fuPal], WUXING_OF[myPal]),
       myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal]

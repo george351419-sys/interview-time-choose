@@ -845,8 +845,18 @@ function scoreMoment(ms, lon, opts) {
   var q = qimenPan(p);
   var ds = dayStrength(p);
 
+  /* 日干为求测人，取「加临」之宫，即天盘日干所在宫；
+     不能取地盘日干宫——对方宫（值符/值使/门/神）都在天盘层，
+     一边天盘一边地盘就是混层比。 */
   var myStem = GAN[p.dIdx % 10];
-  var myPal = q.stemPalace[myStem] || p.dIdx % 9 + 1;
+  /* 甲日无甲可用：甲常隐于六仪，按旬首之仪代（甲子戊/甲戌己/甲申庚/甲午辛/甲辰壬/甲寅癸） */
+  if (myStem === "甲") {
+    var _xs = p.dIdx - (p.dIdx % 10);
+    myStem = ({ 0: "戊", 10: "己", 20: "庚", 30: "辛", 40: "壬", 50: "癸" })[_xs] || "戊";
+  }
+  var myPal = 0, _k, _ts = q.tianStems || {};
+  for (_k in _ts) { if (_ts[_k] === myStem) { myPal = +_k; break; } }
+  if (!myPal) myPal = q.stemPalace[myStem] || (p.dIdx % 9 + 1);
   if (myPal === 5) myPal = 2;
   var use = useGodPalace(q, p, opts.role || "lead");
   var fuPal = use.pal;
@@ -862,7 +872,16 @@ function scoreMoment(ms, lon, opts) {
   for (kk in ow) { if (kk !== dropF) ow[kk] = ow[kk] / s2; }
   var other = palaceScore(q, p, fuPal, null, ow, null);
 
-  var raw = 0.62 * mine.total + 0.38 * other.total;
+  /* 日干与用神同宫时不再按 0.62/0.38 拆（拆了也是同一个数），直接用本宫总分 */
+  /* 日干与用神同宫：只算一次，且同样剔除用神项，避免把「值符=贵人」既算成我的助力、又算成对方的坐标 */
+  var raw;
+  if (myPal === fuPal) {
+    var sameSc = palaceScore(q, p, myPal, null, ow, null);
+    raw = sameSc.total;
+    mine = sameSc;
+  } else {
+    raw = 0.62 * mine.total + 0.38 * other.total;
+  }
   var score = 55 + (raw - 55) * 1.55;
   /* 局面修正：以宫论宫（日干落宫 vs 用神落宫，主流取法：宫为地、为体）
      另取天盘干做一层校验：干同向则加固，干与宫相反则减半 */
@@ -899,7 +918,7 @@ function scoreMoment(ms, lon, opts) {
   return {
     score: score, pillars: p, qimen: q, strength: ds,
     detail: {
-      mine: mine, other: other, myPal: myPal, fuPal: fuPal, use: use,
+      mine: mine, other: other, myPal: myPal, fuPal: fuPal, use: use, myStem: myStem,
       hourWX: MONTH_WX[p.hZhi], xiyong: opts.xiyong || null,
       rel: relation(WUXING_OF[fuPal], WUXING_OF[myPal]),
       myWX: WUXING_OF[myPal], fuWX: WUXING_OF[fuPal]
@@ -1069,8 +1088,8 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[55,68], lead:[54,72], peer:[55,72], exec:[54,70], pay:[55,70], group:[54,74] };
-var T_HI = 72, T_MID = 54;
+var TIER_CAL = { hr:[55,69], lead:[53,71], peer:[56,74], exec:[53,71], pay:[55,70], group:[55,73] };
+var T_HI = 71, T_MID = 55;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
 
@@ -1189,12 +1208,23 @@ function deepBlock(r){
   var dn = DOOR_SEM[other.door], sn = STAR_SEM[other.star], gn = GOD_SEM[other.god];
   var parts = [];
 
-  parts.push({k:"局面", v:"你的用神落 "+d.myPal+" 宫（"+d.myWX+"），对方的值符落 "+d.fuPal+" 宫（"+d.fuWX+"）。"+rel.t+"——"+rel.v});
+  var uselbl = USE_TXT[S.role] ? USE_TXT[S.role].split(" · ")[0] : "用神";
+  var relTxt = (d.myPal === d.fuPal)
+    ? "你和对方同落一宫，直接对上、亲力亲为，局面顺着你走。"
+    : (REL_SEM[d.rel].t + "——" + REL_SEM[d.rel].v);
+  parts.push({k:"局面", v:"你的日干「"+d.myStem+"」加临 "+d.myPal+" 宫（"+d.myWX+"），对方的"+uselbl+"落 "+d.fuPal+" 宫（"+d.fuWX+"）。"+relTxt});
   var seg = function(name, sem){ return sem ? (name+"："+sem.v.replace(/。/g,"")) : ""; };
-  parts.push({k:"你的宫", v:[seg(mine.door,dm), seg(mine.star,sm), seg(mine.god,gm)].filter(Boolean).join("；")});
-  parts.push({k:"对方的宫", v:[seg(other.door,dn), seg(other.star,sn), seg(other.god,gn)].filter(Boolean).join("；")});
+  var samePal = (d.myPal === d.fuPal);
+  if (samePal) {
+    parts.push({k:"这一宫（你和对方同宫）", v:[seg(mine.door,dm), seg(mine.star,sm), seg(mine.god,gm)].filter(Boolean).join("；")});
+  } else {
+    parts.push({k:"你的宫（日干宫）", v:[seg(mine.door,dm), seg(mine.star,sm), seg(mine.god,gm)].filter(Boolean).join("；")});
+    parts.push({k:"对方的宫（用神宫）", v:[seg(other.door,dn), seg(other.star,sn), seg(other.god,gn)].filter(Boolean).join("；")});
+  }
 
-  var acts = [rel.a, dm && dm.a, dn && dn.a].filter(Boolean).slice(0,3).map(function(x){ return x.replace(/。$/,""); });
+  var acts = (samePal ? [rel.a, dm && dm.a] : [rel.a, dm && dm.a, dn && dn.a])
+    .filter(Boolean).slice(0,3).map(function(x){ return x.replace(/。$/,""); })
+    .filter(function(x,i,arr){ return arr.indexOf(x) === i; });
   parts.push({k:"动作", v:acts.join("；") });
 
   var ns = mine.notes.concat(other.notes).filter(function(x,i,arr){ return arr.indexOf(x)===i; });
