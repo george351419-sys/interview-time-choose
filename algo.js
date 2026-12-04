@@ -626,6 +626,22 @@ function noteAdj(text) {
   return { w: w, tags: tags };
 }
 
+/* 前端直接勾选规则标签（不经文本正则），按标签取权重 */
+function noteAdjTags(tagArr) {
+  var w = {}, tags = [], seen = {};
+  (tagArr || []).forEach(function (t) {
+    for (var i = 0; i < NOTE_RULES.length; i++) {
+      var r = NOTE_RULES[i];
+      if (r.tag === t && !seen[t]) {
+        seen[t] = 1;
+        tags.push({ tag: r.tag, why: r.why });
+        for (var k in r.w) w[k] = (w[k] || 0) + r.w[k];
+      }
+    }
+  });
+  return { w: w, tags: tags };
+}
+
 var W_KEYS = ["天时","地利","人和","神助","格局","周期"];
 
 function sceneWeights(form, role, topic, noteText) {
@@ -633,7 +649,7 @@ function sceneWeights(form, role, topic, noteText) {
   for (i = 0; i < 6; i++) w[W_KEYS[i]] = SCENE_BASE[W_KEYS[i]];
   var ra = ROLE_ADJ[role] || {}, ta = TOPIC_ADJ[topic] || {};
   for (i = 0; i < 6; i++) w[W_KEYS[i]] += (ra[W_KEYS[i]] || 0) + (ta[W_KEYS[i]] || 0);
-  var na = noteAdj(noteText).w, sumAdj = 0, kk;
+  var na = (Array.isArray(noteText) ? noteAdjTags(noteText) : noteAdj(noteText)).w, sumAdj = 0, kk;
   for (kk in na) sumAdj += Math.abs(na[kk]);
   if (sumAdj > 0.14) { var sf = 0.14 / sumAdj; for (kk in na) na[kk] *= sf; }   /* 说明解读的总影响力设上限，避免被一段话带跑 */
   for (i = 0; i < 6; i++) w[W_KEYS[i]] += (na[W_KEYS[i]] || 0);
@@ -904,5 +920,5 @@ function scoreMoment(ms, lon, opts) {
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, GAN, ZHI };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, GAN, ZHI };
 }

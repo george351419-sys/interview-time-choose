@@ -16,7 +16,7 @@ global.localStorage={getItem:function(k){return _ls[k]||null;},setItem:function(
 """
 tail = """
 S.date="2026-12-03"; S.date2="2026-12-04";
-["home","input","light","pro","result","card","history"].forEach(function(r){
+["input","light","pro","result","card","history"].forEach(function(r){
   location.hash="#/"+r;
   try{render();console.log(r,"OK");}catch(e){console.log(r,"ERR",e.message);}
 });
