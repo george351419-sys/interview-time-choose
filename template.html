@@ -280,8 +280,8 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[55,69], lead:[53,71], peer:[56,74], exec:[53,71], pay:[55,70], group:[55,73] };
-var T_HI = 71, T_MID = 55;
+var TIER_CAL = { hr:[56,69], lead:[55,72], peer:[56,74], exec:[54,72], pay:[55,70], group:[55,74] };
+var T_HI = 72, T_MID = 55;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
 
