@@ -434,10 +434,19 @@ function qimenPan(p) {
     tianStars[RING[(startPos + j) % 8]] = starOrder[(fuStarIdx + j) % 8];
   }
 
-  /* 八门：值使门 从旬首宫起，按「时辰在本旬的序数」顺行环飞，落宫后余门顺布
-     例：甲辰旬 己酉时（第6个时辰），旬首壬在1宫 → 1宫起数6位 = 2宫，休门落2宫 */
-  var xunSteps = (hGZ % 10);            /* 0..9，即第几个时辰减一 */
-  var dStart = (RING.indexOf(fuPalace === 5 ? 2 : fuPalace) + xunSteps) % 8;
+  /* 八门：值使门 从旬首宫起，按「时辰在本旬的序数-1」沿九宫数序数宫，
+     阳遁顺数、阴遁逆数（过5照数，落在5则寄坤2）；
+     例：甲辰旬己酉时（第6个时辰，数5位），旬首壬在1宫，阴遁逆数 → 9,8,7,6,5 → 寄2，休门落2宫。
+         甲子旬癸酉时（第10个，数9位），旬首戊在9宫，阳遁顺数 → 绕回9宫，景门落9宫。
+     定位后，余门按 休生伤杜景死惊开 沿环绕序顺布。 */
+  var xunSteps = (hGZ % 10);
+  var dPal = (fuPalace === 5 ? 2 : fuPalace);
+  for (var s1 = 0; s1 < xunSteps; s1++) {
+    dPal = yang ? (dPal % 9) + 1 : (dPal === 1 ? 9 : dPal - 1);
+  }
+  if (dPal === 5) dPal = 2;
+  var dStart = RING.indexOf(dPal);
+  if (dStart < 0) dStart = 0;
   var doors = {};
   var doorOrder = [DOOR_OF[1], DOOR_OF[8], DOOR_OF[3], DOOR_OF[4], DOOR_OF[9], DOOR_OF[2], DOOR_OF[7], DOOR_OF[6]];
   var fuDoorIdx = doorOrder.indexOf(fuDoor);
@@ -463,11 +472,11 @@ function qimenPan(p) {
     for (var q2 in STAR_OF) { if (STAR_OF[q2] === (st === "天禽" ? "天芮" : st)) { srcPal = Number(q2); break; } }
     tianStems[pp] = earth[srcPal] || "";
   }
-  /* 天禽随天芮，另带中宫之戊（戊在地盘永远居5，故它只会以天禽的形式出现在八宫里） */
+  /* 天禽随天芮，另带中宫地盘干（该干在地盘只居中5，故它只会以天禽的形式出现在八宫里） */
   var qinPal = 0, _pn;
   for (_pn in tianStars) { if (tianStars[_pn] === "天芮") { qinPal = +_pn; break; } }
   var tianStemsExtra = {};
-  if (qinPal) tianStemsExtra[qinPal] = "戊";
+  if (qinPal) tianStemsExtra[qinPal] = earth[5] || "戊";   /* 天禽带的是中宫地盘干，并非恒为戊 */
   if (tianStars[2] === "天芮" || tianStars[2] === "天禽") tianStems[2] = earth[2] || tianStems[2];
 
   /* 日旬空亡 */
@@ -1095,8 +1104,8 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[56,69], lead:[55,72], peer:[56,74], exec:[54,72], pay:[55,70], group:[55,74] };
-var T_HI = 72, T_MID = 55;
+var TIER_CAL = { hr:[56,69], lead:[54,72], peer:[55,73], exec:[53,70], pay:[54,69], group:[53,72] };
+var T_HI = 72, T_MID = 54;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
 
