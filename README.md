@@ -18,7 +18,7 @@
 
 ```bash
 python3 build.py          # 生成 index.html
-node --check /tmp/test_page.js && node /tmp/test_page.js   # 六个路由冒烟
+node --check /tmp/test_page.js && node /tmp/test_page.js   # 七个路由冒烟
 ```
 
 改代码请改 `template.html` 和 `algo.js`，不要直接改 `index.html`。
@@ -61,6 +61,12 @@ node --check /tmp/test_page.js && node /tmp/test_page.js   # 六个路由冒烟
 - 天盘干按「星带原宫干」处理，与部分流派不同。
 - 23 点换日按子时起算，不支持「夜子时」分法。
 - 面试说明的语义解析是本地规则引擎（14 条关键词规则），不调用大模型，因此长尾表述会漏。
+
+## 历史记录（自用回填）
+
+- 结果页可「保存本次测算」，条件快照、首选与备选时段及分数存在浏览器 localStorage（键 `io_records_v1`），不上传。
+- 历史页可逐条回填「判断准不准（准/不准/待定）」「最终结果（通过/未通过/待定）」和补充备注，并汇总准确率、通过率，用于回看与校准算法。
+- 每条可按原条件重算或删除。当前自用阶段默认生辰 1990-02-13 申时、求财型、能力验证议题。
 
 ## 免责
 

@@ -11,10 +11,12 @@ global.window={scrollTo:function(){},addEventListener:function(){}};
 var _v={innerHTML:""};
 global.document={getElementById:function(id){return id==="view"?_v:null;},querySelectorAll:function(){return [];},createElement:function(){return {click:function(){}}}};
 global.location={hash:""};
+var _ls={};
+global.localStorage={getItem:function(k){return _ls[k]||null;},setItem:function(k,v){_ls[k]=v;},removeItem:function(k){delete _ls[k];}};
 """
 tail = """
 S.date="2026-12-03"; S.date2="2026-12-04";
-["home","input","light","pro","result","card"].forEach(function(r){
+["home","input","light","pro","result","card","history"].forEach(function(r){
   location.hash="#/"+r;
   try{render();console.log(r,"OK");}catch(e){console.log(r,"ERR",e.message);}
 });

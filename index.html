@@ -116,11 +116,26 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .copy-link:active{opacity:.6;}
 .shot{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;margin-top:14px;}
 .shot-tip{font-size:12px;color:var(--ink3);text-align:center;margin:10px 0 0;letter-spacing:.04em;}
+.hist-card{padding:16px;margin-bottom:12px;}
+.hist-meta{font-size:11px;color:var(--ink3);margin-bottom:8px;line-height:1.7;}
+.hist-best{font-family:var(--serif);font-size:15px;margin-bottom:4px;}
+.hist-best span{font-family:"Noto Sans SC",sans-serif;font-size:12px;color:var(--ink3);}
+.hist-rows{font-size:11.5px;color:var(--ink2);line-height:1.8;margin:6px 0 10px;}
+.hist-fb{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;}
+.hist-fb label{font-size:11px;color:var(--ink3);display:flex;flex-direction:column;gap:4px;}
+.hist-fb select{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper2);font-size:13px;font-family:inherit;color:var(--ink);}
+.hist-fb textarea{flex:1;min-width:140px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper2);font-size:12.5px;font-family:inherit;color:var(--ink);resize:vertical;}
+.hist-op{display:flex;gap:10px;align-items:center;margin-top:6px;}
+.hist-op .copy-link{padding:6px 0;width:auto;}
+.hist-del{background:none;border:none;color:var(--ink3);font-size:12px;cursor:pointer;font-family:inherit;margin-left:auto;}
+.hist-stats{display:flex;gap:16px;font-size:12px;color:var(--ink2);padding:4px 2px 16px;}
+.hist-stats b{color:var(--ink);}
+.nav-link{font-size:12px;color:var(--ink2);cursor:pointer;}
 @media(max-width:400px){.hero h1{font-size:27px;}.roles{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
-<nav><div class="nav-in"><div class="brand"><div class="brand-mark"><span>择</span></div><span class="brand-txt">择时</span></div><span class="nav-note">面试时段</span></div></nav>
+<nav><div class="nav-in"><div class="brand"><div class="brand-mark"><span>择</span></div><span class="brand-txt">择时</span></div><span class="nav-link" onclick="go('#/history')">历史记录</span></div></nav>
 <main id="view" class="wrap"></main>
 <script>
 /* ==========================================================================
@@ -1077,7 +1092,8 @@ var SLOTS = [
 
 var S = {
   date:"", date2:"", city:"上海", lon:121.47, role:"lead", form:"remote", formTouched:false, mode:"free", cand:[], dir:"", note:"",
-  birthDate:"", birthHour:"", gender:"f", job:"name", topic:"cap"
+  /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
+  birthDate:"1990-02-13", birthHour:"8", gender:"f", job:"money", topic:"cap"
 };
 
 /* ===================== 工具 ===================== */
@@ -1389,7 +1405,7 @@ function calcBlock(r){
 function pick(a, seed){ var h=0; for (var i=0;i<seed.length;i++){ h=(h*31+seed.charCodeAt(i))>>>0; } return a[h%a.length]; }
 
 /* ===================== 视图 ===================== */
-function render(){
+function render(stay){
   setCut();
   var r = location.hash.replace("#/","") || "home";
   if (!S.date) S.date = todayStr();
@@ -1401,8 +1417,9 @@ function render(){
   else if (r==="pro") v.innerHTML = vPro();
   else if (r==="result") v.innerHTML = vResult();
   else if (r==="card") v.innerHTML = vCard();
+  else if (r==="history") v.innerHTML = vHistory();
   else v.innerHTML = vHome();
-  window.scrollTo(0,0);
+  if (!stay) window.scrollTo(0,0);
   bind();
 }
 
@@ -1634,6 +1651,7 @@ function vResult(){
     ${S.lastSay ? '<button class="copy-link" onclick="copySay()">复制要发给 HR 的那句话 →</button>' : ''}
   </div>
   <button class="btn ghost" style="margin-top:18px;" onclick="copySummary(event)">复制结论（发给自己或朋友）</button>
+  <button class="btn ghost" onclick="saveRecord()">保存本次测算（事后回填结果）</button>
   <button class="btn" style="margin-top:10px;" onclick="go('#/card')">生成分享卡</button>
   <button class="btn ghost" onclick="go('#/home')">回到首页</button>
   <div class="foot"><b>置信度说明</b>：对方维度以角色与值符宫推定，未纳入对方本人的实际状态，可靠性低于有完整信息的情形。仅作决策参考。</div>`;
@@ -1834,40 +1852,40 @@ function bind(){
     el.onclick = function(){
       S.role = el.dataset.role;
       if (!S.formTouched) { var rr = ROLES.filter(function(x){return x.id===S.role;})[0]; S.form = rr.def; }
-      _dayCache = {}; render();
+      _dayCache = {}; render(true);
     };
   });
   document.querySelectorAll("[data-g]").forEach(function(el){
-    el.onclick = function(){ S.gender = el.dataset.g; render(); };
+    el.onclick = function(){ S.gender = el.dataset.g; render(true); };
   });
   document.querySelectorAll("[data-job]").forEach(function(el){
-    el.onclick = function(){ S.job = el.dataset.job; render(); };
+    el.onclick = function(){ S.job = el.dataset.job; render(true); };
   });
   document.querySelectorAll("[data-mode]").forEach(function(el){
     el.onclick = function(){
       S.mode = el.dataset.mode;
       if (S.mode === "given" && !S.cand.length) S.cand = [4, 5];
-      _dayCache = {}; render();
+      _dayCache = {}; render(true);
     };
   });
   var nt = document.getElementById("f-note");
   if (nt) nt.oninput = function(){ S.note = nt.value; };
   document.querySelectorAll("[data-dir]").forEach(function(el){
-    el.onclick = function(){ S.dir = el.dataset.dir; _dayCache = {}; render(); };
+    el.onclick = function(){ S.dir = el.dataset.dir; _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-cand]").forEach(function(el){
     el.onclick = function(){
       var z = +el.dataset.cand, i = S.cand.indexOf(z);
       if (i >= 0) { if (S.cand.length > 1) S.cand.splice(i,1); }
       else S.cand.push(z);
-      _dayCache = {}; render();
+      _dayCache = {}; render(true);
     };
   });
   document.querySelectorAll("[data-form]").forEach(function(el){
-    el.onclick = function(){ S.form = el.dataset.form; S.formTouched = true; _dayCache = {}; render(); };
+    el.onclick = function(){ S.form = el.dataset.form; S.formTouched = true; _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-topic]").forEach(function(el){
-    el.onclick = function(){ S.topic = el.dataset.topic; render(); };
+    el.onclick = function(){ S.topic = el.dataset.topic; render(true); };
   });
   if (document.getElementById("cv")) drawCard();
 }
@@ -1889,8 +1907,107 @@ function submitLight(){
 function submitPro(){
   var pd = document.getElementById("p-date");
   if (pd && pd.value) S.birthDate = pd.value;
+  var ph = document.getElementById("p-hour");
+  if (ph) S.birthHour = ph.value;
   go("#/result");
 }
+
+/* ===================== 历史记录（本地留存，用于回顾与优化算法） ===================== */
+var REC_KEY = "io_records_v1";
+function loadRecords(){ try { return JSON.parse(localStorage.getItem(REC_KEY)) || []; } catch(e){ return []; } }
+function persistRecords(arr){ try { localStorage.setItem(REC_KEY, JSON.stringify(arr)); } catch(e){} }
+function roleN(id){ var r = ROLES.filter(function(x){return x.id===id;})[0]; return r ? r.n : id; }
+function jobN(id){ var r = JOBS.filter(function(x){return x.id===id;})[0]; return r ? r.n : id; }
+function topicN(id){ var r = TOPICS.filter(function(x){return x.id===id;})[0]; return r ? r.n : id; }
+
+function saveRecord(){
+  var date = S.date, rows = evalDay(date, S.lon, false).sort(byScore);
+  if (S._cmp && S._cmp.b.score > S._cmp.a.score){ date = S.date2; rows = evalDay(S.date2, S.lon, false).sort(byScore); }
+  if (!rows.length) return;
+  var best = rows[0];
+  var rec = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    savedAt: new Date().toISOString(),
+    date: date, date2: S.date2 || "", city: S.city, form: S.form, role: S.role,
+    job: S.job, topic: S.topic, note: S.note || "",
+    birthDate: S.birthDate || "", birthHour: S.birthHour || "",
+    best: { name: best.slot.name, t: best.slot.t, score: best.score, say: headline(best) },
+    rows: rows.slice(0,5).map(function(r){ return { name: r.slot.name, t: r.slot.t, score: r.score }; }),
+    accurate: "pending", passed: "pending", feedback: ""
+  };
+  var arr = loadRecords(); arr.unshift(rec); persistRecords(arr);
+  go("#/history");
+}
+
+function setRecord(id, field, val){
+  var arr = loadRecords();
+  arr.forEach(function(x){ if (x.id === id) x[field] = val; });
+  persistRecords(arr);
+}
+function delRecord(id){
+  if (!confirm("删除这条记录？")) return;
+  persistRecords(loadRecords().filter(function(x){ return x.id !== id; }));
+  render(true);
+}
+function restoreRecord(id){
+  var r = loadRecords().filter(function(x){ return x.id === id; })[0];
+  if (!r) return;
+  S.date = r.date; S.date2 = r.date2 || ""; S.city = r.city; S.form = r.form;
+  S.role = r.role; S.job = r.job; S.topic = r.topic; S.note = r.note || "";
+  S.birthDate = r.birthDate || ""; S.birthHour = r.birthHour || "";
+  S.lon = cityLon(r.city); _dayCache = {};
+  go("#/result");
+}
+
+function vHistory(){
+  var arr = loadRecords();
+  function rate(field){
+    var yes = arr.filter(function(x){ return x[field]==="yes"; }).length;
+    var no = arr.filter(function(x){ return x[field]==="no"; }).length;
+    if (!yes && !no) return "—";
+    return Math.round(yes/(yes+no)*100) + "%（" + yes + "对/" + no + "错）";
+  }
+  if (!arr.length) {
+    return `
+    <span class="back" onclick="go('#/home')">← 返回</span>
+    <h2 class="sect-title">历史记录</h2>
+    <p class="sect-sub">每次出结果后可保存一条，事后回填「是否准确、是否通过」，用来回看算法准不准。</p>
+    <div class="card" style="padding:22px;text-align:center;color:var(--ink3);font-size:13px;">还没有保存的测算记录。</div>`;
+  }
+  var cards = arr.map(function(r){
+    var fbSel = function(field, val){
+      var opts = [["pending","待定"],["yes", field==="passed"?"通过":"准"],["no", field==="passed"?"未通过":"不准"]];
+      return '<select onchange="setRecord(\''+r.id+'\',\''+field+'\',this.value)">' +
+        opts.map(function(o){ return '<option value="'+o[0]+'" '+(val===o[0]?"selected":"")+'>'+o[1]+'</option>'; }).join("") +
+        '</select>';
+    };
+    var rowsLine = r.rows.map(function(x){ return x.name+" "+x.score; }).join(" · ");
+    var d = new Date(r.savedAt);
+    var when = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    return `<div class="card hist-card">
+      <div class="hist-meta">${when} 保存 · ${fmtDate(r.date)} · ${r.city} · ${r.form==="remote"?"远程":"面对面"} · ${roleN(r.role)} · ${jobN(r.job)} · ${topicN(r.topic)}${r.note?' · 备注：'+escapeHtml(r.note):""}</div>
+      <div class="hist-best">${r.best.name} ${r.best.t} <span>${r.best.score} 分</span></div>
+      <div class="hist-rows">备选：${escapeHtml(rowsLine)}<br>${escapeHtml(r.best.say)}</div>
+      <div class="hist-fb">
+        <label>判断准不准${fbSel("accurate", r.accurate)}</label>
+        <label>最终结果${fbSel("passed", r.passed)}</label>
+        <textarea rows="2" placeholder="补充：哪一格、哪里说对/说错了" onblur="setRecord('${r.id}','feedback',this.value)">${escapeHtml(r.feedback||"")}</textarea>
+      </div>
+      <div class="hist-op">
+        <button class="copy-link" onclick="restoreRecord('${r.id}')">按这条条件重算 →</button>
+        <button class="hist-del" onclick="delRecord('${r.id}')">删除</button>
+      </div>
+    </div>`;
+  }).join("");
+  return `
+  <span class="back" onclick="go('#/home')">← 返回</span>
+  <h2 class="sect-title">历史记录</h2>
+  <p class="sect-sub">回填后用于回看算法命中率，离线保存在本机浏览器。</p>
+  <div class="hist-stats"><span>共 <b>${arr.length}</b> 条</span><span>准确率 <b>${rate("accurate")}</b></span><span>通过率 <b>${rate("passed")}</b></span></div>
+  ${cards}`;
+}
+
+function escapeHtml(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
 function todayStr(){
   var d = new Date();
