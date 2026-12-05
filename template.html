@@ -313,7 +313,8 @@ function evalDay(dateStr, lon, light){
   var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
   for (var i=0;i<list.length;i++){
     var s = list[i];
-    var ms = Date.UTC(y, m-1, d, s.h - 8, 30);
+    /* 取时辰中点（正点 + 1 小时）评估，避免节气交界时只代表前半段 */
+    var ms = Date.UTC(y, m-1, d, s.h + 1 - 8, 0);
     var bias = roleBias(S.role, s.h);
     if (!light){
       bias += jobBias(S.job, s.h) + topicBias(S.topic, s.h);
@@ -444,7 +445,8 @@ function cautions(r){
   if (f["格局"] < 45) out.push("格局偏弱：材料和流程容易出岔，提前核对简历版本、附件链接、会议室。");
   if (f["周期"] < 45) out.push("周期弱：事情容易拖。当场把下一步时间定下来，别用「等通知」收尾。");
   if (nm.indexOf("三奇") >= 0) out.push("三奇临你的宫：你说的话容易被接住，把最想被记住的那句放最前面。");
-  if (dropF !== "神助" && ot["神助"] >= 80 && out.length < 2) out.push("对面神助旺、八神在吉位：对方主观上偏向你，别过度自证。");
+  if (dropF !== "神助" && g["神助"] >= 80 && out.length < 2) out.push("对面神助旺、八神在吉位：对方主观上偏向你，别过度自证。");
+  if (dropF !== "人和" && g["人和"] < 40 && out.length < 2) out.push("对方那一宫门受制：对方情绪或通道偏紧，别在这一格争辩或压价。");
   if (!out.length) out.push("盘面无明显硬伤：按准备好的节奏走，别为了「更稳」临时改说辞。");
   return out.slice(0, 2);
 }
@@ -1134,7 +1136,7 @@ function saveRecord(){
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
-    best: { name: best.slot.name, t: best.slot.t, score: best.score, say: headline(best) },
+    best: { name: best.slot.name, t: best.slot.t, score: best.score, say: headline(best), date: best.date || "" },
     rows: rows.slice(0,5).map(function(r){ return { name: r.slot.name, t: r.slot.t, score: r.score, date: r.date || "" }; }),
     accurate: "pending", passed: "pending", chosen: "", feeling: "", feedback: ""
   };
@@ -1179,7 +1181,8 @@ function vHistory(){
   function hitRate(){
     var done = arr.filter(function(x){ return x.chosen && x.best; });
     if (!done.length) return "—";
-    var hit = done.filter(function(x){ return x.chosen === (x.best.name+" "+x.best.t); }).length;
+    /* 兼容两种存法：旧记录不带日期（"辰时 07:00–09:00"），新记录带日期前缀 */
+    var hit = done.filter(function(x){ var b = x.best, bare = b.name+" "+b.t; return x.chosen === bare || x.chosen === ((b.date?b.date+" ":"")+bare); }).length;
     return Math.round(hit/done.length*100) + "%（" + hit + "/" + done.length + " 次选了首选）";
   }
   if (!arr.length) {
@@ -1202,7 +1205,8 @@ function vHistory(){
     var best = r.best || { name:"", t:"", score:"", say:"" };
     var chosenOpts = [{ v:"", n:"待定" }];
     var seenChosen = {};
-    function pushChosen(x, sc){ var v = x.name+" "+x.t; if (seenChosen[v]) return; seenChosen[v]=1; chosenOpts.push({ v:v, n:(x.date?shortDate(x.date)+" ":"")+x.name+" "+x.t+(sc!=null?" "+sc+"分":"") }); }
+    /* 选项值带日期：跨天记录里同名同时辰的格子不会合并成一项 */
+    function pushChosen(x, sc){ var v = (x.date?x.date+" ":"")+x.name+" "+x.t; if (seenChosen[v]) return; seenChosen[v]=1; chosenOpts.push({ v:v, n:(x.date?shortDate(x.date)+" ":"")+x.name+" "+x.t+(sc!=null?" "+sc+"分":"") }); }
     if (best.name) pushChosen(best, best.score);
     (r.rows||[]).forEach(function(x){ pushChosen(x, x.score); });
     if (r.chosen && !seenChosen[r.chosen]) { seenChosen[r.chosen]=1; chosenOpts.push({ v:r.chosen, n:r.chosen }); }
