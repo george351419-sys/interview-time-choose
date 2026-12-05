@@ -35,7 +35,7 @@ for (; day <= stop; day += 86400000) {
   const d = new Date(day);
   const y = d.getUTCFullYear(), m = d.getUTCMonth(), dd = d.getUTCDate();
   for (let h = 0; h < 24; h += 2) {           // 每天 12 时辰
-    const ms = Date.UTC(y, m, dd, h - 8, 0);  // 本地北京时间 h 点 → UTC
+    const ms = A.slotMoment(y, m + 1, dd, h, LON);  // 该时辰（真太阳）中点，与页面同口径
     ROLES.forEach(r => {
       const w = A.sceneWeights(r.form, r.id, "cap", "");
       const res = A.scoreMoment(ms, LON, { weights: w, bias: 0, role: r.id });

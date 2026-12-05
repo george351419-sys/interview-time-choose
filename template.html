@@ -172,7 +172,8 @@ var CITIES = [
   { n:"长春", lon:125.32 }, { n:"哈尔滨", lon:126.63 }, { n:"太原", lon:112.55 },
   { n:"石家庄", lon:114.51 }, { n:"南昌", lon:115.89 }, { n:"贵阳", lon:106.63 },
   { n:"南宁", lon:108.37 }, { n:"呼和浩特", lon:111.75 }, { n:"乌鲁木齐", lon:87.62 },
-  { n:"拉萨", lon:91.11 }, { n:"海口", lon:110.35 }, { n:"其他城市", lon:120.00 }
+  { n:"拉萨", lon:91.11 }, { n:"海口", lon:110.35 }, { n:"张掖", lon:100.45 }, { n:"银川", lon:106.23 },
+  { n:"其他城市", lon:120.00 }
 ];
 
 var ROLES = [
@@ -285,6 +286,36 @@ function noteBlock(){
     '<br>' + r.tags[0].why + '。' + (r.tags.length > 1 ? '这几条已合并进上面的权重。' : '') + '</p>';
 }
 
+/* 时辰在「钟表时间」（北京时间）上对应的起止：由真太阳时中点心反推，
+   西边城市（如东经 100°）真太阳时比北京时间慢约 70 分钟，辰时其实落在钟表 08:09–10:09 */
+function pad2(n){ return (n<10?"0":"")+n; }
+function slotClock(zhi, dateStr){
+  var s = slotByZhi(zhi);
+  if (!s) return "";
+  var ds = (dateStr || S.date || todayStr());
+  var y = +ds.slice(0,4), m = +ds.slice(5,7), d = +ds.slice(8,10);
+  var ms = slotMoment(y, m, d, s.h, cityLon(S.city));
+  /* 与北京时间差不到 12 分钟（东经 117°–123° 一带）直接用常规时辰表，免得标签带零头 */
+  if (Math.abs(solarOffset(ms, cityLon(S.city))) < 12) return s.t;
+  var bj = new Date(ms + 8 * 3600 * 1000);
+  var mid = bj.getUTCHours() * 60 + bj.getUTCMinutes();
+  function f(t){ t = ((t % 1440) + 1440) % 1440; return pad2(Math.floor(t/60)) + ":" + pad2(t % 60); }
+  return f(mid - 60) + "–" + f(mid + 60);
+}
+/* 真太阳时相对北京时间的偏移（分钟，正=快于北京时间），给结果页提示用 */
+function solarShift(){
+  var ds = S.date || todayStr();
+  var y = +ds.slice(0,4), m = +ds.slice(5,7), d = +ds.slice(8,10);
+  var ms = slotMoment(y, m, d, 8, cityLon(S.city));
+  return Math.round(solarOffset(ms, cityLon(S.city)));
+}
+/* 结果页提示：城市不在东经 120° 附近时，说明时辰与钟表时间差多少 */
+function solarNote(){
+  if (!S.city) return "";
+  var sh = solarShift();
+  if (Math.abs(sh) < 3) return "";
+  return '<p class="res-sub" style="margin-top:4px;">' + S.city + '按真太阳时排盘：比北京时间' + (sh < 0 ? "慢 " + (-sh) : "快 " + sh) + ' 分钟，下面每个时辰后标的是对应的钟表时间。</p>';
+}
 var _dayCache = {};
 function evalDay(dateStr, lon, light){
   var key = [dateStr, lon, light?1:0, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
@@ -313,8 +344,9 @@ function evalDay(dateStr, lon, light){
   var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
   for (var i=0;i<list.length;i++){
     var s = list[i];
-    /* 取时辰中点（正点 + 1 小时）评估，避免节气交界时只代表前半段 */
-    var ms = Date.UTC(y, m-1, d, s.h + 1 - 8, 0);
+    /* 取该时辰（真太阳时）中点起盘：经度决定的真太阳时差已折回钟表时间，
+       避免西边城市「点辰时、实际排到卯时」 */
+    var ms = slotMoment(y, m, d, s.h, lon);
     var bias = roleBias(S.role, s.h);
     if (!light){
       bias += jobBias(S.job, s.h) + topicBias(S.topic, s.h);
@@ -327,7 +359,7 @@ function evalDay(dateStr, lon, light){
       strong: prof ? prof.strong : false
     });
     rows.push({
-      slot: s,
+      slot: { zhi: s.zhi, name: s.name, h: s.h, t: slotClock(s.zhi, dateStr) },
       score: r.score,
       pillars: r.pillars,
       qimen: r.qimen,
@@ -358,10 +390,11 @@ function rangeTooLong(){
   return Math.round((b - a) / 86400000) + 1 > 60;
 }
 function collectItems(){
+  var cands = (S.cand && S.cand.length) ? S.cand : DEFAULT_CAND;   /* 与 evalDay 的兜底一致，避免「算了一批却一条都不读」 */
   if (S.timeMode === "fixed") return (S.cands||[]).map(function(c){ return { date: c.date, zhi: c.zhi }; });
   var items = [];
   dateRangeDates().forEach(function(ds){
-    SLOTS.forEach(function(s){ if (S.cand.indexOf(s.zhi) >= 0) items.push({ date: ds, zhi: s.zhi }); });
+    SLOTS.forEach(function(s){ if (cands.indexOf(s.zhi) >= 0) items.push({ date: ds, zhi: s.zhi }); });
   });
   return items;
 }
@@ -584,7 +617,9 @@ function calcBlock(r){
   out += line('其中人和取门：' + d.mine.door + ' 基础 ' + (DOOR_JI[d.mine.door] || 50) + '，' + (d.mine.doorRel ? d.mine.doorRel + '后 ' + d.mine.f["人和"] : '门宫无克无生，' + d.mine.f["人和"]) + '（迫/制/和/义四等，按《奇门法窍》口径）');
   out += line('对方宫（'+d.fuPal+'宫）&nbsp; ' + c.otherTotal + ' 分（取'+USE_TXT[S.role]+'落宫，'+(USE_DROP[S.role])+'，余项按原比例归一）');
   out += '<div class="cf-h">第二层：两宫合成</div>';
-  out += line('raw = 我宫 ' + c.mineTotal + ' × 0.62 ＋ 对方宫 ' + c.otherTotal + ' × 0.38 = ' + c.raw);
+  out += (d.myPal === d.fuPal)
+    ? line('你与对方同落一宫，直接取该宫 ' + c.mineTotal + ' 分（不再按 0.62／0.38 拆分，拆了也是同一个数）')
+    : line('raw = 我宫 ' + c.mineTotal + ' × 0.62 ＋ 对方宫 ' + c.otherTotal + ' × 0.38 = ' + c.raw);
   out += '<div class="cf-h">第三层：拉伸到 30–94</div>';
   out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
   if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (REL_SEM[c.relType] ? REL_SEM[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
@@ -637,9 +672,9 @@ function vInput(){
   }).join("");
 
   var slotChips = SLOTS.map(function(x){
-    return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</div>';
+    return '<div class="chip '+(S.cand.indexOf(x.zhi)>=0?'on':'')+'" data-cand="'+x.zhi+'">'+x.name+' '+slotClock(x.zhi, S.date)+'</div>';
   }).join("");
-  var zhiOpts = SLOTS.map(function(x){ return '<option value="'+x.zhi+'">'+x.name+' '+x.t.replace(':00','')+'</option>'; }).join("");
+  var zhiOpts = SLOTS.map(function(x){ return '<option value="'+x.zhi+'">'+x.name+' '+slotClock(x.zhi, S.date)+'</option>'; }).join("");
 
   var candField = S.candOpen
     ? '<div class="chips">'+slotChips+'</div><p class="hint">可增删半夜时段。<span style="color:var(--red);cursor:pointer;" onclick="resetCand()">恢复辰戌</span>　·　<span style="color:var(--red);cursor:pointer;" onclick="toggleCandOpen()">收起</span></p>'
@@ -834,6 +869,7 @@ function vResult(){
     <h1 class="res-title">${given ? (top[0].score < T_MID ? "这些时段<br>没有明显好格，能调整就另选时段。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(rows.length > 1 ? "是这些时段里，最该争的一格。" : "是唯一可选的一格，只能做足准备。")) : (top[0].score < T_MID ? "没有明显的好格子，能挪就挪。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(top[0].score >= T_HI ? "是最该守的一格。" : "是相对最好的一格，但不算顺。"))}</h1>
     <p class="res-sub">${q.term}${q.yuan} · ${q.yinYang}${q.ju}局 ｜ 对方取用神：${USE_TXT[S.role] || "开门"}</p>
     <p class="w-line">权重 ${weightText()}<br>${FORM_TXT[S.form]}　·　${ROLE_WHY[S.role]}</p>
+    ${solarNote()}
     ${noteBlock()}
     ${S._prof ? '<p class="res-sub" style="margin-top:5px;">本命 · 日主'+S._prof.me+'偏'+(S._prof.strong?"强":"弱")+' · 喜'+S._prof.xiyong+'（'+S._prof.basis+'）'+(S._prof.tiaoG.length?' · 调候取'+S._prof.tiaoG.join(''):'')+(S.birthTime===""?"（时间未定，按午时估）":"")+'</p>' : ''}
   </div>

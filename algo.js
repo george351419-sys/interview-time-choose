@@ -120,6 +120,23 @@ function toTrueSolar(ms, lon) {
   return bj + (lonFixMin + eot) * 60 * 1000;
 }
 
+/* 真太阳时相对北京时间的偏移（分钟）：经度时差 + 均时差 */
+function solarOffset(ms, lon) { return (lon - 120) * 4 + equationOfTime(ms); }
+
+/* 某日某时辰「中点」对应的物理时刻（UTC ms）：
+   时辰以真太阳时为准，钟表时间 = 目标真太阳时 − 经度时差 − 均时差。
+   迭代三次求均时差（均时差本身随时刻微变），保证结果的真太阳时正好落在该时辰中点。 */
+function slotMoment(y, m, d, midHour, lon) {
+  var base = Date.UTC(y, m - 1, d, 0, 0, 0) - 8 * 3600 * 1000;   /* 北京当天 0 点对应的 UTC 毫秒 */
+  var target = midHour * 60;                     // 目标真太阳时刻（分钟）
+  var ms = base + target * 60000;
+  for (var i = 0; i < 3; i++) {
+    var shift = solarOffset(ms, lon);
+    ms = base + (target - shift) * 60000;
+  }
+  return ms;
+}
+
 /* ---------- 2. 四柱 ---------- */
 
 var GAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
@@ -1060,5 +1077,5 @@ function scoreMoment(ms, lon, opts) {
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, GAN, ZHI };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI };
 }
