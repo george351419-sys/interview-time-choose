@@ -387,7 +387,7 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[56,69], lead:[54,72], peer:[55,73], exec:[52,70], pay:[55,70], group:[52,69] };
+var TIER_CAL = { hr:[54,68], lead:[53,71], peer:[54,71], exec:[52,69], pay:[53,68], group:[51,68] };
 var T_HI = 68, T_MID = 51;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
@@ -415,8 +415,10 @@ function cautions(r){
   var nm = (mn.notes || []).join(","), no = (ot.notes || []).join(",");
   var f = mn.f, g = ot.f;
 
-  if (nm.indexOf("空亡") >= 0) out.push("你这一宫逢空：临场容易发不上力，或对方临时改期。把要说的事压成一页，前五分钟讲完。");
-  if (no.indexOf("空亡") >= 0) out.push("对方那一宫逢空：容易心不在焉、被别的事拉走。开场先确认一句「您现在时间够吗」。");
+  if (mn.kongStatus === "真空") out.push("你这一宫真空亡：临场容易发不上力，或对方临时改期。把要说的事压成一页，前五分钟讲完。");
+  else if (mn.kongStatus === "半假空") out.push("你这一宫半假空亡：有一半被填实或冲开，状态会时好时坏。开场先把结论抛出来，别等后半程。");
+  if (ot.kongStatus === "真空") out.push("对方那一宫真空亡：容易心不在焉、被别的事拉走。开场先确认一句「您现在时间够吗」。");
+  else if (ot.kongStatus === "半假空") out.push("对方那一宫半假空亡：对方注意力会中途走神。关键信息说两遍，别放在最后。");
   if (nm.indexOf("伏吟") >= 0 || no.indexOf("伏吟") >= 0) out.push("伏吟局：一件事容易反复。别指望一次谈定，主动留一句「需要二面我随时可以」。");
   if (fc0 && (fc0.fanyin || fc0.doorFanyin)) out.push("反吟局：局面对冲，容易变卦、改口或来回拉扯。重大结论别在这一格拍板，会后留书面确认。");
   if (fc0 && fc0.jixingMine) out.push("你这一宫击刑：容易自我较劲、被细节卡住。提前把最可能被追问的点演练一遍。");
@@ -427,7 +429,8 @@ function cautions(r){
     var maTxt = fc0.maPal===r.detail.myPal ? "你这一宫临驿马" : "对方那一宫临驿马";
     out.push(maTxt+"：事靠主动联络和跑动推进，跟进一步比等回复有效。");
   }
-  if (nm.indexOf("入墓") >= 0) out.push("你这一宫天盘入墓：表达容易绕，你讲清了他未必接住。少讲概念，多讲一个具体案例。");
+  if (mn.muStatus === "真墓") out.push("你这一宫真入墓：表达容易绕，你讲清了他未必接住。少讲概念，多讲一个具体案例。");
+  else if (mn.muStatus === "假墓") out.push("你这一宫假墓（墓库被冲）：思路偶尔卡壳但能自己绕出来。遇到答不上来的先复述问题再答。");
   if (f["人和"] < 45) out.push("人和偏低、八门受制：通道不顺，别在会上争辩。分歧点记下来，会后补一封邮件。");
   var dropF = USE_FACTOR[S.role] || "";
   if (g["天时"] < 50 && (dropF === "神助" || g["神助"] < 55)) out.push("对方当下势不强：别在这一格要结论、要价或要承诺，先把事说清。");
@@ -576,7 +579,7 @@ function calcBlock(r){
   out += '<div class="cf-h">第三层：拉伸到 30–94</div>';
   out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
   if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (REL_SEM[c.relType] ? REL_SEM[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
-  if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（空亡、伏吟、入墓，直接扣不计权重）');
+  if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
   if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
   if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj > 0 ? '正是你的喜用' : '正是你喜用的克神') + '）');
   out += line('＝ <b>' + c.final + ' 分</b>');
@@ -698,7 +701,8 @@ function vInput(){
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
-      <p style="margin:0 0 8px;"><b>评分原则</b>：天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神）、格局、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。</p>
+      <p style="margin:0 0 8px;"><b>评分原则</b>：天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。</p>
+      <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
   </div>`;
@@ -733,7 +737,7 @@ function vLight(){
     ${noteBlock()}
   </div>
   ${given ? givenBlock(rows.slice().sort(byScore)) : (tierBlock("值得争取","hot",hot)+tierBlock("能用，看准备","mid",mid)+tierBlock("能挪就挪","low",low))}
-  <div class="foot"><b>轻量版</b>：只看时局结构与你这一面的角色，未计入个人命局。结果仅作决策参考。</div>`;
+  <div class="foot"><b>轻量版</b>：只看时局结构与你这一面的角色，未计入个人命局喜忌、岗位与议题修正，分数会与详细页略有差异。结果仅作决策参考。</div>`;
 }
 
 function tierBlock(name, cls, arr){
@@ -1122,7 +1126,9 @@ function saveRecord(){
     rows: rows.slice(0,5).map(function(r){ return { name: r.slot.name, t: r.slot.t, score: r.score, date: r.date || "" }; }),
     accurate: "pending", passed: "pending", chosen: "", feeling: "", feedback: ""
   };
-  var arr = loadRecords(); arr.unshift(rec); persistRecords(arr);
+  var arr = loadRecords(); arr.unshift(rec);
+  if (arr.length > 200) arr = arr.slice(0, 200);   /* 只留最近 200 条，避免 localStorage 撑爆 */
+  persistRecords(arr);
   S._savedId = rec.id;
   var b = document.getElementById("btn-save");
   if (b) { b.classList.add("saved"); b.textContent = "已保存 ✓ 可在历史回填"; }
@@ -1158,6 +1164,12 @@ function vHistory(){
     if (!yes && !no) return "—";
     return Math.round(yes/(yes+no)*100) + "%（" + yes + "对/" + no + "错）";
   }
+  function hitRate(){
+    var done = arr.filter(function(x){ return x.chosen && x.best; });
+    if (!done.length) return "—";
+    var hit = done.filter(function(x){ return x.chosen === (x.best.name+" "+x.best.t); }).length;
+    return Math.round(hit/done.length*100) + "%（" + hit + "/" + done.length + " 次选了首选）";
+  }
   if (!arr.length) {
     return `
     <span class="back" onclick="go('#/input')">← 返回</span>
@@ -1181,6 +1193,7 @@ function vHistory(){
     function pushChosen(x, sc){ var v = x.name+" "+x.t; if (seenChosen[v]) return; seenChosen[v]=1; chosenOpts.push({ v:v, n:(x.date?shortDate(x.date)+" ":"")+x.name+" "+x.t+(sc!=null?" "+sc+"分":"") }); }
     if (best.name) pushChosen(best, best.score);
     (r.rows||[]).forEach(function(x){ pushChosen(x, x.score); });
+    if (r.chosen && !seenChosen[r.chosen]) { seenChosen[r.chosen]=1; chosenOpts.push({ v:r.chosen, n:r.chosen }); }
     var chosenSel = '<select onchange="setRecord(\''+r.id+'\',\'chosen\',this.value)">' +
       chosenOpts.map(function(o){ return '<option value="'+escapeHtml(o.v)+'" '+(r.chosen===o.v?"selected":"")+'>'+escapeHtml(o.n)+'</option>'; }).join("") + '</select>';
     return `<div class="card hist-card">
@@ -1204,7 +1217,7 @@ function vHistory(){
   <span class="back" onclick="go('#/input')">← 返回</span>
   <h2 class="sect-title">历史记录</h2>
   <p class="sect-sub">回填后用于回看算法命中率，离线保存在本机浏览器。</p>
-  <div class="hist-stats"><span>共 <b>${arr.length}</b> 条</span><span>准确率 <b>${rate("accurate")}</b></span><span>通过率 <b>${rate("passed")}</b></span></div>
+  <div class="hist-stats"><span>共 <b>${arr.length}</b> 条</span><span>准确率 <b>${rate("accurate")}</b></span><span>通过率 <b>${rate("passed")}</b></span><span>首选命中 <b>${hitRate()}</b></span></div>
   ${cards}`;
 }
 
