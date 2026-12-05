@@ -395,24 +395,55 @@ function relation(a, b) {
   return "同";
 }
 
-/* 简化的日主旺弱（扶抑法） */
+/* 地支藏干（本气/中气/余气），顺序固定 */
+var ZHI_HIDE = {
+  "子": ["癸"], "丑": ["己", "癸", "辛"], "寅": ["甲", "丙", "戊"], "卯": ["乙"],
+  "辰": ["戊", "乙", "癸"], "巳": ["丙", "戊", "庚"], "午": ["丁", "己"], "未": ["己", "丁", "乙"],
+  "申": ["庚", "壬", "戊"], "酉": ["辛"], "戌": ["戊", "辛", "丁"], "亥": ["壬", "甲"]
+};
+/* 藏干能量档：独气100 / 双藏70·30 / 三藏60·30·10 */
+function zhiTierEnergy(zhi) {
+  var n = (ZHI_HIDE[zhi] || []).length;
+  if (n <= 1) return [100];
+  if (n === 2) return [70, 30];
+  return [60, 30, 10];
+}
+
+/* 增强扶抑旺衰（借鉴参考项目 F/K 能量法，本地离线简化版）：
+   F=生扶（比劫+印），K=克泄耗（食伤+官杀+财）；
+   天干三天干归 F/K（日干跳过），地支按藏干分层能量归 F/K，月令距离加权；
+   得令时阈值上移、失令时下移。不做合化、从格、拔根。 */
 function dayStrength(p) {
   var dzhiWX = ["水", "土", "木", "木", "土", "火", "火", "土", "金", "金", "土", "水"];
   var dGanWX = ["木", "木", "火", "火", "土", "土", "金", "金", "水", "水"];
   var me = dGanWX[p.dIdx % 10];
-  var support = 0, total = 0;
-  /* 月令权重最高 */
-  var moonWX = dzhiWX[p.mZhi];
-  total += 3;
-  if (SHENG[moonWX] === me || moonWX === me) support += 3;
-  /* 日支、年支、时支 */
-  var others = [dzhiWX[p.dIdx % 12], dzhiWX[p.yIdx % 12], dzhiWX[p.hZhi]];
-  others.forEach(function (w) {
-    total += 1.5;
-    if (SHENG[w] === me || w === me) support += 1.5;
+  function isF(wx) { return wx === me || SHENG[wx] === me; }
+
+  var F = 0, K = 0;
+  /* 天干：年干、月干、时干（日干自身不计），基础权重 40、通根折 0.7 */
+  [p.yIdx % 10, p.mGan, p.hGan].forEach(function (gi) {
+    var wx = dGanWX[gi];
+    var e = 40 * 0.7;
+    if (isF(wx)) F += e; else K += e;
   });
-  var ratio = support / total;
-  return { me: me, ratio: ratio, strong: ratio > 0.5 };
+  /* 地支：年支、月支、日支、时支，藏干分层；月令距离权重最高 */
+  var zhis = [p.yIdx % 12, p.mZhi, p.dIdx % 12, p.hZhi];
+  var dist = [0.8, 1.3, 1.0, 0.7];
+  zhis.forEach(function (z, i) {
+    var hides = ZHI_HIDE[ZHI[z]] || [];
+    var tiers = zhiTierEnergy(ZHI[z]);
+    hides.forEach(function (g, pi) {
+      var wx = dGanWX[GAN.indexOf(g)];
+      var e = (tiers[pi] || 10) * dist[i];
+      if (isF(wx)) F += e; else K += e;
+    });
+  });
+
+  var ratio = F / (F + K);
+  var moonWX = dzhiWX[p.mZhi];
+  var deLing = (moonWX === me || SHENG[moonWX] === me);
+  var threshold = deLing ? 0.55 : 0.45;
+  return { me: me, ratio: ratio, strong: ratio > threshold, deLing: deLing };
 }
 
 /* 组合总分：0–100
@@ -480,12 +511,19 @@ var ZHI_PAL = {};
 var JIXING = { "戊":3, "己":2, "庚":8, "辛":9, "壬":4, "癸":8 };
 /* 六冲宫 */
 var CHONG = { 1:9, 9:1, 2:8, 8:2, 3:7, 7:3, 4:6, 6:4, 5:2 };
+/* 地支六冲（索引对冲）：子午、丑未、寅申、卯酉、辰戌、巳亥 */
+var CHONG_ZHI = { 0:6, 6:0, 1:7, 7:1, 2:8, 8:2, 3:9, 9:3, 4:10, 10:4, 5:11, 11:5 };
 /* 驿马（三合局）：申子辰马寅(8)、寅午戌马申(2)、亥卯未马巳(4)、巳酉丑马亥(6) */
 var MA = { "申":8, "子":8, "辰":8, "寅":2, "午":2, "戌":2, "亥":4, "卯":4, "未":4, "巳":6, "酉":6, "丑":6 };
 /* 驿马地支（与上表同源，标注用）：申子辰→寅，寅午戌→申，亥卯未→巳，巳酉丑→亥 */
 var MA_ZHI = { "申":"寅", "子":"寅", "辰":"寅", "寅":"申", "午":"申", "戌":"申", "亥":"巳", "卯":"巳", "未":"巳", "巳":"亥", "酉":"亥", "丑":"亥" };
 var XUN_FULL = ["甲子","甲戌","甲申","甲午","甲辰","甲寅"];
 var DINGMA = { "甲子":"卯", "甲戌":"丑", "甲申":"亥", "甲午":"酉", "甲辰":"未", "甲寅":"巳" };
+/* 天乙贵人（日干起）：贵人地支索引；甲戊庚牛羊、乙己鼠猴乡、丙丁猪鸡位、壬癸兔蛇藏、六辛逢马虎 */
+var GUIREN = {
+  "甲":[1,7], "戊":[1,7], "庚":[1,7], "乙":[0,8], "己":[0,8],
+  "丙":[11,9], "丁":[11,9], "壬":[3,5], "癸":[3,5], "辛":[6,2]
+};
 /* 十二长生：阳干顺行、阴干逆行，锚点为各自长生支 */
 var CS_ANCHOR = { "甲":["亥",0], "丙":["寅",0], "戊":["寅",0], "庚":["巳",0], "壬":["申",0],
                   "乙":["午",1], "丁":["酉",1], "己":["酉",1], "辛":["子",1], "癸":["卯",1] };
@@ -508,6 +546,27 @@ function palacePatterns(tg, eg) {
   if (tg === "辛" && eg === "乙") out.push({ n:"白虎猖狂", v:"凶", t:"争斗冲突、易有伤损" });
   if (tg === "丁" && eg === "癸") out.push({ n:"朱雀投江", v:"凶", t:"口舌文书受阻、消息失实" });
   if (tg === "癸" && eg === "丁") out.push({ n:"螣蛇妖娇", v:"凶", t:"缠绕惊恐、反复难断" });
+  return out;
+}
+
+/* 三诈五假（吉格组合）：按本宫八神 + 门 + 天盘三奇/丁 判定 */
+var GOOD_DOORS = ["休门", "生门", "开门"];
+function zhaJiaPatterns(god, door, gans) {
+  var out = [];
+  var hasQi = gans.some(function (g) { return g === "乙" || g === "丙" || g === "丁"; });
+  var hasDing = gans.indexOf("丁") >= 0;
+  /* 三诈：值符/太阴/九地/六合 临三吉门 */
+  if (GOOD_DOORS.indexOf(door) >= 0) {
+    if (god === "太阴" || god === "值符") out.push({ n: "真诈", v: "吉", t: "贵人暗助，谋事易成" });
+    else if (god === "九地") out.push({ n: "重诈", v: "吉", t: "稳扎稳打，先难后成" });
+    else if (god === "六合") out.push({ n: "休诈", v: "吉", t: "和合相助，宜缓图" });
+  }
+  /* 五假 */
+  if (door === "景门" && hasQi && god === "九天") out.push({ n: "天假", v: "吉", t: "宜公开进取、求名见贵" });
+  else if (door === "杜门" && hasDing && ["太阴", "六合", "九地"].indexOf(god) >= 0) out.push({ n: "地假", v: "吉", t: "宜潜藏联络、暗中等候" });
+  else if (door === "生门" && hasDing && god === "六合") out.push({ n: "人假", v: "吉", t: "宜求人合作、居间成事" });
+  else if (door === "死门" && hasDing && god === "九地") out.push({ n: "神假", v: "吉", t: "宜隐蔽守藏、借势待机" });
+  else if (door === "惊门" && hasDing && god === "螣蛇") out.push({ n: "鬼假", v: "吉", t: "宜虚张应变、口舌周旋" });
   return out;
 }
 
@@ -725,9 +784,18 @@ function palaceScore(q, p, pal, useWX, w) {
   var ren = doorBase;
 
   var shen = GOD_JI[god] || 50;
+  var geNote = [];
+  var zhiList = palZhis(pal);
+
+  /* 天乙贵人：日干贵人地支临本宫 → 神助加分并标注 */
+  var dayGanName = GAN[p.dIdx % 10];
+  var guiZhi = GUIREN[dayGanName] || [];
+  var hasGuiren = zhiList.some(function (z) { return guiZhi.indexOf(z) >= 0; });
+  if (hasGuiren) { shen += 8; geNote.push("天乙贵人"); }
+  if (shen > 96) shen = 96;
 
   /* 格局：三奇临宫、值符得使、经典吉/凶格 */
-  var ge = 50, geNote = [];
+  var ge = 50;
   var tianGan = (q.tianStems || {})[pal] || "";
   /* 天禽随天芮所带的中宫地盘干：一并纳入格局 / 三奇 / 入墓 / 击刑判定 */
   var extraGan = (q.tianStemsExtra || {})[pal] || "";
@@ -738,6 +806,9 @@ function palaceScore(q, p, pal, useWX, w) {
       if (!pats.some(function (x) { return x.n === pt.n; })) pats.push(pt);
     });
   }
+  zhaJiaPatterns(god, door, [tianGan, extraGan].filter(Boolean)).forEach(function (pt) {
+    if (!pats.some(function (x) { return x.n === pt.n; })) pats.push(pt);
+  });
   var sanQi = ["乙", "丙", "丁"];
   if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += 12; geNote.push("三奇临宫"); }
   if (pal === q.tianFuPalace && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("值符得使"); }
@@ -747,16 +818,45 @@ function palaceScore(q, p, pal, useWX, w) {
   });
   if (ge > 92) ge = 92; if (ge < 10) ge = 10;
 
-  /* 周期：旬空、入墓、伏吟 */
+  /* 周期：旬空（分真空/半假空/假空）、入墓（分真墓/假墓）、伏吟 */
   var zhou = 62, zhouNote = [];
+  var kongStatus = "", muStatus = "";
   var kong = q.kongZhi || [];
-  var zhiList = palZhis(pal);
-  if (zhiList.some(function (z) { return kong.indexOf(z) >= 0; })) { zhou -= 12; zhouNote.push("宫逢空亡"); }
+  var dayZhi = p.dIdx % 12, monthZhi = p.mZhi;
+  var maPalHere = MA[ZHI[p.hZhi]];
+
+  /* ---- 真假空亡：填实（日/月支临空亡支）、冲实（日/月支冲空亡支）、驿马本宫/对宫解救 ---- */
+  var kongHere = zhiList.filter(function (z) { return kong.indexOf(z) >= 0; });
+  if (kongHere.length) {
+    var rescuedKong = kongHere.filter(function (z) {
+      var byFill = (dayZhi === z || monthZhi === z);
+      var byClash = (dayZhi === CHONG_ZHI[z] || monthZhi === CHONG_ZHI[z]);
+      var byMa = (maPalHere === pal || maPalHere === CHONG[pal]);
+      return byFill || byClash || byMa;
+    });
+    var kStatus = rescuedKong.length === kongHere.length ? "假空" : (rescuedKong.length > 0 ? "半假空" : "真空");
+    kongStatus = kStatus;
+    var kCut = kStatus === "真空" ? 12 : (kStatus === "半假空" ? 8 : 4);
+    zhou -= kCut;
+    var kWhy = kStatus === "真空" ? "无日月支填冲、亦无驿马解救"
+      : "空亡支 " + rescuedKong.map(function (z) { return ZHI[z]; }).join("、") + " 得填实/冲实或驿马解救";
+    zhouNote.push(kStatus + "亡（" + kWhy + "）");
+  }
+
   if (star === q.fuStar && pal === q.fuPalace) { zhou -= 6; zhouNote.push("伏吟"); }
-  /* 入墓（通行口诀：乙丙戊入乾戌、丁己庚入艮丑、辛壬入巽辰、癸入坤未），值为此地支索引 */
+
+  /* 入墓（通行口诀：乙丙戊入乾戌、丁己庚入艮丑、辛壬入巽辰、癸入坤未），值为此地支索引；
+     假墓：日/月支临冲墓之支，墓库被冲开，被困之力减轻。 */
   var ruMu = { "乙":10, "丙":10, "戊":10, "丁":1, "己":1, "庚":1, "辛":4, "壬":4, "癸":7 };
+  var MU_RESCUE = { "乙":4, "丙":4, "戊":4, "丁":7, "己":7, "庚":7, "辛":10, "壬":10, "癸":1 };
   var muGan = [tianGan, extraGan].filter(Boolean).find(function (g) { return ruMu[g] != null && zhiList.indexOf(ruMu[g]) >= 0; });
-  if (muGan) { zhou -= 8; zhouNote.push("天盘入墓"); }
+  if (muGan) {
+    var rescueZhi = MU_RESCUE[muGan];
+    var muRescued = rescueZhi != null && (dayZhi === rescueZhi || monthZhi === rescueZhi);
+    muStatus = muRescued ? "假墓" : "真墓";
+    zhou -= muRescued ? 3 : 8;
+    zhouNote.push(muRescued ? "假墓（" + ZHI[rescueZhi] + "冲墓解救）" : "真入墓");
+  }
   var jixingHere = [tianGan, extraGan].filter(Boolean).some(function (g) { return JIXING[g] === pal; });
   if (jixingHere) { zhou -= 8; zhouNote.push("六仪击刑"); }
   var cs = twelveStage(tianGan, pal) || (extraGan ? twelveStage(extraGan, pal) : "");
@@ -769,7 +869,7 @@ function palaceScore(q, p, pal, useWX, w) {
     f: { 天时: Math.round(tian), 地利: Math.round(di), 人和: Math.round(ren), 神助: Math.round(shen), 格局: Math.round(ge), 周期: Math.round(zhou) },
     star: star, door: door, god: god, gan: tianGan, notes: geNote.concat(zhouNote),
     doorRel: doorRel, diParts: diParts, pats: pats, cs: cs,
-    jixing: jixingHere
+    jixing: jixingHere, kongStatus: kongStatus, muStatus: muStatus
   };
 }
 
@@ -867,15 +967,16 @@ function scoreMoment(ms, lon, opts) {
   var fuyin = q.tianFuPalace === q.fuPalace;
   var fanyin = CHONG[q.fuPalace] === q.tianFuPalace;
 
-  /* 结构硬伤：空亡、伏吟、反吟、入墓、击刑直接扣，不参与加权 */
+  /* 结构硬伤：仅真空/真墓重扣，半假空减半，假空/假墓不直扣（已在周期因子内分级减分） */
   var hardAdj = 0;
   var mN = mine.notes.join(","), oN = other.notes.join(",");
-  if (mN.indexOf("空亡") >= 0) hardAdj -= 6;
-  if (oN.indexOf("空亡") >= 0) hardAdj -= 3;
+  function kongCut(st) { return st === "真空" ? 1 : (st === "半假空" ? 0.5 : 0); }
+  hardAdj -= 6 * kongCut(mine.kongStatus);
+  hardAdj -= 3 * kongCut(other.kongStatus);
   if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 6;
   if (fanyin) hardAdj -= 5;
   if (doorFanyin) hardAdj -= 3;
-  if (mN.indexOf("入墓") >= 0) hardAdj -= 4;
+  if (mine.muStatus === "真墓") hardAdj -= 4;
   if (mine.jixing) hardAdj -= 4;
   if (other.jixing) hardAdj -= 2;
   score += hardAdj;
