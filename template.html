@@ -216,7 +216,7 @@ var DEFAULT_CAND = [4,5,6,7,8,9,10];
 var S = {
   date:"", dateEnd:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
-  birthDate:"1990-02-13", birthHour:"8", gender:"f", job:"money", topic:"cap"
+  birthDate:"1990-02-13", birthHour:"8", birthCity:"", gender:"f", job:"money", topic:"cap"
 };
 
 /* ===================== 工具 ===================== */
@@ -228,6 +228,9 @@ function toast(msg){
   clearTimeout(_toastTimer); _toastTimer=setTimeout(function(){ _toastEl.classList.remove('on'); },1800);
 }
 function cityLon(n){ for (var i=0;i<CITIES.length;i++) if (CITIES[i].n===n) return CITIES[i].lon; return 120.0; }
+function cityOptsHtml(cur){ return '<option value="" '+(cur===""?"selected":"")+'>不填（按基准东经 120°）</option>' + CITIES.map(function(c){
+  return '<option value="'+c.n+'" '+(c.n===cur?"selected":"")+'>'+c.n+'</option>';
+}).join(""); }
 function resetCand(){ S.cand = DEFAULT_CAND.slice(); _dayCache = {}; render(true); }
 function clearCand(){ S.cand = []; _dayCache = {}; render(true); }
 function candCustom(){ var d = DEFAULT_CAND; if (S.cand.length !== d.length) return true; return S.cand.some(function(x,i){ return x !== d[i]; }); }
@@ -284,17 +287,18 @@ function noteBlock(){
 
 var _dayCache = {};
 function evalDay(dateStr, lon, light){
-  var key = [dateStr, lon, light?1:0, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthHour, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
+  var key = [dateStr, lon, light?1:0, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthHour, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
-  /* 本命盘：只有精算通道且填了出生日期才算 */
+  /* 本命盘：只有精算通道且填了出生日期才算；出生地经度与面试地经度分开，不混用 */
   var prof = null;
   if (!light && S.birthDate) {
     var by = +S.birthDate.slice(0,4), bm = +S.birthDate.slice(5,7), bd = +S.birthDate.slice(8,10);
     var bi = (S.birthHour === "" || isNaN(+S.birthHour)) ? 6 : +S.birthHour;
     var bh = bi === 0 ? 0 : (bi * 2 - 1);
-    prof = birthProfile(Date.UTC(by, bm-1, bd, bh - 8, 0), lon);
+    var birthLon = cityLon(S.birthCity);
+    prof = birthProfile(Date.UTC(by, bm-1, bd, bh - 8, 0), birthLon);
   }
   S._prof = prof;
   var rows = [];
@@ -377,7 +381,7 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[53,66], lead:[52,69], peer:[53,70], exec:[51,68], pay:[52,67], group:[51,67] };
+var TIER_CAL = { hr:[53,66], lead:[51,69], peer:[53,70], exec:[51,67], pay:[52,66], group:[51,67] };
 var T_HI = 68, T_MID = 51;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
@@ -604,9 +608,7 @@ function render(stay){
 }
 
 function vInput(){
-  var cityOpts = '<option value="" '+(S.city===""?"selected":"")+'>不填（按基准东经 120°）</option>' + CITIES.map(function(c){
-    return '<option value="'+c.n+'" '+(c.n===S.city?"selected":"")+'>'+c.n+'</option>';
-  }).join("");
+  var cityOpts = cityOptsHtml(S.city);
   var roleCards = ROLES.map(function(r){
     return '<div class="role '+(r.id===S.role?"on":"")+'" data-role="'+r.id+'">'+
       '<div class="role-n"><span>'+r.n+'</span></div>'+
@@ -684,6 +686,7 @@ function vInput(){
         <div class="field"><label class="field-lbl" for="p-date">出生日期</label><input class="input" type="date" id="p-date" value="${S.birthDate}"></div>
         <div class="field"><label class="field-lbl" for="p-hour">出生时辰</label><select class="input" id="p-hour">${hourOpts}</select>
           <p class="hint">23 点后出生的选子时、日期填当天。只算喜用与旺衰。</p></div>
+        <div class="field"><label class="field-lbl" for="p-bcity">出生城市（按出生地经度定时辰，勿与面试地混用）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
       </div>
     </div>
   </div>
@@ -767,6 +770,7 @@ function vPro(){
   <p class="sect-sub">补完可以叠加命局喜忌</p>
   <div class="field"><label class="field-lbl">出生日期</label><input class="input" type="date" id="p-date" value="${S.birthDate}"></div>
   <div class="field"><label class="field-lbl">出生时辰</label><select class="input" id="p-hour">${hourOpts}</select></div>
+  <div class="field"><label class="field-lbl">出生城市（出生地经度，与面试地分开）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
   <p class="hint">23 点后出生的选子时、日期填当天。这一步只算喜用与旺衰，不需要性别。</p>
   <div class="field"><label class="field-lbl">岗位性质</label>
     <div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
@@ -1030,6 +1034,8 @@ function bind(){
   if (pd) pd.onchange = function(e){ S.birthDate = e.target.value; };
   var ph = document.getElementById("p-hour");
   if (ph) ph.onchange = function(e){ S.birthHour = e.target.value; };
+  var pbc = document.getElementById("p-bcity");
+  if (pbc) pbc.onchange = function(e){ S.birthCity = e.target.value; _dayCache = {}; render(true); };
 
   document.querySelectorAll("[data-timemode]").forEach(function(el){
     el.onclick = function(){ S.timeMode = el.dataset.timemode; _dayCache = {}; render(true); };
@@ -1088,6 +1094,8 @@ function submitPro(){
   if (pd && pd.value) S.birthDate = pd.value;
   var ph = document.getElementById("p-hour");
   if (ph) S.birthHour = ph.value;
+  var pbc = document.getElementById("p-bcity");
+  if (pbc) S.birthCity = pbc.value;
   if (!S.date) S.date = todayStr();
   if (S.timeMode === "fixed") { if (!S.cands.length) { toast("请至少添加一个固定候选时段"); return; } }
   else if (!S.cand.length) { toast("请至少勾选一个参与排序的时辰"); return; }
@@ -1112,10 +1120,10 @@ function saveRecord(){
     savedAt: new Date().toISOString(),
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
-    birthDate: S.birthDate || "", birthHour: S.birthHour || "",
+    birthDate: S.birthDate || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
     best: { name: best.slot.name, t: best.slot.t, score: best.score, say: headline(best) },
     rows: rows.slice(0,5).map(function(r){ return { name: r.slot.name, t: r.slot.t, score: r.score, date: r.date || "" }; }),
-    accurate: "pending", passed: "pending", feedback: ""
+    accurate: "pending", passed: "pending", chosen: "", feeling: "", feedback: ""
   };
   var arr = loadRecords(); arr.unshift(rec); persistRecords(arr);
   S._savedId = rec.id;
@@ -1139,7 +1147,7 @@ function restoreRecord(id){
   if (!r) return;
   S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
   S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
-  S.birthDate = r.birthDate || ""; S.birthHour = r.birthHour || "";
+  S.birthDate = r.birthDate || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || "";
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
   go("#/result");
@@ -1171,13 +1179,22 @@ function vHistory(){
     var d = new Date(r.savedAt || Date.now());
     var when = isNaN(d.getTime()) ? "" : d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
     var best = r.best || { name:"", t:"", score:"", say:"" };
+    var chosenOpts = [{ v:"", n:"待定" }];
+    var seenChosen = {};
+    function pushChosen(x, sc){ var v = x.name+" "+x.t; if (seenChosen[v]) return; seenChosen[v]=1; chosenOpts.push({ v:v, n:(x.date?shortDate(x.date)+" ":"")+x.name+" "+x.t+(sc!=null?" "+sc+"分":"") }); }
+    if (best.name) pushChosen(best, best.score);
+    (r.rows||[]).forEach(function(x){ pushChosen(x, x.score); });
+    var chosenSel = '<select onchange="setRecord(\''+r.id+'\',\'chosen\',this.value)">' +
+      chosenOpts.map(function(o){ return '<option value="'+escapeHtml(o.v)+'" '+(r.chosen===o.v?"selected":"")+'>'+escapeHtml(o.n)+'</option>'; }).join("") + '</select>';
     return `<div class="card hist-card">
       <div class="hist-meta">${when} 保存 · ${fmtDate(r.date)} · ${r.city||"基准120°"} · ${r.form==="remote"?"远程":"面对面"} · ${roleN(r.role)} · ${jobN(r.job)} · ${topicN(r.topic)}${(r.noteTags&&r.noteTags.length)?' · '+escapeHtml(r.noteTags.join("、")):""}</div>
       <div class="hist-best">${best.name} ${best.t} <span>${best.score} 分</span></div>
       <div class="hist-rows">备选：${escapeHtml(rowsLine)}<br>${escapeHtml(best.say)}</div>
       <div class="hist-fb">
+        <label>最终定的时段${chosenSel}</label>
         <label>判断准不准${fbSel("accurate", r.accurate)}</label>
         <label>最终结果${fbSel("passed", r.passed)}</label>
+        <textarea rows="2" placeholder="面试感受：聊得顺不顺、哪一格应验/失准" onblur="setRecord('${r.id}','feeling',this.value)">${escapeHtml(r.feeling||"")}</textarea>
         <textarea rows="2" placeholder="补充：哪一格、哪里说对/说错了" onblur="setRecord('${r.id}','feedback',this.value)">${escapeHtml(r.feedback||"")}</textarea>
       </div>
       <div class="hist-op">

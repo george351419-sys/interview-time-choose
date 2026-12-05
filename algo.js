@@ -316,6 +316,7 @@ function qimenPan(p) {
   var dPal = (fuPalace === 5 ? 2 : fuPalace);
   for (var s1 = 0; s1 < xunSteps; s1++) {
     dPal = yang ? (dPal % 9) + 1 : (dPal === 1 ? 9 : dPal - 1);
+    if (dPal === 5) dPal = 2;   /* 过中五寄坤二，寄宫后继续数 */
   }
   if (dPal === 5) dPal = 2;
   var dStart = RING.indexOf(dPal);
@@ -728,10 +729,18 @@ function palaceScore(q, p, pal, useWX, w) {
   /* 格局：三奇临宫、值符得使、经典吉/凶格 */
   var ge = 50, geNote = [];
   var tianGan = (q.tianStems || {})[pal] || "";
+  /* 天禽随天芮所带的中宫地盘干：一并纳入格局 / 三奇 / 入墓 / 击刑判定 */
+  var extraGan = (q.tianStemsExtra || {})[pal] || "";
   var earthGan = (q.earth || {})[pal] || "";
   var pats = palacePatterns(tianGan, earthGan);
-  if (tianGan === "乙" || tianGan === "丙" || tianGan === "丁") { ge += 12; geNote.push("三奇临宫"); }
-  if (pal === q.tianFuPalace && (tianGan === "乙" || tianGan === "丙" || tianGan === "丁")) { ge += 8; geNote.push("值符得使"); }
+  if (extraGan) {
+    palacePatterns(extraGan, earthGan).forEach(function (pt) {
+      if (!pats.some(function (x) { return x.n === pt.n; })) pats.push(pt);
+    });
+  }
+  var sanQi = ["乙", "丙", "丁"];
+  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += 12; geNote.push("三奇临宫"); }
+  if (pal === q.tianFuPalace && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("值符得使"); }
   pats.forEach(function (pt) {
     geNote.push(pt.n);
     ge += (pt.v === "吉" ? 10 : -12);
@@ -746,9 +755,11 @@ function palaceScore(q, p, pal, useWX, w) {
   if (star === q.fuStar && pal === q.fuPalace) { zhou -= 6; zhouNote.push("伏吟"); }
   /* 入墓（通行口诀：乙丙戊入乾戌、丁己庚入艮丑、辛壬入巽辰、癸入坤未），值为此地支索引 */
   var ruMu = { "乙":10, "丙":10, "戊":10, "丁":1, "己":1, "庚":1, "辛":4, "壬":4, "癸":7 };
-  if (tianGan && ruMu[tianGan] != null && zhiList.indexOf(ruMu[tianGan]) >= 0) { zhou -= 8; zhouNote.push("天盘入墓"); }
-  if (JIXING[tianGan] === pal) { zhou -= 8; zhouNote.push("六仪击刑"); }
-  var cs = twelveStage(tianGan, pal);
+  var muGan = [tianGan, extraGan].filter(Boolean).find(function (g) { return ruMu[g] != null && zhiList.indexOf(ruMu[g]) >= 0; });
+  if (muGan) { zhou -= 8; zhouNote.push("天盘入墓"); }
+  var jixingHere = [tianGan, extraGan].filter(Boolean).some(function (g) { return JIXING[g] === pal; });
+  if (jixingHere) { zhou -= 8; zhouNote.push("六仪击刑"); }
+  var cs = twelveStage(tianGan, pal) || (extraGan ? twelveStage(extraGan, pal) : "");
   if (zhou < 10) zhou = 10;
 
   if (!w) w = { "天时":0.25, "地利":0.25, "人和":0.25, "神助":0.10, "格局":0.10, "周期":0.05 };
@@ -758,7 +769,7 @@ function palaceScore(q, p, pal, useWX, w) {
     f: { 天时: Math.round(tian), 地利: Math.round(di), 人和: Math.round(ren), 神助: Math.round(shen), 格局: Math.round(ge), 周期: Math.round(zhou) },
     star: star, door: door, god: god, gan: tianGan, notes: geNote.concat(zhouNote),
     doorRel: doorRel, diParts: diParts, pats: pats, cs: cs,
-    jixing: JIXING[tianGan] === pal
+    jixing: jixingHere
   };
 }
 
