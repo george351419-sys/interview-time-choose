@@ -289,6 +289,7 @@ var _dayCache = {};
 function evalDay(dateStr, lon, light){
   var key = [dateStr, lon, light?1:0, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(",")].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
+  if (Object.keys(_dayCache).length > 400) _dayCache = {};   /* 防止久用后缓存无限增长 */
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
   /* 本命盘：只有精算通道且填了出生日期才算；出生地经度与面试地经度分开，不混用 */
@@ -348,6 +349,12 @@ function dateRangeDates(){
   var out = [], cur = new Date(a + "T00:00:00Z"), end = new Date(b + "T00:00:00Z"), guard = 0;
   while (cur <= end && guard < 60) { out.push(cur.toISOString().slice(0,10)); cur.setUTCDate(cur.getUTCDate()+1); guard++; }
   return out;
+}
+/* 起止是否超过 60 天上限（超出部分会被截断，需要提示） */
+function rangeTooLong(){
+  if (!S.date || !S.dateEnd || S.dateEnd <= S.date) return false;
+  var a = new Date(S.date + "T00:00:00Z"), b = new Date(S.dateEnd + "T00:00:00Z");
+  return Math.round((b - a) / 86400000) + 1 > 60;
 }
 function collectItems(){
   if (S.timeMode === "fixed") return (S.cands||[]).map(function(c){ return { date: c.date, zhi: c.zhi }; });
@@ -581,7 +588,7 @@ function calcBlock(r){
   if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (REL_SEM[c.relType] ? REL_SEM[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
   if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
   if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
-  if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj > 0 ? '正是你的喜用' : '正是你喜用的克神') + '）');
+  if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
   out += line('＝ <b>' + c.final + ' 分</b>');
 
   var dp = d.mine.diParts;
@@ -640,9 +647,10 @@ function vInput(){
     '<div class="field"><label class="field-lbl" for="f-date">开始日期（默认今天）</label>'+
       '<input class="input" type="date" id="f-date" value="'+S.date+'">'+
       (S.date && S.date < todayStr() ? '<p class="err-tip">这一天已经过去，结果仅作回看对照。</p>' : '')+'</div>'+
-    '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（默认今天）</label>'+
-      '<input class="input" type="date" id="f-dateEnd" value="'+(S.dateEnd||todayStr())+'">'+
-      '<p class="hint">默认与开始同一天；填更晚的日期，就在起止之间每一天 × 勾选时辰跨天混排。</p></div>'+
+    '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（默认与开始同一天）</label>'+
+      '<input class="input" type="date" id="f-dateEnd" value="'+(S.dateEnd||S.date||todayStr())+'">'+
+      '<p class="hint">默认与开始同一天；填更晚的日期，就在起止之间每一天 × 勾选时辰跨天混排。</p>'+
+      (rangeTooLong() ? '<p class="err-tip">起止超过 60 天，只按前 60 天计算。缩窄范围或改用「对方给固定时段」。</p>' : '')+'</div>'+
     '<div class="field"><label class="field-lbl">每天参与排序的时辰</label>'+
       candField+'</div>';
 
@@ -838,7 +846,7 @@ function vResult(){
   <div class="card" style="padding:16px;margin-top:12px;${given ? "display:none;" : ""}">
     <div style="font-size:11px;color:var(--ink3);margin-bottom:7px;">只守首选这一格时</div>
     <p style="font-size:13px;margin:0;color:var(--ink2);line-height:1.85;">${singleAdvice(top[0])}</p>
-    ${S.lastSay ? '<button class="copy-link" onclick="copySay()">复制要发给 HR 的那句话 →</button>' : ''}
+    ${S.lastSay ? '<button class="copy-link" onclick="copySay(event)">复制要发给 HR 的那句话 →</button>' : ''}
   </div>
   <button class="btn ghost" style="margin-top:18px;" onclick="copySummary(event)">复制结论（发给自己或朋友）</button>
   <button class="btn ghost" id="btn-save" onclick="saveRecord()">保存本次测算（事后回填结果）</button>
@@ -862,10 +870,9 @@ function copyText(t, btn){
   } else { fb(); }
 }
 
-function copySay(){
-  var b = document.querySelector(".copy-link");
-  if(!S.lastSay) return;
-  copyText(S.lastSay, b);
+function copySay(e){
+  if (!S.lastSay) return;
+  copyText(S.lastSay, e && e.target);
 }
 
 function copySummary(e){
@@ -897,14 +904,19 @@ function factorLine(label, d){
   return label+'：'+f['天时']+'/'+f['地利']+'/'+f['人和']+'/'+f['神助']+'/'+f['格局']+'/'+f['周期']+' → '+d.total;
 }
 
-function panCells(q){  var out = "";
-  var star = q.tianStars, door = q.doors;
+function panCells(q){
+  var out = "";
+  var star = q.tianStars || {}, door = q.doors || {}, god = q.gods || {}, stem = q.tianStems || {}, extra = q.tianStemsExtra || {};
   var pos = [4,9,2,3,5,7,8,1,6];
   for (var i=0;i<9;i++){
     var pal = pos[i];
+    if (pal === 5) { out += '<div class="pan-cell">中5<b>天禽</b>寄坤二</div>'; continue; }
     var s = star[pal] || "—";
-    var d = door[pal] || "中";
-    out += '<div class="pan-cell">'+(pal===5?"中5":pal+"宫")+'<b>'+(pal===5?"天禽":s)+'</b>'+(pal===5?"寄坤":d)+'</div>';
+    var d = door[pal] || "—";
+    var g = god[pal] || "";
+    var gan = stem[pal] || "";
+    if (extra[pal]) gan = gan ? gan + "/" + extra[pal] : extra[pal];
+    out += '<div class="pan-cell">'+pal+'宫 <span style="color:var(--ink3);">'+g+'</span><b>'+(gan ? gan + "·" : "")+s+'</b>'+d+'</div>';
   }
   return out;
 }
@@ -970,7 +982,7 @@ function drawCard(){
     ctx.font = "600 28px 'Noto Serif SC',serif";
     ctx.fillText(String(i+1), 84, y);
     ctx.fillStyle = "#1C1916"; ctx.font = "600 30px 'Noto Serif SC',serif";
-    ctx.fillText(r.slot.name + "　" + r.slot.t, 132, y);
+    ctx.fillText((multiDay() && r.date ? shortDate(r.date)+" " : "") + r.slot.name + "　" + r.slot.t, 132, y);
     ctx.fillStyle = "#93897D"; ctx.font = "24px 'Noto Serif SC',serif";
     var txt = r.score + " 分";
     ctx.fillText(txt, W-84-ctx.measureText(txt).width, y);

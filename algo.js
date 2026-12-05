@@ -988,14 +988,15 @@ function scoreMoment(ms, lon, opts) {
   var hardAdj = 0;
   var mN = mine.notes.join(","), oN = other.notes.join(",");
   function kongCut(st) { return st === "真空" ? 1 : (st === "半假空" ? 0.5 : 0); }
+  var samePal = (mine === other);
   hardAdj -= 6 * kongCut(mine.kongStatus);
-  hardAdj -= 3 * kongCut(other.kongStatus);
+  if (!samePal) hardAdj -= 3 * kongCut(other.kongStatus);
   if (mN.indexOf("伏吟") >= 0 || oN.indexOf("伏吟") >= 0) hardAdj -= 6;
   if (fanyin) hardAdj -= 5;
   if (doorFanyin) hardAdj -= 3;
   if (mine.muStatus === "真墓") hardAdj -= 4;
   if (mine.jixing) hardAdj -= 4;
-  if (other.jixing) hardAdj -= 2;
+  if (!samePal && other.jixing) hardAdj -= 2;
   score += hardAdj;
 
   /* 马星：驿马按时支三合；丁马按日/时旬首 */
@@ -1012,8 +1013,10 @@ function scoreMoment(ms, lon, opts) {
   /* 命局喜忌：时支五行落在喜用一侧加成 */
   if (opts.xiyong) {
     var hourWX = MONTH_WX[p.hZhi];
-    if (hourWX === opts.xiyong) { score += 8; xiyongAdj = 8; }
-    else if (hourWX === KE[opts.xiyong]) { score -= 8; xiyongAdj = -8; }
+    if (hourWX === opts.xiyong) { score += 8; xiyongAdj = 8; }               /* 时支即喜用：喜用临位 */
+    else if (KE[hourWX] === opts.xiyong) { score -= 8; xiyongAdj = -8; }     /* 时支克喜用：忌神当令 */
+    else if (SHENG[hourWX] === opts.xiyong) { score += 4; xiyongAdj = 4; }   /* 时支生喜用：间接助力 */
+    else if (SHENG[opts.xiyong] === hourWX) { score -= 4; xiyongAdj = -4; }  /* 喜用去生时支：泄气 */
   }
 
   score = Math.max(30, Math.min(94, Math.round(score)));
