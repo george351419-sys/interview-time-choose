@@ -837,17 +837,15 @@ function palaceScore(q, p, pal, useWX, w) {
   var wcZhi = WENCHANG[dayGanName];
   var hasWenchang = wcZhi != null && zhiList.indexOf(wcZhi) >= 0;
   if (hasWenchang) { shen += 5; geNote.push("文昌临宫"); }
-  /* 天德：月建天德临宫（地支）或本宫天地盘干为天德干 */
+  /* 天德（地支部分）：月建天德为地支时，临本宫即命中；天干部分须等三干定义后再判，见下方 */
   var td = TIANDE_PAL[p.mZhi];
   var hasTiande = false;
   if (typeof td === "number") hasTiande = zhiList.indexOf(td) >= 0;
-  else if (td) hasTiande = (tianGan === td || earthGan === td || extraGan === td);
   if (hasTiande) { shen += 5; geNote.push("天德临宫"); }
   /* 天马（月马）临宫：主变动、远方之机 */
   var tianmaPal = MA[ZHI[p.mZhi]];
   var hasTianma = (tianmaPal === pal);
   if (hasTianma) { shen += 4; geNote.push("天马临宫（月马）"); }
-  if (shen > 96) shen = 96;
 
   /* 格局：三奇临宫、三奇得使（三奇临值使门）、经典吉/凶格 */
   var ge = 50;
@@ -855,6 +853,11 @@ function palaceScore(q, p, pal, useWX, w) {
   /* 天禽随天芮所带的中宫地盘干：一并纳入格局 / 三奇 / 入墓 / 击刑判定 */
   var extraGan = (q.tianStemsExtra || {})[pal] || "";
   var earthGan = (q.earth || {})[pal] || "";
+  /* 天德（天干部分）：月建天德为天干时，本宫天盘干/地盘干/寄干任一为该干即命中 */
+  if (!hasTiande && td && (tianGan === td || earthGan === td || extraGan === td)) {
+    shen += 5; geNote.push("天德临宫");
+  }
+  if (shen > 96) shen = 96;
   var pats = palacePatterns(tianGan, earthGan);
   if (extraGan) {
     palacePatterns(extraGan, earthGan).forEach(function (pt) {

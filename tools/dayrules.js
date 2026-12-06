@@ -179,6 +179,14 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(huangOK, "值神：每日六黄道六黑道");
   /* 两套天德表须分离：日课版 {gan,zhi} 与奇门盘版（干名/支索引），否则「天德临宫」永不命中 */
   chk(typeof A.TIANDE[2]==="object" && A.TIANDE_PAL[2]==="丁" && A.TIANDE_PAL[6]===11, "天德双表分离：日课对象、奇门干支");
+  /* 天德为天干的月份（丑月庚）须能命中临宫：修复前干判断在变量定义前执行，恒不命中 */
+  var tdHit=0;
+  for(let d=1;d<=28;d++) for(let h=0;h<12;h++){
+    var msT=A.slotMoment(2027,1,d,h*2+1,120);
+    var rT=A.scoreMoment(msT,120,{bias:0,light:false,role:"lead",weights:A.sceneWeights("onsite","lead","cap",[]),dirPal:null,xiyong:null,me:null,strong:false});
+    if(rT.detail.mine.tiande||rT.detail.other.tiande) tdHit++;
+  }
+  chk(tdHit>=4, "丑月天德（庚干）可临宫，命中 "+tdHit+" 盘");
   let g=A.dayRules("grave","2026-12-06",120.0,{immortal:0,persons:[],sitMount:"子",deed:"安葬"});
   chk(g.immortal===0, "阴宅返回仙命");
   chk(g.notes.some(function(n){return n.indexOf("三煞")>=0;}), "子山坐北犯三煞标注");

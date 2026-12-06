@@ -67,12 +67,12 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   S.scene = "house";  sandbox.setCut();
   if (sandbox.T_MID !== 46 || sandbox.T_HI !== 68) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "bridal"; sandbox.setCut();
-  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 66) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 67) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "interview"; S.role = "lead"; sandbox.setCut();
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "grave"; sandbox.setCut();
   if (sandbox.T_MID !== 46 || sandbox.T_HI !== 66) { console.log("FAIL grave 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house 46/68、bridal 46/66、grave 46/66、interview-lead 53/71");
+  console.log("分档线 ok：house 46/68、bridal 46/67、grave 46/66、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 
