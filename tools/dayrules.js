@@ -93,5 +93,35 @@ console.log("bujiang", rx.bujiang, "xishen", rx.xishen);
   if(off) chk(!off.notes.some(function(x){return /大利月|小利月|妨/.test(x);}), "liyue 关闭后行嫁月备注不再计入");
 })();
 
+// 二十四山：24 山齐全，午山归午支(6)
+chk(A.MOUNTAINS.length===24, "二十四山共 24 个");
+chk(A.MOUNTAINS.some(function(m){return m[0]==="午"&&m[1]===6;}), "午山归午支");
+
+// 坐山犯太岁 / 岁破：2026 丙午年，太岁午、岁破子
+let rTai = A.dayRules("house", "2026-12-06", 120.0, { sitMount:"午" });
+chk(rTai.bad.some(function(x){return x.indexOf("太岁方")>=0;}), "午山坐临太岁方");
+let rPo = A.dayRules("house", "2026-12-06", 120.0, { sitMount:"子" });
+chk(rPo.bad.some(function(x){return x.indexOf("岁破方")>=0;}), "子山坐临岁破方");
+
+// 父母生日避讳：公历月日命中 → 民俗软提示
+let rPb = A.dayRules("bridal", "2026-12-06", 120.0, { parentBirth:["12-06"] });
+chk(rPb.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "生日当天判父母生日避讳");
+let rPbOff = A.dayRules("bridal", "2026-12-06", 120.0, { parentBirth:["12-06"], folk:false });
+chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk 关闭后父母生日不计入");
+
+// 日级吉神表：60 天扫描应能见到天德/月德/天喜/天马中的若干类
+(function(){
+  var saw={};
+  for(let d=1;d<=60;d++){
+    let k="2026-12-"+String(d).padStart(2,"0");
+    let r=A.dayRules("house", k, 120.0, {});
+    r.good.forEach(function(g){
+      if(/天德|月德|天喜|天马/.test(g)) saw[g]=1;
+    });
+  }
+  console.log("见到的日级吉神:", Object.keys(saw).join("、"));
+  chk(Object.keys(saw).length>=2, "扫描到至少两类日级吉神");
+})();
+
 console.log("bad", bad);
 process.exit(bad?1:0);

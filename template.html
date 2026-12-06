@@ -217,7 +217,7 @@ var DEFAULT_CAND = [4,5,6,7,8,9,10];
 var S = {
   scene:"interview", date:"", dateEnd:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
-  hostZhi:"", familyZhi:[], sitDir:"", brideZhi:"", groomZhi:"", parentsZhi:[],
+  hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
   /* 口径开关：民俗避讳（三娘煞/杨公忌/鬼月/朔望）、嫁娶大利月与妨月，默认开启 */
   optFolk:true, optLiyue:true,
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
@@ -287,9 +287,10 @@ function rulePersons(){
   if (S.scene==="bridal") return [S.brideZhi!==""?+S.brideZhi:null, S.groomZhi!==""?+S.groomZhi:null].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
   return [];
 }
+function _birthMMDD(arr){ return (arr||[]).filter(Boolean).map(function(x){ return String(x).slice(5); }); }
 function ruleOpts(){
-  var base = { folk:S.optFolk, liyue:S.optLiyue };
-  if (S.scene==="house") return Object.assign(base, { persons:rulePersons(), sitDir:S.sitDir });
+  var base = { folk:S.optFolk, liyue:S.optLiyue, parentBirth:_birthMMDD(S.parentBirth) };
+  if (S.scene==="house") return Object.assign(base, { persons:rulePersons(), sitDir:S.sitDir, sitMount:S.sitMount });
   if (S.scene==="bridal") return Object.assign(base, { persons:rulePersons(), bride: S.brideZhi!==""?+S.brideZhi:null, groom: S.groomZhi!==""?+S.groomZhi:null });
   return { persons:[] };
 }
@@ -349,7 +350,7 @@ function solarNote(){
 }
 var _dayCache = {};
 function evalDay(dateStr, lon, light){
-  var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.optFolk?1:0, S.optLiyue?1:0].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.optFolk?1:0, S.optLiyue?1:0].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   if (Object.keys(_dayCache).length > 400) _dayCache = {};   /* 防止久用后缓存无限增长 */
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
@@ -777,16 +778,23 @@ function vInput(){
     return ZHI.map(function(z,i){ var on=arr.indexOf(i)>=0; return '<div class="chip '+(on?'on':'')+'" data-'+attr+'="'+i+'">'+zhiName(i)+'</div>'; }).join("");
   }
   var extraBody = "";
+  var birthFields = '<div class="field"><label class="field-lbl">父母生日（可选；生日当天民俗避办喜事，按公历月日比对）</label>'+
+    '<input class="input" type="date" id="p-birth1" value="'+(S.parentBirth[0]||'')+'" style="margin-bottom:8px;">'+
+    '<input class="input" type="date" id="p-birth2" value="'+(S.parentBirth[1]||'')+'"></div>';
+  var mountOpts = '<option value="">不填（仅用八方位）</option>'+MOUNTAINS.map(function(m){ return '<option value="'+m[0]+'"'+(S.sitMount===m[0]?' selected':'')+'>'+m[0]+'山 · '+m[2]+'</option>';}).join('');
   if (S.scene==="house") {
     extraBody =
       '<div class="field"><label class="field-lbl">户主（主事人）生肖</label><select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select></div>'+
       '<div class="field"><label class="field-lbl">同住家人生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div></div>'+
-      '<div class="field"><label class="field-lbl">房屋坐向（坐山朝向，可选；用于查三煞）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>';
+      '<div class="field"><label class="field-lbl">房屋坐向（八方位，可选；用于查三煞/太岁/五黄）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>'+
+      '<div class="field"><label class="field-lbl">二十四山坐山（可选，填了优先于八方位）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+      birthFields;
   } else if (S.scene==="bridal") {
     extraBody =
       '<div class="field"><label class="field-lbl">新娘生肖（择月以新娘为主）</label><select class="input" id="f-bride">'+zhiOpts(S.brideZhi)+'</select></div>'+
       '<div class="field"><label class="field-lbl">新郎生肖</label><select class="input" id="f-groom">'+zhiOpts(S.groomZhi)+'</select></div>'+
-      '<div class="field"><label class="field-lbl">双方父母生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.parentsZhi,"zp")+'</div></div>';
+      '<div class="field"><label class="field-lbl">双方父母生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.parentsZhi,"zp")+'</div></div>'+
+      birthFields;
   } else {
     extraBody = '<div class="field"><label class="field-lbl">这一面主要是谁在面</label><div class="roles" id="f-roles">'+roleCards+'</div></div>';
   }
@@ -1254,6 +1262,11 @@ function bind(){
   document.querySelectorAll("[data-sitdir]").forEach(function(el){
     el.onclick = function(){ S.sitDir = el.dataset.sitdir; _dayCache = {}; render(true); };
   });
+  var fm = document.getElementById("f-mount");
+  if (fm) fm.onchange = function(e){ S.sitMount = e.target.value; _dayCache = {}; render(true); };
+  var pb1 = document.getElementById("p-birth1"), pb2 = document.getElementById("p-birth2");
+  if (pb1) pb1.onchange = function(e){ S.parentBirth[0] = e.target.value; _dayCache = {}; render(true); };
+  if (pb2) pb2.onchange = function(e){ S.parentBirth[1] = e.target.value; _dayCache = {}; render(true); };
   document.querySelectorAll("#f-roles .role").forEach(function(el){
     el.onclick = function(){
       S.role = el.dataset.role;
@@ -1333,7 +1346,7 @@ function saveRecord(){
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     savedAt: new Date().toISOString(),
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
-    scene: S.scene, hostZhi: S.hostZhi, familyZhi: S.familyZhi.slice(), sitDir: S.sitDir, brideZhi: S.brideZhi, groomZhi: S.groomZhi, parentsZhi: S.parentsZhi.slice(),
+    scene: S.scene, hostZhi: S.hostZhi, familyZhi: S.familyZhi.slice(), sitDir: S.sitDir, sitMount: S.sitMount, brideZhi: S.brideZhi, groomZhi: S.groomZhi, parentsZhi: S.parentsZhi.slice(), parentBirth: (S.parentBirth||[]).slice(),
     optFolk: S.optFolk, optLiyue: S.optLiyue,
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
@@ -1368,6 +1381,7 @@ function restoreRecord(id){
   S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || "";
   S.scene = r.scene || "interview"; S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
+  S.sitMount = r.sitMount || ""; S.parentBirth = (r.parentBirth||[]).slice();
   S.optFolk = r.optFolk !== false; S.optLiyue = r.optLiyue !== false;
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
