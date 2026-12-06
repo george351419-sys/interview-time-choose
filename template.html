@@ -744,6 +744,10 @@ function deepBlock(r){
   if (fc.dingPal) fbits.push("丁马（丁神）在 " + fc.dingPal + " 宫（" + fc.dingZhi + "），主暗动、消息来得快");
   if (fc.tianmaPal) fbits.push("天马（按月建取，主远行变动）在 " + fc.tianmaPal + " 宫");
   if (fc.jadeGirl) fbits.push("玉女守门：流程中人或暗线相助");
+  var jsBits = [];
+  if (fc.tiandeMine) jsBits.push("天德临我宫（月建天德，贵人之气，加分已计入神助）");
+  if (fc.wenchangMine) jsBits.push("文昌临我宫（利文书表达）");
+  if (jsBits.length) parts.push({k:"吉神加临", v: jsBits.join("；") + "。"});
   if (fbits.length) parts.push({k:"盘面结构", v: fbits.join("；")});
 
   var ns = mine.notes.concat(other.notes).filter(function(x,i,arr){ return arr.indexOf(x)===i; });

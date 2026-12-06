@@ -177,6 +177,8 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   let huangOK=true;
   for(let dz=0;dz<12;dz++){ let c=0; for(let hz=0;hz<12;hz++) c+=A.shichenShen(dz,hz)[1]; if(c!==6) huangOK=false; }
   chk(huangOK, "值神：每日六黄道六黑道");
+  /* 两套天德表须分离：日课版 {gan,zhi} 与奇门盘版（干名/支索引），否则「天德临宫」永不命中 */
+  chk(typeof A.TIANDE[2]==="object" && A.TIANDE_PAL[2]==="丁" && A.TIANDE_PAL[6]===11, "天德双表分离：日课对象、奇门干支");
   let g=A.dayRules("grave","2026-12-06",120.0,{immortal:0,persons:[],sitMount:"子",deed:"安葬"});
   chk(g.immortal===0, "阴宅返回仙命");
   chk(g.notes.some(function(n){return n.indexOf("三煞")>=0;}), "子山坐北犯三煞标注");

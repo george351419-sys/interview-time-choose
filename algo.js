@@ -558,7 +558,7 @@ var GUIREN = {
 var WENCHANG = { "甲":5, "乙":6, "丙":8, "戊":8, "丁":9, "己":9, "庚":11, "辛":0, "壬":2, "癸":3 };
 /* 天德（月建起）：寅丁 卯申 辰壬 巳辛 午亥 未甲 申癸 酉寅 戌丙 亥乙 子巳 丑庚
    地支者可直接看是否临宫；天干者看本宫天/地盘干是否为该干 */
-var TIANDE = { 2:"丁", 3:8, 4:"壬", 5:"辛", 6:11, 7:"甲", 8:"癸", 9:2, 10:"丙", 11:"乙", 0:5, 1:"庚" };
+var TIANDE_PAL = { 2:"丁", 3:8, 4:"壬", 5:"辛", 6:11, 7:"甲", 8:"癸", 9:2, 10:"丙", 11:"乙", 0:5, 1:"庚" };
 /* 十二长生：阳干顺行、阴干逆行，锚点为各自长生支 */
 var CS_ANCHOR = { "甲":["亥",0], "丙":["寅",0], "戊":["寅",0], "庚":["巳",0], "壬":["申",0],
                   "乙":["午",1], "丁":["酉",1], "己":["酉",1], "辛":["子",1], "癸":["卯",1] };
@@ -838,7 +838,7 @@ function palaceScore(q, p, pal, useWX, w) {
   var hasWenchang = wcZhi != null && zhiList.indexOf(wcZhi) >= 0;
   if (hasWenchang) { shen += 5; geNote.push("文昌临宫"); }
   /* 天德：月建天德临宫（地支）或本宫天地盘干为天德干 */
-  var td = TIANDE[p.mZhi];
+  var td = TIANDE_PAL[p.mZhi];
   var hasTiande = false;
   if (typeof td === "number") hasTiande = zhiList.indexOf(td) >= 0;
   else if (td) hasTiande = (tianGan === td || earthGan === td || extraGan === td);
@@ -1605,5 +1605,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
 }
