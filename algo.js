@@ -1191,6 +1191,15 @@ var SISHA_ZHI = {
   2:[11,0,1],6:[11,0,1],10:[11,0,1],
   5:[2,3,4],9:[2,3,4],1:[2,3,4]
 };
+/* 三煞「所在方位」文案（煞在这一方，不是坐向方） */
+function _sanshaDir(yearZ){
+  var g=(SISHA_ZHI[yearZ]||[])[0];
+  if(g===5) return "南";
+  if(g===8) return "西";
+  if(g===11) return "北";
+  if(g===2) return "东";
+  return "";
+}
 /* 房屋坐向（八方位）→ 对应地支候选 */
 var DIR_ZHI = { "北":[0], "东北":[1,2], "东":[3], "东南":[4,5], "南":[6], "西南":[7,8], "西":[9], "西北":[10,11] };
 
@@ -1372,12 +1381,11 @@ function dayRules(scene, dateStr, lon, opts){
   /* 6) 入宅专属：三煞 / 太岁 / 岁破 / 五黄 扶山 */
   if(scene==="house"){
     var sitZ=[];
-    var sitLabel=opts.sitMount||opts.sitDir||"";
     if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz!=null) sitZ=[mz]; }
     else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
     var forbid=SISHA_ZHI[yearZ]||[];
     var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
-    if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })) hard("坐山犯三煞（今年煞在"+sitLabel+"方）");
+    if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"）");
     /* 太岁：可坐不可向——坐太岁不动土即可，朝向太岁为忌 */
     if(sitZ.indexOf(yearZ)>=0) soft("坐山临太岁方，宜静不宜大兴动土");
     var poHit = sitZ.indexOf(CHONG_ZHI[yearZ])>=0;

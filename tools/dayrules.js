@@ -38,6 +38,9 @@ chk(rc.blocked && rc.bad.indexOf("新人年支六冲")>=0, "子午六冲判为�
 let rs = A.dayRules("house", "2026-12-06", 120.0, { sitDir:"北" });
 console.log("sisha 坐北", JSON.stringify(rs.notes));
 chk(rs.bad.some(function(x){return x.indexOf("三煞")>=0;}), "午年坐北犯三煞");
+chk(rs.bad.some(function(x){return x.indexOf("三煞在北")>=0;}), "三煞文案取流年煞方（北）");
+let rsNw = A.dayRules("house", "2026-12-06", 120.0, { sitDir:"西北" });
+chk(rsNw.bad.some(function(x){return x.indexOf("三煞在北")>=0;}), "坐西北含亥仍报煞在北");
 
 // 三娘煞：农历初三
 let rn = A.dayRules("bridal", "2026-12-11", 120.0, {});

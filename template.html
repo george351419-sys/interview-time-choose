@@ -614,7 +614,8 @@ function headline(r){
 /* 日课规则一行：农历 + 建星 + 宜忌标签 */
 function dayRuleHtml(dr){
   if(!dr) return "";
-  var parts=["农历"+dr.lunar.month+"月"+dr.lunar.day+" · "+dr.jian.name+"日"];
+  var lmName = (dr.lunar.leap ? "闰" : "") + dr.lunar.month + "月";
+  var parts=["农历"+lmName+dr.lunar.day+" · "+dr.jian.name+"日"];
   dr.good.forEach(function(g){ parts.push('<span style="color:#6B7A57;">吉·'+g+'</span>'); });
   dr.bad.forEach(function(b){ parts.push('<span style="color:#A63A2B;">忌·'+b+'</span>'); });
   if(dr.xishen) parts.push('<span style="color:#7A6A3A;">喜神在'+dr.xishen+'方</span>');
@@ -713,6 +714,23 @@ function calcBlock(r){
   }
   out += '<div class="cf-h">分档线的来历</div>';
   out += line('低/中分界 ' + T_MID + '、中/高分界 ' + T_HI + '：按未来五年（2026-12 至 2031-12）每天 12 时辰、每角色约 21912 个时局标定，取该角色分布<b>中位数</b>（p50）与<b>第 85 百分位</b>（p85）。');
+
+  /* 日课层与时辰冲煞：非面试场景才叠加 */
+  if (!ivC && r.dayRule) {
+    var drc = r.dayRule;
+    out += '<div class="cf-h">第四层：日课加减</div>';
+    var shown = 0;
+    drc.notes.forEach(function(n){
+      var v = n.indexOf("忌：")===0 ? -14 : (n.indexOf("慎：")===0 ? -6 : 6);
+      out += line(n + '　<b>' + (v>0?'+':'') + v + '</b>');
+      shown++;
+    });
+    if (!shown) out += line('当日无吉凶标注，±0');
+    out += line('日课小计 <b>' + (drc.adj>0?'+':'') + drc.adj + '</b>（单日下限 −30、上限 +18）');
+    if (r.slotClash) out += line('时辰地支冲主事生肖 <b>−6</b>');
+    out += line('＝ 盘面 ' + c.final + (drc.adj>=0?' ＋ ':' － ') + Math.abs(drc.adj) + (r.slotClash?' － 6':'') + '，clamp 30–94 ＝ <b>' + r.score + ' 分</b>' +
+      (drc.blocked ? '（当日带硬忌，已封顶 46，不参与高优先推荐）' : ''));
+  }
   return out;
 }
 
@@ -1035,7 +1053,7 @@ function vResult(){
   <button class="btn" style="margin-top:10px;" onclick="go('#/card')">生成分享卡</button>
   <button class="btn ghost" onclick="go('#/input')">返回重算</button>
   <div class="hist-op" style="margin-top:4px;"><button class="copy-link" onclick="go('#/history')">查看历史记录与回填 →</button></div>
-  <div class="foot"><b>置信度说明</b>：${iv ? "对方维度以角色与值符宫推定，未纳入对方本人的实际状态，可靠性低于有完整信息的情形" : "日课为民俗宜忌口径，盘面为参考推演，未纳入当事人生辰与实际场地条件"}。仅作决策参考。</div>`;
+  <div class="foot"><b>置信度说明</b>：${iv ? "对方维度以角色与值符宫推定，未纳入对方本人的实际状态，可靠性低于有完整信息的情形" : "日课为民俗宜忌口径，不叠当事人生辰喜忌；坐向按所填方位或二十四山推算，实地以罗盘精测为准"}。仅作决策参考。</div>`;
 }
 
 function copyText(t, btn){

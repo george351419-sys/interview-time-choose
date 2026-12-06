@@ -27,6 +27,8 @@ function checkScene(scene, opts){
   rows.forEach(r => {
     if (r.score < 30 || r.score > 94) { console.log("FAIL", scene, "score", r.slot.name, r.score); bad++; }
     if (!r.dayRule) { console.log("FAIL", scene, "no dayRule", r.slot.name); bad++; }
+    /* 硬忌日封顶：不得进入中高档 */
+    if (r.dayRule.blocked && r.score > 46) { console.log("FAIL", scene, "硬忌日分数过高", r.slot.name, r.score); bad++; }
   });
   // 渲染各视图不抛错
   ["input","light","pro","result","card","history"].forEach(v => {
@@ -41,6 +43,22 @@ function checkScene(scene, opts){
 checkScene("house", { hostZhi:"0", familyZhi:[], sitDir:"北" });
 checkScene("bridal", { brideZhi:"0", groomZhi:"1", parentsZhi:[] });
 checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
+
+/* 时辰冲主事：户主属鼠(0)，2026-12-06 壬子日，午时冲子应标记并降分 */
+(function(){
+  const S = sandbox.S;
+  S.scene = "house"; S.hostZhi = "0"; S.familyZhi = []; S.sitDir = ""; S.sitMount = "";
+  S.date = "2026-12-06"; S.dateEnd = "2026-12-06"; S.timeMode = "range"; S.cand = [0,6]; S.cands = [];
+  sandbox._dayCache = {};
+  const rows = sandbox.collectRows(false);
+  const wu = rows.filter(r => r.slot.zhi === 6)[0], zi = rows.filter(r => r.slot.zhi === 0)[0];
+  if (!wu || !zi) { console.log("FAIL 时辰冲主事 缺行"); bad++; }
+  else {
+    if (!wu.slotClash) { console.log("FAIL 午时应标记冲主事"); bad++; }
+    if (zi.slotClash) { console.log("FAIL 子时不应标记冲主事"); bad++; }
+    console.log("时辰冲主事 ok：午时", wu.score, "子时", zi.score);
+  }
+})();
 
 console.log("bad", bad);
 process.exit(bad ? 1 : 0);
