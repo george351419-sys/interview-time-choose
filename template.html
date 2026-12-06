@@ -409,35 +409,38 @@ function evalDay(dateStr, lon, light){
     var dayAdj = dr ? dr.adj : 0;
     var slotClash = slotPersons.some(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[s.zhi]===z; });
     var slotAdj = slotClash ? -6 : 0;
-    var shen = (dr && dr.dayZhi!=null) ? shichenShen(dr.dayZhi, s.zhi) : (SHICHEN_SHEN[s.zhi] || [null,1]);
+    /* 通用时辰层（入宅 / 嫁娶 / 阴宅同一口径）：日时相冲、黄黑道值神、日干吉神、日时六合三合 */
+    var shen = (dr && dr.dayZhi!=null) ? shichenShen(dr.dayZhi, s.zhi) : null;
     var dayClash = false, shenNote = "";
-    if (S.scene==="grave"){
+    if (dr && S.scene!=="interview"){
       /* 日时相冲：时辰地支冲当日日支，吉时也应避开 */
-      if (dr && CHONG_ZHI[s.zhi]===dr.dayZhi) { dayClash = true; slotAdj -= 6; }
+      if (CHONG_ZHI[s.zhi]===dr.dayZhi){ dayClash = true; slotAdj -= 6; shenNote = "日时相冲"; }
       /* 值神按日支起青龙：黄道 +2，黑道 −3 */
-      slotAdj += shen[1] ? 2 : -3;
-      shenNote = shen[0] + (shen[1] ? "（黄道）" : "（黑道）");
+      if (shen){
+        slotAdj += shen[1] ? 2 : -3;
+        shenNote = (shenNote ? shenNote + " · " : "") + shen[0] + (shen[1] ? "（黄道）" : "（黑道）");
+      }
       /* 时辰吉神：天乙贵人时 / 日禄时 / 帝旺时（以日干起） */
-      if (dr && dr.dayGan!=null){
+      if (dr.dayGan!=null){
         var gz = GUIREN[GAN[dr.dayGan]] || [];
         if (gz.indexOf(s.zhi)>=0){ slotAdj += 2; shenNote += " · 贵人时"; }
         if (LU_ZHI[dr.dayGan]===s.zhi){ slotAdj += 2; shenNote += " · 日禄时"; }
         if (EMPOWER_ZHI[dr.dayGan]===s.zhi){ slotAdj += 2; shenNote += " · 帝旺时"; }
       }
+      /* 时支与日支六合 / 三合（通用辅吉；入殓三合另计表内吉时，避免重复） */
+      if (LIUHE[dr.dayZhi]===s.zhi){ slotAdj += 1; shenNote += " · 六合时"; }
+      if (!(S.scene==="grave" && S.deed==="入殓")){
+        var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
+        if (sg && sg.indexOf(s.zhi)>=0){ slotAdj += 1; shenNote += " · 三合时"; }
+      }
+    }
+    if (S.scene==="grave"){
       /* 时支扶泄（补龙）：扶龙 +2，泄/克 -2 */
       if (S.longWuxing){
         var lr = longRel(S.longWuxing, s.zhi);
         if (lr==="扶"){ slotAdj += 2; shenNote += " · 扶龙时"; }
         else if (lr==="泄"){ slotAdj -= 2; shenNote += " · 泄龙时"; }
         else if (lr==="克"){ slotAdj -= 2; shenNote += " · 克龙时"; }
-      }
-      /* 时支与日支六合 / 三合（通用辅吉；入殓三合已在下方表内另计，避免重复） */
-      if (dr){
-        if (LIUHE[dr.dayZhi]===s.zhi){ slotAdj += 1; shenNote += " · 六合时"; }
-        if (S.deed!=="入殓"){
-          var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
-          if (sg && sg.indexOf(s.zhi)>=0){ slotAdj += 1; shenNote += " · 三合时"; }
-        }
       }
       /* 入殓专用：通书附录六十甲子入殓吉时表（软参考）；日支三合时为通用辅吉 */
       if (S.deed==="入殓" && dr){

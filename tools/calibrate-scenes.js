@@ -50,20 +50,28 @@ for (; day <= stop; day += 86400000) {
         weights: w, dirPal: null, xiyong: null, me: null, strong: false
       });
       let slotAdj = 0;
-      if (sc === "grave") {
+      /* 通用时辰层（三场景同口径） */
+      {
         const zhi = h / 2, chong = (zhi + 6) % 12;
-        if (chong === dr.dayZhi) slotAdj -= 6;                       /* 日时相冲 */
-        const shen = A.shichenShen(dr.dayZhi, zhi);
-        slotAdj += shen[1] ? 2 : -3;                                  /* 值神黄道/黑道 */
-        /* 时辰吉神：天乙贵人时 / 日禄时 / 帝旺时 */
+        if (chong === dr.dayZhi) slotAdj -= 6;                        /* 日时相冲 */
+        const sh = A.shichenShen(dr.dayZhi, zhi);
+        slotAdj += sh[1] ? 2 : -3;                                    /* 值神黄道/黑道 */
         const gz = A.GUIREN[A.GAN[dr.dayGan]] || [];
         if (gz.includes(zhi)) slotAdj += 2;
         if (A.LU_ZHI[dr.dayGan] === zhi) slotAdj += 2;
         if (A.EMPOWER_ZHI[dr.dayGan] === zhi) slotAdj += 2;
-        /* 与日支六合 / 三合辅吉（安葬口径；入殓另计表内吉时） */
         if (A.LIUHE[dr.dayZhi] === zhi) slotAdj += 1;
-        const sg = A.SANHE_GROUPS.find(g => g.includes(dr.dayZhi));
-        if (sg && sg.includes(zhi)) slotAdj += 1;
+        if (sc !== "grave") {
+          const sg0 = A.SANHE_GROUPS.find(g => g.includes(dr.dayZhi));
+          if (sg0 && sg0.includes(zhi)) slotAdj += 1;
+        }
+      }
+      if (sc === "grave") {
+        const zhi = h / 2;
+        if (sc === "grave" && dr) {
+          const sg = A.SANHE_GROUPS.find(g => g.includes(dr.dayZhi));
+          if (sg && sg.includes(zhi)) slotAdj += 1;                   /* 安葬三合辅吉 */
+        }
         if (opts.folk) { if ((h >= 14 && h <= 18) || h >= 20) slotAdj -= 2; }
       }
       let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj + slotAdj)));

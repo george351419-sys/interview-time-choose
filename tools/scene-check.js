@@ -35,6 +35,16 @@ function checkScene(scene, opts){
     sandbox.location.hash = "#/"+v;
     try { sandbox.render(); } catch(e){ console.log("FAIL render", scene, v, e.message); bad++; }
   });
+  /* 通用时辰层：入宅 / 嫁娶 也须计入值神与日时相冲（不能只有阴宅算） */
+  {
+    const S2 = sandbox.S;
+    const dz = rows[0].dayRule.dayZhi;
+    const clashZhi = (dz + 6) % 12;
+    const clashRow = rows.find(r => r.slot.zhi === clashZhi);
+    if (clashRow && !clashRow.dayClash) { console.log("FAIL", scene, "日时相冲未计入", clashRow.slot.name); bad++; }
+    const labeled = rows.filter(r => r.shen && /（黄道）|（黑道）/.test(r.shen));
+    if (labeled.length !== rows.length) { console.log("FAIL", scene, "值神未全量标注", labeled.length, "/", rows.length); bad++; }
+  }
   const dr0 = rows[0].dayRule;
   console.log(scene, "rows", rows.length, "adj", dr0.adj, "blocked", dr0.blocked,
     "jian", dr0.jian.name, "notes", dr0.notes.join("｜"));
