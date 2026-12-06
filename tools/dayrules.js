@@ -187,6 +187,9 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   /* 六十甲子纳音：甲子乙丑金、丙寅火、癸亥水 */
   chk(A.nayinWx(0)==="金" && A.nayinWx(1)==="金" && A.nayinWx(2)==="火" && A.nayinWx(59)==="水", "纳音五行：甲子金、丙寅火、癸亥水");
   chk(A.NAYIN_WX.length===60, "纳音表六十位齐全");
+  /* 入殓吉时附录表：六十日齐全，甲子申酉、癸亥巳申 */
+  chk(Object.keys(A.RUINIAN_TIME).length===60, "入殓吉时六十日齐全");
+  chk(A.RUINIAN_TIME["甲子"].join()===[8,9].join() && A.RUINIAN_TIME["癸亥"].join()===[5,8].join(), "入殓吉时：甲子申酉、癸亥巳申");
   /* 补龙样例：木龙三柱 */
   var gl=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",deed:"安葬"});
   console.log("补龙样例 notes:", JSON.stringify(gl.notes.filter(function(n){return /龙/.test(n);})));

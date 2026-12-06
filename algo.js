@@ -1276,6 +1276,21 @@ var CHONGRI_ZHI = [5,11];
 var MINGFEI_RI = ["庚寅","壬寅","丙午","庚午","壬午","甲申","丙申","庚申","壬申","乙酉","丁酉","己酉","辛酉","癸酉"];
 /* 鸣吠对日（破土/启攒吉）：丙子庚子壬子 甲寅丙寅 乙卯丁卯辛卯癸卯 甲午 */
 var MINGFEI_DUI = ["丙子","庚子","壬子","甲寅","丙寅","乙卯","丁卯","辛卯","癸卯","甲午"];
+/* 入殓吉时（《协纪辨方书》卷三十五附录，六十甲子日 → 时辰支索引）。
+   校读：原文「己」按「巳」、日出=卯、日入=酉；附录按语称其术士所传、入殓自成礼制，仅作软参考。 */
+var RUINIAN_TIME = {
+  "甲子":[8,9], "乙丑":[3], "丙寅":[11,0], "丁卯":[2,3,6], "戊辰":[5,8], "己巳":[5,6,8],
+  "庚午":[4,5], "辛未":[5,6,1,7], "壬申":[7,8,11], "癸酉":[4,8], "甲戌":[9], "乙亥":[9,11],
+  "丙子":[3], "丁丑":[2,3], "戊寅":[4,5], "己卯":[5,8], "庚辰":[5,8], "辛巳":[5,7,1],
+  "壬午":[5,7], "癸未":[1,7], "甲申":[9,11], "乙酉":[8,9], "丙戌":[10,11], "丁亥":[5,7],
+  "戊子":[2,8], "己丑":[1,7], "庚寅":[1,8], "辛卯":[1,7], "壬辰":[9], "癸巳":[1,7],
+  "甲午":[5,7], "乙未":[9], "丙申":[3], "丁酉":[2,3,4], "戊戌":[5,8], "己亥":[5,8],
+  "庚子":[10,11], "辛丑":[1,2], "壬寅":[11,0], "癸卯":[1,7], "甲辰":[2,8], "乙巳":[11,0],
+  "丙午":[2,3], "丁未":[11,0], "戊申":[2,8], "己酉":[5,8], "庚戌":[5,8], "辛亥":[5,7],
+  "庚申":[4,5], "辛酉":[2,8], "壬戌":[1,2], "癸亥":[5,8],
+  "壬子":[4,10], "癸丑":[1,7], "甲寅":[2,8,9], "乙卯":[8,9], "丙辰":[5,11], "丁巳":[11,0],
+  "戊午":[5,8], "己未":[6,8]
+};
 /* 阴府太岁（坐山 → 所忌合化天干对 [干a,干b]）：年/月/日三干同见两干为「犯化气全」，单干有制。
    正阴府：子丙辛、午丁壬、卯戊癸、酉乙庚、艮巽甲己、坤丙辛、乾乙庚、兑离丁壬；傍阴府：甲丁壬、寅丁壬、乙戊癸、申丙辛、丙甲己、巳乙庚、丁乙庚、亥戊癸、庚戊癸、辰丙辛、辛甲己、戌丁壬、壬乙庚、丑乙庚、癸丙辛、未戊癸。 */
 var YINFU_PAIR = {
@@ -1546,7 +1561,7 @@ function dayRules(scene, dateStr, lon, opts){
     scene:scene, lunar:lunar, jian:jian,
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked,
-    bujiang:bj, xishen:xs, dayGan:dayGan,
+    bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
     clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
   };
@@ -1554,5 +1569,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, longRel, longRelWx, nayinWx, NAYIN_WX, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, longRel, longRelWx, nayinWx, NAYIN_WX, RUINIAN_TIME, SANHE_GROUPS };
 }
