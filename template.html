@@ -409,12 +409,12 @@ function evalDay(dateStr, lon, light){
     var dayAdj = dr ? dr.adj : 0;
     var slotClash = slotPersons.some(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[s.zhi]===z; });
     var slotAdj = slotClash ? -6 : 0;
-    var shen = SHICHEN_SHEN[s.zhi] || [null,1];
+    var shen = (dr && dr.dayZhi!=null) ? shichenShen(dr.dayZhi, s.zhi) : (SHICHEN_SHEN[s.zhi] || [null,1]);
     var dayClash = false, shenNote = "";
     if (S.scene==="grave"){
       /* 日时相冲：时辰地支冲当日日支，吉时也应避开 */
       if (dr && CHONG_ZHI[s.zhi]===dr.dayZhi) { dayClash = true; slotAdj -= 6; }
-      /* 固定值神：黄道 +2，黑道 −3 */
+      /* 值神按日支起青龙：黄道 +2，黑道 −3 */
       slotAdj += shen[1] ? 2 : -3;
       shenNote = shen[0] + (shen[1] ? "（黄道）" : "（黑道）");
       /* 时辰吉神：天乙贵人时 / 日禄时 / 帝旺时（以日干起） */

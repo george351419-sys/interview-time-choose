@@ -53,7 +53,7 @@ for (; day <= stop; day += 86400000) {
       if (sc === "grave") {
         const zhi = h / 2, chong = (zhi + 6) % 12;
         if (chong === dr.dayZhi) slotAdj -= 6;                       /* 日时相冲 */
-        const shen = A.SHICHEN_SHEN[zhi];
+        const shen = A.shichenShen(dr.dayZhi, zhi);
         slotAdj += shen[1] ? 2 : -3;                                  /* 值神黄道/黑道 */
         /* 时辰吉神：天乙贵人时 / 日禄时 / 帝旺时 */
         const gz = A.GUIREN[A.GAN[dr.dayGan]] || [];

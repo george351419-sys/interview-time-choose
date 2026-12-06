@@ -168,7 +168,15 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(A.ZHONGSANG_GAN[1].join()===[0,6].join(), "重丧：正月甲庚");
   chk(A.SANSANG_ZHI[1]===4 && A.SANSANG_ZHI[7]===10, "三丧：春辰秋戌");
   chk(A.FURI_GAN[1]===0 && A.FURI_GAN[10]===8, "复日：正月甲、十月壬");
-  chk(A.SHICHEN_SHEN[4][1]===1 && A.SHICHEN_SHEN[6][1]===0, "值神：辰金匮黄道、午白虎黑道");
+  /* 值神按日支起青龙：子日申时青龙、酉时明堂；午日申时亦青龙；寅日子时青龙 */
+  chk(A.shichenShen(0,8)[0]==="青龙" && A.shichenShen(0,9)[0]==="明堂", "值神：子日申时青龙、酉时明堂");
+  chk(A.shichenShen(2,0)[0]==="青龙" && A.shichenShen(6,8)[0]==="青龙", "值神：寅日子时、午日申时起青龙");
+  chk(A.shichenShen(0,0)[0]==="金匮" && A.shichenShen(0,0)[1]===1, "值神：子日子时金匮（黄道）");
+  chk(A.shichenShen(0,4)[0]==="天牢" && A.shichenShen(0,4)[1]===0, "值神：子日辰时天牢（黑道）");
+  /* 每日恰好六黄道六黑道 */
+  let huangOK=true;
+  for(let dz=0;dz<12;dz++){ let c=0; for(let hz=0;hz<12;hz++) c+=A.shichenShen(dz,hz)[1]; if(c!==6) huangOK=false; }
+  chk(huangOK, "值神：每日六黄道六黑道");
   let g=A.dayRules("grave","2026-12-06",120.0,{immortal:0,persons:[],sitMount:"子",deed:"安葬"});
   chk(g.immortal===0, "阴宅返回仙命");
   chk(g.notes.some(function(n){return n.indexOf("三煞")>=0;}), "子山坐北犯三煞标注");
