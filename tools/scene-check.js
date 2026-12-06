@@ -28,7 +28,7 @@ function checkScene(scene, opts){
     if (r.score < 30 || r.score > 94) { console.log("FAIL", scene, "score", r.slot.name, r.score); bad++; }
     if (!r.dayRule) { console.log("FAIL", scene, "no dayRule", r.slot.name); bad++; }
     /* 硬忌日封顶：不得进入中高档 */
-    if (r.dayRule.blocked && r.score > 46) { console.log("FAIL", scene, "硬忌日分数过高", r.slot.name, r.score); bad++; }
+    if (r.dayRule.blocked && r.score >= sandbox.T_MID) { console.log("FAIL", scene, "硬忌日分数过高", r.slot.name, r.score); bad++; }
   });
   // 渲染各视图不抛错
   ["input","light","pro","result","card","history"].forEach(v => {
@@ -65,14 +65,14 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
 (function(){
   const S = sandbox.S;
   S.scene = "house";  sandbox.setCut();
-  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 68) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 57 || sandbox.T_HI !== 74) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "bridal"; sandbox.setCut();
-  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 67) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 58 || sandbox.T_HI !== 75) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "interview"; S.role = "lead"; sandbox.setCut();
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "grave"; sandbox.setCut();
-  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 66) { console.log("FAIL grave 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house 46/68、bridal 46/67、grave 46/66、interview-lead 53/71");
+  if (sandbox.T_MID !== 59 || sandbox.T_HI !== 76) { console.log("FAIL grave 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  console.log("分档线 ok：house 57/74、bridal 58/75、grave 59/76、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 

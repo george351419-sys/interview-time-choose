@@ -1463,7 +1463,8 @@ function dayRules(scene, dateStr, lon, opts){
   if(CHONG_ZHI[dayZ]===yearZ) hard("岁破日（日支冲太岁）");
 
   /* 3) 建星 */
-  if(jian.bad) soft(jian.name+"日");
+  /* 建星「破」即月破（日支冲月令），上文已按硬忌计，不重复扣分 */
+  if(jian.bad && jian.name!=="破") soft(jian.name+"日");
   else if(jian.ji) good_(jian.name+"日");
 
   /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */

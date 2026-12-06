@@ -67,9 +67,10 @@ for (; day <= stop; day += 86400000) {
         if (opts.folk) { if ((h >= 14 && h <= 18) || h >= 20) slotAdj -= 2; }
       }
       let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj + slotAdj)));
-      if (dr.blocked) final = Math.min(final, 46);
+      if (dr.blocked) final = Math.min(final, 45);   /* 封顶须低于低/中分界 46，硬忌日不得落入中档 */
       if (isFinite(res.score)) buckets[sc].push(res.score);
-      if (isFinite(final)) bucketsF[sc].push(final);
+      /* 分档线只统计无硬忌的日子：封顶堆积不代表可用日的真实分布 */
+      if (isFinite(final) && !dr.blocked) bucketsF[sc].push(final);
     });
   }
 }
