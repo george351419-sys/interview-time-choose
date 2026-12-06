@@ -1296,6 +1296,19 @@ var EMPOWER_ZHI = [3,2,6,5,6,5,9,8,0,11];
 var ZHI_WUXING = {0:"水",1:"土",2:"木",3:"木",4:"土",5:"火",6:"火",7:"土",8:"金",9:"金",10:"土",11:"水"};
 var WUXING_SHENG = {"木":"火","火":"土","土":"金","金":"水","水":"木"};
 var WUXING_KE = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
+/* 巡山罗睺（岁前一位，前星太子，忌立向、开山从轻）：年支 → 所临二十四山 */
+var XUNLUO_MOUNTAIN = {0:"癸",1:"艮",2:"甲",3:"乙",4:"巽",5:"丙",6:"丁",7:"坤",8:"庚",9:"辛",10:"乾",11:"壬"};
+/* 穿山罗睺（年干五虎遁甲干所临，参考）：甲己戌、乙庚申、丙辛午、丁壬辰、戊癸子寅 */
+var CHUANLUO_MOUNTAIN = {0:["戌"],5:["戌"], 1:["申"],6:["申"], 2:["午"],7:["午"], 3:["辰"],8:["辰"], 4:["子","寅"],9:["子","寅"]};
+/* 补龙：来龙五行与支五行的关系——扶（比和/支生龙）、泄（龙生支）、克（支克龙） */
+function longRel(lw, zhi){
+  var dw=ZHI_WUXING[zhi]; if(!dw || !lw) return "";
+  if(lw===dw) return "扶";
+  if(WUXING_SHENG[dw]===lw) return "扶";            /* 支生龙 */
+  if(WUXING_SHENG[lw]===dw || WUXING_KE[lw]===dw) return "泄";  /* 龙生支 / 龙克支，气泄出 */
+  if(WUXING_KE[dw]===lw) return "克";              /* 支克龙 */
+  return "";
+}
 /* 十二时辰固定值神（黄道/黑道）：[值神名, 是否黄道吉] */
 var SHICHEN_SHEN = {
   0:["青龙",1], 1:["明堂",1], 2:["天刑",0], 3:["朱雀",0],
@@ -1495,13 +1508,21 @@ function dayRules(scene, dateStr, lon, opts){
       /* 方位金神：坐山临金神方（参考，主忌修方动土） */
       if(sitZ.length && (JINSHEN_ZHI[yearGan]||[]).some(function(z){ return sitZ.indexOf(z)>=0; }))
         soft("坐山临金神方（参考，主忌修方动土）");
-      /* 补龙扶泄：可选录入来龙五行，按日支五行判比和/相生为扶、相生泄气/相克为忌 */
-      if(opts.longWuxing && ZHI_WUXING[dayZ]){
-        var lw=opts.longWuxing, dw=ZHI_WUXING[dayZ];
-        if(lw===dw) good_("日支扶龙（"+dw+"比和来龙）");
-        else if(WUXING_SHENG[dw]===lw) good_("日支生龙（"+dw+"生"+lw+"，扶龙）");
-        else if(WUXING_SHENG[lw]===dw) soft("日支泄龙（来龙"+lw+"生"+dw+"，气泄）");
-        else if(WUXING_KE[dw]===lw) soft("日支克龙（"+dw+"克来龙"+lw+"）");
+      /* 巡山罗睺（岁前一位，忌立向；开山从轻）/ 穿山罗睺（参考，年干遁甲所临） */
+      var xlName=XUNLUO_MOUNTAIN[yearZ];
+      if(opts.sitMount===xlName) soft("坐山临巡山罗睺（岁前一位，忌立向，开山宜慎）");
+      var cl=CHUANLUO_MOUNTAIN[yearGan]||[];
+      if(opts.sitMount && cl.indexOf(opts.sitMount)>=0) soft("坐山临穿山罗睺（参考，年干遁甲所临之山）");
+      /* 补龙扶泄：年/月/日三柱地支同参；时支扶泄在时辰层叠加 */
+      if(opts.longWuxing){
+        var rels=[yearZ,monthZ,dayZ].map(function(z){ return longRel(opts.longWuxing,z); });
+        var fu=rels.filter(function(r){return r==="扶";}).length;
+        var xie=rels.filter(function(r){return r==="泄";}).length;
+        var ke=rels.filter(function(r){return r==="克";}).length;
+        if(ke>0) soft("三柱克龙（"+ke+"支克来龙"+opts.longWuxing+"，气受克）");
+        else if(xie>=2) soft("三柱泄龙（"+xie+"支泄来龙"+opts.longWuxing+"，气散）");
+        else if(fu>=1 && xie===0 && ke===0) good_("三柱扶龙（"+fu+"支比和/生扶来龙"+opts.longWuxing+"）");
+        else if(fu>=1) soft("三柱扶泄相抵（宜另择生扶之课）");
       }
     }
   }
@@ -1519,5 +1540,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, longRel, SANHE_GROUPS };
 }

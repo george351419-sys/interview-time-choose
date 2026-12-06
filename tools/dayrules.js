@@ -179,7 +179,12 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(A.EMPOWER_ZHI[0]===3 && A.EMPOWER_ZHI[1]===2, "帝旺：甲帝旺卯、乙帝旺寅");
   chk(A.ZHI_WUXING[0]==="水" && A.ZHI_WUXING[2]==="木" && A.ZHI_WUXING[8]==="金", "地支五行：子水、寅木、申金");
   chk(Object.keys(A.JINSHEN_ZHI).length===10, "金神方位年干表齐全");
-  /* 补龙扶泄：木龙逢寅日（木比和）应判扶龙 */
+  /* 巡山 / 穿山罗睺 */
+  chk(A.XUNLUO_MOUNTAIN[0]==="癸" && A.XUNLUO_MOUNTAIN[7]==="坤", "巡山罗睺：子年癸、未年坤");
+  chk(A.CHUANLUO_MOUNTAIN[0].join()===["戌"].join() && A.CHUANLUO_MOUNTAIN[9].join()===["子","寅"].join(), "穿山罗睺：甲年戌、癸年子寅");
+  /* 补龙关系：木龙逢寅卯比和为扶、逢午火泄、逢辰土克 */
+  chk(A.longRel("木",2)==="扶" && A.longRel("木",6)==="泄" && A.longRel("木",8)==="克", "补龙：扶/泄/克判定");
+  /* 补龙样例：木龙三柱 */
   var gl=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",deed:"安葬"});
   console.log("补龙样例 notes:", JSON.stringify(gl.notes.filter(function(n){return /龙/.test(n);})));
 })();

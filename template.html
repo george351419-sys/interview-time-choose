@@ -421,6 +421,18 @@ function evalDay(dateStr, lon, light){
         if (LU_ZHI[dr.dayGan]===s.zhi){ slotAdj += 2; shenNote += " · 日禄时"; }
         if (EMPOWER_ZHI[dr.dayGan]===s.zhi){ slotAdj += 2; shenNote += " · 帝旺时"; }
       }
+      /* 时支扶泄（补龙）：扶龙 +2，泄/克 -2 */
+      if (S.longWuxing){
+        var lr = longRel(S.longWuxing, s.zhi);
+        if (lr==="扶"){ slotAdj += 2; shenNote += " · 扶龙时"; }
+        else if (lr==="泄"){ slotAdj -= 2; shenNote += " · 泄龙时"; }
+        else if (lr==="克"){ slotAdj -= 2; shenNote += " · 克龙时"; }
+      }
+      /* 入殓专用：日支三合时辰为入殓吉时（与安葬贵人禄旺口径分列） */
+      if (S.deed==="入殓" && dr){
+        var hg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
+        if (hg && hg.indexOf(s.zhi)>=0){ slotAdj += 2; shenNote += " · 三合入殓时"; }
+      }
       /* 民俗：午后阳气渐衰、夜间忌动土迁坟（民俗开关关闭则不计） */
       if (S.optFolk){
         if (s.h>=14 && s.h<=18) slotAdj -= 2;
