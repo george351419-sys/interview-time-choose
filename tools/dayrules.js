@@ -193,6 +193,21 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   /* 补龙样例：木龙三柱 */
   var gl=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",deed:"安葬"});
   console.log("补龙样例 notes:", JSON.stringify(gl.notes.filter(function(n){return /龙/.test(n);})));
+  /* 干支反查：甲子 0、丙寅 2、癸亥 59、非法 -1 */
+  chk(A.gzIndex("甲子")===0 && A.gzIndex("丙寅")===2 && A.gzIndex("癸亥")===59 && A.gzIndex("")===-1, "干支反查 gzIndex");
+  /* 坐山罗睺卦位：年支卦 / 坐山卦 */
+  chk(A.LUOSHA_GUA_ZHI[0]==="乾" && A.LUOSHA_GUA_ZHI[6]==="坤" && A.LUOSHA_GUA_ZHI[8]==="坎", "年支归卦：子乾、午坤、申坎");
+  chk(A.MOUNTAIN_GUA["乾"]==="乾" && A.MOUNTAIN_GUA["壬"]==="坎" && A.MOUNTAIN_GUA["艮"]==="艮" && A.MOUNTAIN_GUA["巽"]==="巽", "坐山归卦：乾乾、壬坎、艮艮、巽巽");
+  chk(Object.keys(A.MOUNTAIN_GUA).length===24, "二十四山归卦齐全");
+  /* 宜忌条目库：五事项齐全且宜忌非空 */
+  chk(Object.keys(A.GRAVE_GUIDE).length===5 && Object.values(A.GRAVE_GUIDE).every(function(g){return g.yi && g.ji;}), "事项宜忌条目库五事项齐全");
+  /* 2026 丙午年，年支午归坤；坐坤山应触发坐山罗睺（软参考） */
+  var gk=A.dayRules("grave","2026-12-06",120.0,{persons:[],sitMount:"坤",deed:"安葬"});
+  chk(gk.notes.some(function(n){return n.indexOf("坐山罗睺")>=0;}), "午年坐坤山临坐山罗睺（卦位参考）");
+  /* 分金纳音同参：木龙、甲子金分金，金克木为克龙 */
+  var gf=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",fenjin:"甲子",deed:"安葬"});
+  console.log("分金样例 notes:", JSON.stringify(gf.notes.filter(function(n){return /龙/.test(n);})));
+  chk(gf.notes.some(function(n){return /克龙|四柱克龙/.test(n);}), "甲子金分金克木龙纳入补龙扶泄");
 })();
 
 

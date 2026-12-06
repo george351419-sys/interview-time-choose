@@ -152,6 +152,7 @@ var GAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 var ZHI = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 
 function ganzhiName(idx) { return GAN[idx % 10] + ZHI[idx % 12]; }
+function gzIndex(name){ if(!name) return -1; var g=GAN.indexOf(name[0]), z=ZHI.indexOf(name[1]); if(g<0||z<0) return -1; for(var i=0;i<60;i++){ if(i%10===g && i%12===z) return i; } return -1; }
 
 /* 儒略日 → 日干支序号（甲子=0） */
 function dayGZ(jdn) { return ((jdn + 49) % 60 + 60) % 60; }
@@ -1291,6 +1292,14 @@ var RUINIAN_TIME = {
   "壬子":[4,10], "癸丑":[1,7], "甲寅":[2,8,9], "乙卯":[8,9], "丙辰":[5,11], "丁巳":[11,0],
   "戊午":[5,8], "己未":[6,8]
 };
+/* 阴宅事项宜忌条目（规则派生的静态参考，非逐日通书；宜/忌汇总已编码规则） */
+var GRAVE_GUIDE = {
+  "破土": { yi:"宜鸣吠对日、天德月德、黄道吉时；避重丧三丧复日重日、日时相冲", ji:"忌月破岁破、三煞八煞劫煞，午后夜间不宜动土" },
+  "安葬": { yi:"宜鸣吠日、天德月德、贵人/日禄/帝旺时；避冲仙命", ji:"忌重丧三丧复日、三煞八煞、日时相冲，夜间不宜下葬" },
+  "迁坟": { yi:"宜鸣吠对日、三合六合时；避冲仙命", ji:"忌重日重丧、三煞，夜间不宜迁坟" },
+  "立碑": { yi:"宜天德月德、黄道吉时，坐山扶山", ji:"忌坐山犯三煞岁破、日时相冲" },
+  "入殓": { yi:"宜入殓吉时（附录表）、三合六合时；天赦三合日时", ji:"忌月破、重日、三丧、重丧、复日、六冲" }
+};
 /* 阴府太岁（坐山 → 所忌合化天干对 [干a,干b]）：年/月/日三干同见两干为「犯化气全」，单干有制。
    正阴府：子丙辛、午丁壬、卯戊癸、酉乙庚、艮巽甲己、坤丙辛、乾乙庚、兑离丁壬；傍阴府：甲丁壬、寅丁壬、乙戊癸、申丙辛、丙甲己、巳乙庚、丁乙庚、亥戊癸、庚戊癸、辰丙辛、辛甲己、戌丁壬、壬乙庚、丑乙庚、癸丙辛、未戊癸。 */
 var YINFU_PAIR = {
@@ -1315,6 +1324,15 @@ var WUXING_KE = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
 var XUNLUO_MOUNTAIN = {0:"癸",1:"艮",2:"甲",3:"乙",4:"巽",5:"丙",6:"丁",7:"坤",8:"庚",9:"辛",10:"乾",11:"壬"};
 /* 穿山罗睺（年干五虎遁甲干所临，参考）：甲己戌、乙庚申、丙辛午、丁壬辰、戊癸子寅 */
 var CHUANLUO_MOUNTAIN = {0:["戌"],5:["戌"], 1:["申"],6:["申"], 2:["午"],7:["午"], 3:["辰"],8:["辰"], 4:["子","寅"],9:["子","寅"]};
+/* 坐山罗睺（卦位，参考）：年支 → 所属卦；坐山归卦相同即为罗睺年。
+   亥子乾、丑未艮、寅震、卯离、巳午坤、辰兑、戌巽、申酉坎。 */
+var LUOSHA_GUA_ZHI = {11:"乾",0:"乾", 1:"艮",7:"艮", 2:"震", 3:"离", 5:"坤",6:"坤", 4:"兑", 10:"巽", 8:"坎",9:"坎"};
+var MOUNTAIN_GUA = {
+  "戌":"乾","乾":"乾","亥":"乾", "壬":"坎","子":"坎","癸":"坎",
+  "丑":"艮","艮":"艮","寅":"艮", "甲":"震","卯":"震","乙":"震",
+  "辰":"巽","巽":"巽","巳":"巽", "丙":"离","午":"离","丁":"离",
+  "未":"坤","坤":"坤","申":"坤", "庚":"兑","酉":"兑","辛":"兑"
+};
 /* 补龙：来龙五行与支五行的关系——扶（比和/支生龙）、泄（龙生支/龙克支）、克（支克龙） */
 function longRelWx(lw, dw){
   if(!dw || !lw) return "";
@@ -1540,11 +1558,15 @@ function dayRules(scene, dateStr, lon, opts){
       if(opts.sitMount===xlName) soft("坐山临巡山罗睺（岁前一位，忌立向，开山宜慎）");
       var cl=CHUANLUO_MOUNTAIN[yearGan]||[];
       if(opts.sitMount && cl.indexOf(opts.sitMount)>=0) soft("坐山临穿山罗睺（参考，年干遁甲所临之山）");
-      /* 补龙扶泄：年/月/日地支 + 年柱/日柱纳音同参；时支扶泄在时辰层叠加 */
+      /* 坐山罗睺（卦位，参考）：年支卦与坐山卦同宫 */
+      if(opts.sitMount && MOUNTAIN_GUA[opts.sitMount] && LUOSHA_GUA_ZHI[yearZ]===MOUNTAIN_GUA[opts.sitMount])
+        soft("坐山临坐山罗睺（卦位，参考；年支与坐山同卦）");
+      /* 补龙扶泄：年/月/日地支 + 年柱/日柱/分金纳音同参；时支扶泄在时辰层叠加 */
       if(opts.longWuxing){
         var rels=[yearZ,monthZ,dayZ].map(function(z){ return longRel(opts.longWuxing,z); });
         rels.push(longRelWx(opts.longWuxing, nayinWx(p.yIdx)));
         rels.push(longRelWx(opts.longWuxing, nayinWx(p.dIdx)));
+        if(opts.fenjin){ var fi=gzIndex(opts.fenjin); if(fi>=0) rels.push(longRelWx(opts.longWuxing, nayinWx(fi))); }
         var fu=rels.filter(function(r){return r==="扶";}).length;
         var xie=rels.filter(function(r){return r==="泄";}).length;
         var ke=rels.filter(function(r){return r==="克";}).length;
@@ -1569,5 +1591,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, longRel, longRelWx, nayinWx, NAYIN_WX, RUINIAN_TIME, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, nayinWx, NAYIN_WX, RUINIAN_TIME, SANHE_GROUPS };
 }
