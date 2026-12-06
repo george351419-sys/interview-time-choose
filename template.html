@@ -402,6 +402,8 @@ function evalDay(dateStr, lon, light){
     var slotClash = slotPersons.some(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[s.zhi]===z; });
     var slotAdj = slotClash ? -6 : 0;
     var finalScore = Math.max(30, Math.min(94, Math.round(r.score + dayAdj + slotAdj)));
+    /* 日课带硬忌的日子不得进入中高档，避免盘面分高被推荐成首选 */
+    if (dr && dr.blocked) finalScore = Math.min(finalScore, 46);
     rows.push({
       slot: { zhi: s.zhi, name: s.name, h: s.h, t: slotClock(s.zhi, dateStr) },
       score: finalScore,

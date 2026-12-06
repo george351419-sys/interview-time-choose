@@ -1264,13 +1264,18 @@ function _bujiang(monthZhi, ganI, zhiI){
   return !!row && row.g.indexOf(ganI)>=0 && row.z.indexOf(zhiI)>=0;
 }
 
-function _isLiJue(p, Y){
+/* 四离四绝：节气「前一日」。按交节时刻的北京日期取前一日，避免按 1.5 天近似误伤当日 */
+function _isLiJue(y, m, d){
   var targets = { "四绝":[315,45,135,225], "四离":[0,90,180,270] };
+  var t = Date.UTC(y, m-1, d);
   for(var kind in targets){
     for(var i=0;i<targets[kind].length;i++){
-      var jd=findTermJD(Y,targets[kind][i]);
-      var diff=jd-p.jdNow;
-      if(diff>0 && diff<1.5) return kind;
+      for(var yy=y-1; yy<=y+1; yy++){
+        var jd=findTermJD(yy,targets[kind][i]);
+        var bj=jdToParts(jd + 8/24);                 /* 交节时刻换算成北京日期 */
+        var termDay=Date.UTC(bj.y, bj.m-1, bj.d);
+        if(t === termDay - 86400000) return kind;
+      }
     }
   }
   return "";
@@ -1311,7 +1316,8 @@ function dayRules(scene, dateStr, lon, opts){
 
   /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */
   if(opts.folk !== false){
-    if(SANNiang_DAY.indexOf(lunar.day)>=0) hard("三娘煞（农历"+lunar.day+"日）");
+    /* 三娘煞只忌嫁娶，不入宅 */
+    if(scene==="bridal" && SANNiang_DAY.indexOf(lunar.day)>=0) hard("三娘煞（农历"+lunar.day+"日）");
     var yg=YANGGONG.some(function(a){ return a[0]===effMonth && a[1]===lunar.day; });
     if(yg) hard("杨公忌日");
     if(lunar.day===1||lunar.day===15) soft("朔望日（农历"+(lunar.day===1?"初一":"十五")+"）");
@@ -1319,7 +1325,7 @@ function dayRules(scene, dateStr, lon, opts){
     var mmdd=("0"+m).slice(-2)+"-"+("0"+d).slice(-2);
     if((opts.parentBirth||[]).indexOf(mmdd)>=0) soft("恰逢父母生日，民俗避办喜事");
   }
-  var lj=_isLiJue(p,y);
+  var lj=_isLiJue(y,m,d);
   if(lj) hard(lj+"日（节气前一日）");
 
   /* 4b) 十恶大败 / 红沙 / 不将 / 喜神方位 */
@@ -1370,9 +1376,13 @@ function dayRules(scene, dateStr, lon, opts){
     if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz!=null) sitZ=[mz]; }
     else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
     var forbid=SISHA_ZHI[yearZ]||[];
+    var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
     if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })) hard("坐山犯三煞（今年煞在"+sitLabel+"方）");
-    if(sitZ.indexOf(yearZ)>=0) hard("坐山临太岁方，宜静不宜动");
-    if(sitZ.indexOf(CHONG_ZHI[yearZ])>=0) hard("坐山临岁破方（冲太岁）");
+    /* 太岁：可坐不可向——坐太岁不动土即可，朝向太岁为忌 */
+    if(sitZ.indexOf(yearZ)>=0) soft("坐山临太岁方，宜静不宜大兴动土");
+    var poHit = sitZ.indexOf(CHONG_ZHI[yearZ])>=0;
+    if(poHit) hard("坐山临岁破方（冲太岁）");
+    else if(faceZ.indexOf(yearZ)>=0) hard("大门朝向太岁方（今年太岁在"+ZHI[yearZ]+"）");
     /* 五黄与太岁同以立春换年：立春前仍按上一公历年飞泊 */
     var fy = (p.jdNow < findTermJD(y,315)) ? y-1 : y;
     var five=_fiveYellowZhi(fy);

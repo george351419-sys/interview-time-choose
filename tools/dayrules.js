@@ -93,7 +93,39 @@ console.log("bujiang", rx.bujiang, "xishen", rx.xishen);
   if(off) chk(!off.notes.some(function(x){return /大利月|小利月|妨/.test(x);}), "liyue 关闭后行嫁月备注不再计入");
 })();
 
-// 二十四山：24 山齐全，午山归午支(6)
+// 太岁可坐不可向：2026 午年，坐南(午)只作软提示，不得硬忌
+let rZuoTai = A.dayRules("house", "2026-12-06", 120.0, { sitDir:"南" });
+chk(!rZuoTai.blocked, "坐太岁方不判硬忌（可坐不可向）");
+chk(rZuoTai.notes.some(function(x){return x.indexOf("坐山临太岁方")>=0;}), "坐太岁方给软提示");
+// 坐北=坐岁破且向太岁，同一轴线只计一次硬忌
+let rSuiPo = A.dayRules("house", "2026-12-06", 120.0, { sitDir:"北" });
+let suiCnt = rSuiPo.bad.filter(function(x){return /岁破|太岁/.test(x);}).length;
+chk(suiCnt===1, "岁破轴只计一次硬忌，实际 "+suiCnt);
+
+// 三娘煞只忌嫁娶，不入宅
+let rSanHouse = A.dayRules("house", "2026-12-11", 120.0, {});
+let rSanBride = A.dayRules("bridal", "2026-12-11", 120.0, {});
+chk(!rSanHouse.bad.some(function(x){return x.indexOf("三娘煞")>=0;}), "入宅不计三娘煞");
+chk(rSanBride.bad.some(function(x){return x.indexOf("三娘煞")>=0;}), "嫁娶计三娘煞");
+
+// 四离四绝：2026 全年 8 天，冬至前一日为 12-21 而非 12-22
+(function(){
+  let days=[];
+  for(let m=1;m<=12;m++){
+    for(let d=1;d<=31;d++){
+      let ds="2026-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+      let dt=new Date(ds+"T00:00:00Z"); if(dt.getUTCMonth()+1!==m) continue;
+      if(A.dayRules("house", ds, 120.0, {}).bad.some(function(x){return /四离|四绝/.test(x);})) days.push(ds);
+    }
+  }
+  console.log("四离四绝:", days.join(","));
+  chk(days.length===8, "全年四离四绝共 8 天");
+  chk(days.indexOf("2026-12-21")>=0 && days.indexOf("2026-12-22")<0, "冬至前一日判定为 12-21");
+  chk(days.indexOf("2026-02-03")>=0, "立春前一日判定为 02-03");
+})();
+
+
+/* 二十四山 */
 chk(A.MOUNTAINS.length===24, "二十四山共 24 个");
 chk(A.MOUNTAINS.some(function(m){return m[0]==="午"&&m[1]===6;}), "午山归午支");
 
