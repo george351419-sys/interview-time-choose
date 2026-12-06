@@ -157,7 +157,20 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   if(!hit) chk(false, "扫到子月寅日");
 })();
 
-// 五黄方位（对照公开逐年飞星：2023西北/2024西/2025东北/2026南/2027北/2028西南）
+// 阴宅常量表校验
+(function(){
+  chk(A.BASHA_ZHI["子"]===5 && A.BASHA_ZHI["艮"]===2, "八煞：子山忌辰、艮山忌寅");
+  chk(A.JIESHA_GROUP[6]===11 && A.JIESHA_GROUP[0]===5, "劫煞：寅午戌亥、申子辰巳");
+  chk(A.ZHONGSANG_GAN[1].join()===[0,6].join(), "重丧：正月甲庚");
+  chk(A.SANSANG_ZHI[1]===4 && A.SANSANG_ZHI[7]===10, "三丧：春辰秋戌");
+  chk(A.FURI_GAN[1]===0 && A.FURI_GAN[10]===8, "复日：正月甲、十月壬");
+  chk(A.SHICHEN_SHEN[4][1]===1 && A.SHICHEN_SHEN[6][1]===0, "值神：辰金匮黄道、午白虎黑道");
+  let g=A.dayRules("grave","2026-12-06",120.0,{immortal:0,persons:[],sitMount:"子",deed:"安葬"});
+  chk(g.immortal===0, "阴宅返回仙命");
+  chk(g.notes.some(function(n){return n.indexOf("三煞")>=0;}), "子山坐北犯三煞标注");
+})();
+
+
 (function(){
   var expect = { 2023:[10,11], 2024:[9], 2025:[1,2], 2026:[6], 2027:[0], 2028:[7,8] };
   Object.keys(expect).forEach(function(y){

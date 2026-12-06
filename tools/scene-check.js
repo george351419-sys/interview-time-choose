@@ -42,6 +42,7 @@ function checkScene(scene, opts){
 
 checkScene("house", { hostZhi:"0", familyZhi:[], sitDir:"北" });
 checkScene("bridal", { brideZhi:"0", groomZhi:"1", parentsZhi:[] });
+checkScene("grave", { immortalZhi:"0", mournerZhi:[], sitMount:"子", deed:"安葬" });
 checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
 
 /* 时辰冲主事：户主属鼠(0)，2026-12-06 壬子日，午时冲子应标记并降分 */
@@ -69,7 +70,9 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   if (sandbox.T_MID !== 46 || sandbox.T_HI !== 66) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "interview"; S.role = "lead"; sandbox.setCut();
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house 46/68、bridal 46/66、interview-lead 53/71");
+  S.scene = "grave"; sandbox.setCut();
+  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 65) { console.log("FAIL grave 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  console.log("分档线 ok：house 46/68、bridal 46/66、grave 46/65、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 

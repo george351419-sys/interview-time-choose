@@ -7,7 +7,7 @@
 const A = require("../algo.js");
 
 const LON = 121.47;
-const SCENES = ["house", "bridal"];
+const SCENES = ["house", "bridal", "grave"];
 
 const start = process.argv[2] || "2026-12-05";
 const end = process.argv[3] || "2031-12-04";
@@ -39,16 +39,25 @@ for (; day <= stop; day += 86400000) {
   for (let h = 0; h < 24; h += 2) {
     const ms = A.slotMoment(y, m + 1, dd, h, LON);
     SCENES.forEach(sc => {
-      const opts = sc === "bridal"
-        ? { bride: null, groom: null, persons: [], folk: true, liyue: true }
-        : { persons: [], sitDir: "", sitMount: "", parentBirth: [], folk: true, liyue: true };
+      let opts;
+      if (sc === "bridal") opts = { bride: null, groom: null, persons: [], folk: true, liyue: true };
+      else if (sc === "grave") opts = { immortal: null, persons: [], sitDir: "", sitMount: "", deed: "安葬", folk: true, liyue: true };
+      else opts = { persons: [], sitDir: "", sitMount: "", parentBirth: [], folk: true, liyue: true };
       const dr = A.dayRules(sc, ds, LON, opts);
       const w = A.sceneWeights("onsite", "lead", "cap", []);
       const res = A.scoreMoment(ms, LON, {
         bias: sceneBias(h), light: false, role: "lead",
         weights: w, dirPal: null, xiyong: null, me: null, strong: false
       });
-      let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj)));
+      let slotAdj = 0;
+      if (sc === "grave") {
+        const zhi = h / 2, chong = (zhi + 6) % 12;
+        if (chong === dr.dayZhi) slotAdj -= 6;                       /* 日时相冲 */
+        const shen = A.SHICHEN_SHEN[zhi];
+        slotAdj += shen[1] ? 2 : -3;                                  /* 值神黄道/黑道 */
+        if (opts.folk) { if ((h >= 14 && h <= 18) || h >= 20) slotAdj -= 2; }
+      }
+      let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj + slotAdj)));
       if (dr.blocked) final = Math.min(final, 46);
       if (isFinite(res.score)) buckets[sc].push(res.score);
       if (isFinite(final)) bucketsF[sc].push(final);
@@ -67,7 +76,7 @@ SCENES.forEach(sc => {
   const aq = buckets[sc].slice().sort((x,y)=>x-y);
   const af = bucketsF[sc].slice().sort((x,y)=>x-y);
   const sq = statOf(aq), sf = statOf(af);
-  out[sc] = [sq.p50, sq.p85];
+  out[sc] = [sf.p50, sf.p85];   /* 分档线作用于前端所见终分，取终分口径 */
   console.log(sc.padEnd(8), "奇门口径", JSON.stringify(sq));
   console.log("        ", "终分口径", JSON.stringify(sf));
 });
