@@ -1198,6 +1198,17 @@ var DIR_ZHI = { "北":[0], "东北":[1,2], "东":[3], "东南":[4,5], "南":[6],
 var SANNiang_DAY = [3,7,13,18,22,27];
 var YANGGONG = [[1,13],[2,11],[3,9],[4,7],[5,5],[6,3],[7,1],[7,29],[8,27],[9,25],[10,23],[11,21],[12,19]];
 
+/* 十恶大败日（日干支，嫁娶/入宅/出行皆忌） */
+var SHI_E = ["甲辰","乙巳","壬申","丙申","丁亥","庚辰","辛巳","甲戌","癸亥","戊午"];
+/* 红沙日：农历月 → 所忌日支（一四七十月忌酉，二五八十一月忌巳，三六九十二月忌丑） */
+var HONGSHA_ZHI = { 1:9,4:9,7:9,10:9, 2:5,5:5,8:5,11:5, 3:1,6:1,9:1,12:1 };
+/* 喜神方位（日干 → 八方）：甲己艮东北、乙庚乾西北、丙辛坤西南、丁壬离正南、戊癸巽东南 */
+var XISHEN_DIR = { 0:"东北",5:"东北", 1:"西北",6:"西北", 2:"西南",7:"西南", 3:"正南",8:"正南", 4:"东南",9:"东南" };
+function _ganYang(i){ return i%2===0; }
+function _zhiYang(i){ return i%2===0; }
+/* 阴阳不将（简化通行口径）：日干与日支阴阳相配、不相杂 */
+function _bujiang(ganI, zhiI){ return _ganYang(ganI) !== _zhiYang(zhiI); }
+
 function _isLiJue(p, Y){
   var targets = { "四绝":[315,45,135,225], "四离":[0,90,180,270] };
   for(var kind in targets){
@@ -1248,6 +1259,16 @@ function dayRules(scene, dateStr, lon, opts){
   var lj=_isLiJue(p,y);
   if(lj) hard(lj+"日（节气前一日）");
 
+  /* 4b) 十恶大败 / 红沙 / 不将 / 喜神方位 */
+  var dayGan=p.dIdx%10;
+  var dayGZname=GAN[dayGan]+ZHI[dayZ];
+  if(SHI_E.indexOf(dayGZname)>=0) hard("十恶大败日（"+dayGZname+"）");
+  var hs=HONGSHA_ZHI[lunar.month];
+  if(hs!=null && dayZ===hs) hard("红沙日（农历"+lunar.month+"月忌"+ZHI[hs]+"日）");
+  var bj=_bujiang(dayGan, dayZ);
+  if(bj) good_("不将日（干支阴阳相配）");
+  var xs=XISHEN_DIR[dayGan]||"";
+
   /* 5) 嫁娶专属 */
   if(scene==="bridal"){
     var bride=opts.bride, groom=opts.groom;
@@ -1280,11 +1301,12 @@ function dayRules(scene, dateStr, lon, opts){
     scene:scene, lunar:lunar, jian:jian,
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked,
+    bujiang:bj, xishen:xs,
     clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
   };
 }
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR };
 }

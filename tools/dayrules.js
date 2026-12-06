@@ -43,5 +43,23 @@ chk(rs.bad.some(function(x){return x.indexOf("三煞")>=0;}), "午年坐北犯�
 let rn = A.dayRules("bridal", "2026-12-11", 120.0, {});
 console.log("lunar 12-11", rn.lunar, JSON.stringify(rn.notes));
 
+// 十恶大败 / 红沙：扫两个月，应能各命中一次硬忌
+let shiE=null, hongSha=null;
+for(let d=1;d<=60;d++){
+  let ds="2026-12-"+String(d).padStart(2,"0");
+  let r=A.dayRules("house", ds, 120.0, {});
+  if(r.bad.some(function(x){return x.indexOf("十恶大败")>=0;})) shiE=ds;
+  if(r.bad.some(function(x){return x.indexOf("红沙")>=0;})) hongSha=ds;
+}
+console.log("十恶大败日:", shiE, "红沙日:", hongSha);
+chk(shiE!=null, "扫到十恶大败日");
+chk(hongSha!=null, "扫到红沙日");
+
+// 不将 / 喜神方位：返回结构合法
+let rx = A.dayRules("bridal", "2026-12-06", 120.0, {});
+chk(typeof rx.bujiang==="boolean", "返回不将标记");
+chk(["东北","西北","西南","正南","东南","正东","正西","正北"].indexOf(rx.xishen)>=0, "喜神方位合法: "+rx.xishen);
+console.log("bujiang", rx.bujiang, "xishen", rx.xishen);
+
 console.log("bad", bad);
 process.exit(bad?1:0);

@@ -604,6 +604,7 @@ function dayRuleHtml(dr){
   var parts=["农历"+dr.lunar.month+"月"+dr.lunar.day+" · "+dr.jian.name+"日"];
   dr.good.forEach(function(g){ parts.push('<span style="color:#6B7A57;">吉·'+g+'</span>'); });
   dr.bad.forEach(function(b){ parts.push('<span style="color:#A63A2B;">忌·'+b+'</span>'); });
+  if(dr.xishen) parts.push('<span style="color:#7A6A3A;">喜神在'+dr.xishen+'方</span>');
   return parts.join("　");
 }
 function sceneHeadline(r){
@@ -994,7 +995,7 @@ function vResult(){
   <div class="card" style="padding:16px;margin-top:12px;${given ? "display:none;" : ""}">
     <div style="font-size:11px;color:var(--ink3);margin-bottom:7px;">只守首选这一格时</div>
     <p style="font-size:13px;margin:0;color:var(--ink2);line-height:1.85;">${singleAdvice(top[0])}</p>
-    ${S.lastSay ? '<button class="copy-link" onclick="copySay(event)">复制要发给 HR 的那句话 →</button>' : ''}
+    ${S.lastSay ? '<button class="copy-link" onclick="copySay(event)">'+(S.scene==="interview"?"复制要发给 HR 的那句话 →":"复制结论话术 →")+'</button>' : ''}
   </div>
   <button class="btn ghost" style="margin-top:18px;" onclick="copySummary(event)">复制结论（发给自己或朋友）</button>
   <button class="btn ghost" id="btn-save" onclick="saveRecord()">保存本次测算（事后回填结果）</button>
@@ -1040,6 +1041,13 @@ function copySummary(e){
 }
 
 function singleAdvice(r){
+  if(S.scene!=="interview"){
+    var dr=r.dayRule;
+    if(dr&&dr.blocked) return "这天带硬忌（"+dr.bad.join("、")+"），建议另择日子；若档期只能用这一天，尽量安排在上午阳气上升时段，避开被冲生肖相关的人在场。";
+    if(r.score>=T_HI) return "这一格时辰结构顺，"+r.slot.t.split("–")[0]+"前后进门或行礼为宜，提前到场安顿，把正事放在上午办。";
+    if(r.score>=T_MID) return "时辰中等，靠日子本身的宜忌托底；挑这一格前半段办正事，午后从简。";
+    return "盘面偏紧，能挪就往前或往后挪半个时辰；若只能这天，选上午时段，避开夜间。";
+  }
   if (r.score >= T_HI) {
     return "这一格结构是顺的，别浪费。能约就约在这一格的前半段（"+r.slot.t.split("–")[0]+"往后半小时内），提前二十分钟到，把最想说的那句话放在开场十分钟内说完，不要留到最后再抖。";
   }
