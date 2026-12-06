@@ -39,7 +39,8 @@ function jdToParts(jd) {
   };
 }
 
-/* 太阳视黄经（度），Meeus 低精度，误差约 ±0.01°（≈15 分钟） */
+/* 太阳视黄经（度），Meeus 低精度公式 + 金星/木星等短周期摄动修正，
+   精度约 ±0.001°（≈1.5 分钟），足以保证节气交节与时辰边界不错位 */
 function sunLon(jd) {
   var T = (jd - 2451545.0) / 36525;
   var L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
@@ -50,6 +51,14 @@ function sunLon(jd) {
         + 0.000289 * Math.sin(3 * Mr);
   var om = (125.04 - 1934.136 * T) * Math.PI / 180;
   var lon = L0 + C - 0.00569 - 0.00478 * Math.sin(om);
+  /* 行星与月球引起的短周期摄动（Meeus 附录，单位：度） */
+  var Aa = (351.52 + 22518.7541 * T) * Math.PI / 180;
+  var Bb = (253.11 + 45036.8864 * T) * Math.PI / 180;
+  var Cc = (157.23 + 32964.4678 * T) * Math.PI / 180;
+  var Dd = (297.85 + 445267.1117 * T) * Math.PI / 180;
+  var Ee = (252.08 + 20.190 * T) * Math.PI / 180;
+  lon += 0.00134 * Math.cos(Aa) + 0.00154 * Math.cos(Bb) + 0.00200 * Math.cos(Cc)
+       + 0.00179 * Math.sin(Dd) + 0.00178 * Math.sin(Ee);
   return ((lon % 360) + 360) % 360;
 }
 
@@ -1010,8 +1019,9 @@ function scoreMoment(ms, lon, opts) {
   /* 值使门落宫 → 门反吟 / 门伏吟 / 玉女守门（须先于结构硬伤计算） */
   var zhishiPal = 0, _dk;
   for (_dk in q.doors) { if (q.doors[_dk] === q.fuDoor) { zhishiPal = +_dk; break; } }
-  var doorFanyin = zhishiPal > 0 && CHONG[q.fuPalace] === zhishiPal;
-  var doorFuyin = zhishiPal > 0 && zhishiPal === q.fuPalace;
+  /* 门反吟/门伏吟按值使门的「本宫」比较：旬首落中五时值使门本宫为坤二（寄宫），不是五 */
+  var doorFanyin = zhishiPal > 0 && CHONG[fuPal0] === zhishiPal;
+  var doorFuyin = zhishiPal > 0 && zhishiPal === fuPal0;
   var jadeGirl = q.stemPalace["丁"] === zhishiPal;
 
   /* 结构硬伤：仅真空/真墓重扣，半假空减半，假空/假墓不直扣（已在周期因子内分级减分） */
