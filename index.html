@@ -711,6 +711,13 @@ var GUIREN = {
   "甲":[1,7], "戊":[1,7], "庚":[1,7], "乙":[0,8], "己":[0,8],
   "丙":[11,9], "丁":[11,9], "壬":[3,5], "癸":[3,5], "辛":[6,2]
 };
+/* 天马：按月建三合取马支（与按时支取的驿马分开，月马主远行、变动之机）
+   申子辰月马寅(8)、寅午戌月马申(2)、亥卯未月马巳(4)、巳酉丑月马亥(6)，与 MA 同表、起法不同 */
+/* 文昌（日干起）：甲巳 乙午 丙戊申 丁己酉 庚亥 辛子 壬寅 癸卯 */
+var WENCHANG = { "甲":5, "乙":6, "丙":8, "戊":8, "丁":9, "己":9, "庚":11, "辛":0, "壬":2, "癸":3 };
+/* 天德（月建起）：寅丁 卯申 辰壬 巳辛 午亥 未甲 申癸 酉寅 戌丙 亥乙 子巳 丑庚
+   地支者可直接看是否临宫；天干者看本宫天/地盘干是否为该干 */
+var TIANDE = { 2:"丁", 3:8, 4:"壬", 5:"辛", 6:11, 7:"甲", 8:"癸", 9:2, 10:"丙", 11:"乙", 0:5, 1:"庚" };
 /* 十二长生：阳干顺行、阴干逆行，锚点为各自长生支 */
 var CS_ANCHOR = { "甲":["亥",0], "丙":["寅",0], "戊":["寅",0], "庚":["巳",0], "壬":["申",0],
                   "乙":["午",1], "丁":["酉",1], "己":["酉",1], "辛":["子",1], "癸":["卯",1] };
@@ -985,6 +992,20 @@ function palaceScore(q, p, pal, useWX, w) {
   var guiZhi = GUIREN[dayGanName] || [];
   var hasGuiren = zhiList.some(function (z) { return guiZhi.indexOf(z) >= 0; });
   if (hasGuiren) { shen += 8; geNote.push("天乙贵人临宫"); }
+  /* 文昌：日干文昌地支临本宫，利文书、表达 */
+  var wcZhi = WENCHANG[dayGanName];
+  var hasWenchang = wcZhi != null && zhiList.indexOf(wcZhi) >= 0;
+  if (hasWenchang) { shen += 5; geNote.push("文昌临宫"); }
+  /* 天德：月建天德临宫（地支）或本宫天地盘干为天德干 */
+  var td = TIANDE[p.mZhi];
+  var hasTiande = false;
+  if (typeof td === "number") hasTiande = zhiList.indexOf(td) >= 0;
+  else if (td) hasTiande = (tianGan === td || earthGan === td || extraGan === td);
+  if (hasTiande) { shen += 5; geNote.push("天德临宫"); }
+  /* 天马（月马）临宫：主变动、远方之机 */
+  var tianmaPal = MA[ZHI[p.mZhi]];
+  var hasTianma = (tianmaPal === pal);
+  if (hasTianma) { shen += 4; geNote.push("天马临宫（月马）"); }
   if (shen > 96) shen = 96;
 
   /* 格局：三奇临宫、三奇得使（三奇临值使门）、经典吉/凶格 */
@@ -1005,7 +1026,9 @@ function palaceScore(q, p, pal, useWX, w) {
     if (!pats.some(function (x) { return x.n === pt.n; })) pats.push(pt);
   });
   var sanQi = ["乙", "丙", "丁"];
-  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += 12; geNote.push("三奇临宫"); }
+  var isMinePal = !!(arguments[5] && arguments[5].isMine);
+  /* 三奇临宫：日干宫（我宫）+12；对方宫三奇只作「对方得奇」参考，减半 +6 */
+  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += isMinePal ? 12 : 6; geNote.push(isMinePal ? "三奇临宫" : "三奇临宫（对方）"); }
   /* 三奇得使：《奇门法窍》——三奇在天盘、所临之门正是值使门（并非「三奇临值符宫」） */
   if (door === q.fuDoor && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("三奇得使"); }
   pats.forEach(function (pt) {
@@ -1068,7 +1091,8 @@ function palaceScore(q, p, pal, useWX, w) {
     f: { 天时: Math.round(tian), 地利: Math.round(di), 人和: Math.round(ren), 神助: Math.round(shen), 格局: Math.round(ge), 周期: Math.round(zhou) },
     star: star, door: door, god: god, gan: tianGan, notes: geNote.concat(zhouNote),
     doorRel: doorRel, diParts: diParts, pats: pats, cs: cs,
-    jixing: jixingHere, kongStatus: kongStatus, muStatus: muStatus
+    jixing: jixingHere, kongStatus: kongStatus, muStatus: muStatus,
+    tianma: hasTianma, wenchang: hasWenchang, tiande: hasTiande
   };
 }
 
@@ -1141,7 +1165,7 @@ function scoreMoment(ms, lon, opts) {
 
   var useWX = opts.me ? null : WUXING_OF[myPal];
   var w = opts.weights || sceneWeights("remote", "lead", "cap");
-  var mine = palaceScore(q, p, myPal, null, w, opts);
+  var mine = palaceScore(q, p, myPal, null, w, Object.assign({}, opts, { isMine: true }));
   /* 用神既然用来定位对方宫（值符落宫），其自身吉凶（神助恒 92）不再计分，
      否则等于「坐标当成分数」：该因子在对方宫里是常数，只抬基线、不含信息。
      其余五项按原比例重新归一。 */
@@ -1154,7 +1178,7 @@ function scoreMoment(ms, lon, opts) {
   /* 日干与用神同宫：只算一次，且同样剔除用神项，避免把「值符=贵人」既算成我的助力、又算成对方的坐标 */
   var raw;
   if (myPal === fuPal) {
-    var sameSc = palaceScore(q, p, myPal, null, ow, null);
+    var sameSc = palaceScore(q, p, myPal, null, ow, { isMine: true });
     raw = sameSc.total;
     mine = sameSc;
   } else {
@@ -1202,6 +1226,7 @@ function scoreMoment(ms, lon, opts) {
 
   /* 马星：驿马按时支三合；丁马按日/时旬首 */
   var maPal = MA[ZHI[p.hZhi]];
+  var tianmaPal = MA[ZHI[p.mZhi]];   /* 天马（月马）落宫 */
   /* 丁马按日干支所在旬首（与上游 dingMa 口径一致） */
   var dayXunHeadIdx = Math.floor(p.dIdx / 10);
   var dingZhi = DINGMA[XUN_FULL[dayXunHeadIdx]] || "";
@@ -1235,7 +1260,9 @@ function scoreMoment(ms, lon, opts) {
         jadeGirl: jadeGirl,
         patsMine: mine.pats, patsOther: other.pats,
         csMine: mine.cs, csOther: other.cs,
-        jixingMine: mine.jixing, jixingOther: other.jixing
+        jixingMine: mine.jixing, jixingOther: other.jixing,
+        tianmaPal: tianmaPal, tianmaMine: mine.tianma, tianmaOther: other.tianma,
+        wenchangMine: mine.wenchang, tiandeMine: mine.tiande
       }
     },
     calc: {
@@ -1516,7 +1543,7 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
-var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,68], group:[51,68] };
+var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,69], group:[52,68] };
 var T_HI = 68, T_MID = 51;
 function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
@@ -1684,6 +1711,7 @@ function deepBlock(r){
   if (fc.kongDayZhi && fc.kongDayZhi.length) fbits.push("日空亡：" + fc.kongDayZhi.map(function(i){ return ZHI[i]; }).join("、") + "（参考，不并入扣分）");
   if (fc.maPal) fbits.push("驿马在 " + fc.maPal + " 宫（" + fc.maZhi + "），明面上的跑动、联络之象");
   if (fc.dingPal) fbits.push("丁马（丁神）在 " + fc.dingPal + " 宫（" + fc.dingZhi + "），主暗动、消息来得快");
+  if (fc.tianmaPal) fbits.push("天马（按月建取，主远行变动）在 " + fc.tianmaPal + " 宫");
   if (fc.jadeGirl) fbits.push("玉女守门：流程中人或暗线相助");
   if (fbits.length) parts.push({k:"盘面结构", v: fbits.join("；")});
 
