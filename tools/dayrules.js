@@ -270,5 +270,23 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(Object.keys(saw).length>=2, "扫描到至少两类日级吉神");
 })();
 
+/* 外部权威黄历锚点（便民查询网 / 万站汇 / 农历万年历一致）：2026-12-06 丙午年 己亥月 甲寅日、喜神东北、鸣吠对日、农历十月廿八 */
+(function(){
+  var r=A.dayRules("grave","2026-12-06",120,{persons:[],deed:"安葬"});
+  chk(r.dayGZ==="甲寅", "外部锚点：2026-12-06 日柱甲寅");
+  chk(r.xishen==="东北", "外部锚点：喜神东北");
+  chk(r.lunar.month===10 && r.lunar.day===28, "外部锚点：农历十月廿八");
+  chk(r.good.some(function(g){return g.indexOf("鸣吠对")>=0;}), "外部锚点：鸣吠对日");
+  chk(r.yearZhi===6 && r.monthZhi===11, "外部锚点：丙午年亥月");
+  /* 独立干支算法交叉验证：2000-01-01 = 戊午日(54) */
+  function indepGZ(y,m,d){ var days=Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2000,0,1))/86400000); return ((54+days)%60+60)%60; }
+  var mism=0;
+  for(var y=2020;y<=2030;y++) for(var mo=1;mo<=12;mo++) for(var dd of [1,10,20,28]){
+    var rr=A.dayRules("house",y+"-"+("0"+mo).slice(-2)+"-"+("0"+dd).slice(-2),120,{});
+    if(rr.dayGZ!==A.ganzhiName(indepGZ(y,mo,dd))) mism++;
+  }
+  chk(mism===0, "独立干支算法交叉验证 480 日零不一致");
+})();
+
 console.log("bad", bad);
 process.exit(bad?1:0);
