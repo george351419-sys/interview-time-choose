@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="use-iframe" content="true">
 <meta name="html-box-height-mode" content="auto">
-<meta name="description" content="面试择时：输入日期城市与面试主导角色，按奇门与八字盘面输出时辰优先级排序，含精算版与分享卡。">
+<meta name="description" content="择时工具：面试、入宅、嫁娶三类事项，按日课宜忌与时家奇门盘面输出日期与时辰优先级排序，含评分来源与分享卡。">
 <title>择时 · 面试 / 入宅 / 嫁娶</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap">
 <style>
@@ -351,9 +351,9 @@ function evalDay(dateStr, lon, light){
   if (Object.keys(_dayCache).length > 400) _dayCache = {};   /* 防止久用后缓存无限增长 */
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
-  /* 本命盘：只有精算通道且填了出生日期才算；出生地经度与面试地经度分开，不混用 */
+  /* 本命盘：只有精算通道、面试场景且填了出生日期才算；出生地经度与面试地经度分开，不混用 */
   var prof = null;
-  if (!light && S.birthDate) {
+  if (!light && S.scene==="interview" && S.birthDate) {
     var by = +S.birthDate.slice(0,4), bm = +S.birthDate.slice(5,7), bd = +S.birthDate.slice(8,10);
     var bth = (S.birthTime || "").split(":");
     var bH = bth.length === 2 ? +bth[0] : NaN, bM = bth.length === 2 ? +bth[1] : 0;
@@ -371,13 +371,14 @@ function evalDay(dateStr, lon, light){
   var rows = [];
   var picked = S.cand.length ? S.cand : DEFAULT_CAND;
   var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
+  var iv = S.scene==="interview";
   for (var i=0;i<list.length;i++){
     var s = list[i];
     /* 取该时辰（真太阳时）中点起盘：经度决定的真太阳时差已折回钟表时间，
        避免西边城市「点辰时、实际排到卯时」 */
     var ms = slotMoment(y, m, d, s.h, lon);
     var bias = 0;
-    if (S.scene === "interview") {
+    if (iv) {
       bias = roleBias(S.role, s.h);
       if (!light) bias += jobBias(S.job, s.h) + topicBias(S.topic, s.h);
     } else {
@@ -385,8 +386,9 @@ function evalDay(dateStr, lon, light){
       bias = (s.h>=6 && s.h<=12) ? 3 : (s.h>=14 && s.h<=20 ? -2 : -1);
     }
     var r = scoreMoment(ms, lon, {
-      bias: bias, light: light, role: S.role, weights: sceneWeights(S.form, S.role, S.topic, S.noteTags),
-      dirPal: (S.form === "onsite" && S.dir) ? S.dir : null,
+      bias: bias, light: light, role: S.role,
+      weights: iv ? sceneWeights(S.form, S.role, S.topic, S.noteTags) : sceneWeights("onsite", "lead", "cap", []),
+      dirPal: (iv && S.form === "onsite" && S.dir) ? S.dir : null,
       xiyong: prof ? prof.xiyong : null,
       me: prof ? prof.me : null,
       strong: prof ? prof.strong : false
@@ -696,7 +698,7 @@ function calcBlock(r){
   if (dp.dir !== null && dp.dir !== undefined) {
     out += line('宫对我的生克 ' + dp.rel + ' × 40% ＋ 月令旺衰 ' + dp.month + ' × 35% ＋ 前往方位 ' + dp.dir + ' × 25%');
   } else {
-    out += line('宫对我的生克 ' + dp.rel + ' × 55% ＋ 月令旺衰 ' + dp.month + ' × 45%' + (S.form === "remote" ? '（远程面试，地利权重已压到 1%，这一项不参与排序）' : '（未填前往方位，两项各占一半）'));
+    out += line('宫对我的生克 ' + dp.rel + ' × 55% ＋ 月令旺衰 ' + dp.month + ' × 45%' + ((S.scene==="interview" && S.form === "remote") ? '（远程面试，地利权重已压到 1%，这一项不参与排序）' : '（未填前往方位，两项各占一半）'));
   }
   out += '<div class="cf-h">分档线的来历</div>';
   out += line('低/中分界 ' + T_MID + '、中/高分界 ' + T_HI + '：按未来五年（2026-12 至 2031-12）每天 12 时辰、每角色约 21912 个时局标定，取该角色分布<b>中位数</b>（p50）与<b>第 85 百分位</b>（p85）。');
@@ -763,7 +765,7 @@ function vInput(){
       '</div>'+
       (S.cands.length
         ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+' '+(s?s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
-        : '<p class="hint">逐条添加对方给的日期与时辰；只在这些候选里排序。</p>')+
+        : '<p class="hint">逐条添加指定的日期与时辰；只在这些候选里排序。</p>')+
     '</div>';
   var sceneSeg = [["interview","面试"],["house","入宅"],["bridal","嫁娶"]].map(function(x){
     return '<div class="seg-item '+(S.scene===x[0]?'on':'')+'" data-scene="'+x[0]+'">'+x[1]+'</div>';
@@ -812,7 +814,7 @@ function vInput(){
     <div class="group-lbl">时间安排</div>
     <div class="seg">
       <div class="seg-item ${S.timeMode==='range'?'on':''}" data-timemode="range">自己排时间</div>
-      <div class="seg-item ${S.timeMode==='fixed'?'on':''}" data-timemode="fixed">对方给固定时段</div>
+      <div class="seg-item ${S.timeMode==='fixed'?'on':''}" data-timemode="fixed">给定固定时段</div>
     </div>
     ${S.timeMode==='fixed' ? fixedBody : rangeBody}
     ${extraBody}
@@ -829,7 +831,7 @@ function vInput(){
   <div class="fold" style="margin-top:22px;">
     <div class="fold-hd" onclick="fold(this)"><span>项目背景与设计原则</span><span>▾</span></div>
     <div class="fold-body">
-      <p style="margin:0 0 8px;"><b>背景</b>：面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。</p>
+      <p style="margin:0 0 8px;"><b>背景</b>：${S.scene==="interview"?"面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。":"择日择时先由日课（冲煞、建星、行嫁月、合婚、三煞与吉神忌日）圈定日子，再由时家奇门盘给当天各时辰排序，把每一分是怎么来的展开可追溯。"}</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
       <p style="margin:0 0 8px;"><b>评分原则</b>：天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。</p>
       <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
@@ -874,7 +876,7 @@ function vLight(){
     ${ivL ? noteBlock() : ''}
   </div>
   ${given ? givenBlock(rows.slice().sort(byScore)) : (tierBlock("值得争取","hot",hot)+tierBlock("能用，看准备","mid",mid)+tierBlock("能挪就挪","low",low))}
-  <div class="foot"><b>轻量版</b>：只看时局结构与你这一面的角色，未计入个人命局喜忌、岗位与议题修正，分数会与详细页略有差异。结果仅作决策参考。</div>`;
+  <div class="foot"><b>轻量版</b>：${ivL ? "只看时局结构与你这一面的角色，未计入个人命局喜忌、岗位与议题修正" : "只看时局结构与当日日课宜忌，未计入个人命局喜忌"}，分数会与详细页略有差异。结果仅作决策参考。</div>`;
 }
 
 function tierBlock(name, cls, arr){
@@ -1002,7 +1004,7 @@ function vResult(){
   <button class="btn" style="margin-top:10px;" onclick="go('#/card')">生成分享卡</button>
   <button class="btn ghost" onclick="go('#/input')">返回重算</button>
   <div class="hist-op" style="margin-top:4px;"><button class="copy-link" onclick="go('#/history')">查看历史记录与回填 →</button></div>
-  <div class="foot"><b>置信度说明</b>：对方维度以角色与值符宫推定，未纳入对方本人的实际状态，可靠性低于有完整信息的情形。仅作决策参考。</div>`;
+  <div class="foot"><b>置信度说明</b>：${iv ? "对方维度以角色与值符宫推定，未纳入对方本人的实际状态，可靠性低于有完整信息的情形" : "日课为民俗宜忌口径，盘面为参考推演，未纳入当事人生辰与实际场地条件"}。仅作决策参考。</div>`;
 }
 
 function copyText(t, btn){
@@ -1403,8 +1405,8 @@ function vHistory(){
         <label>最终定的时段${chosenSel}</label>
         <label>判断准不准${fbSel("accurate", r.accurate)}</label>
         <label>最终结果${fbSel("passed", r.passed)}</label>
-        <textarea rows="2" placeholder="面试感受：聊得顺不顺、哪一格应验/失准" onblur="setRecord('${r.id}','feeling',this.value)">${escapeHtml(r.feeling||"")}</textarea>
-        <textarea rows="2" placeholder="补充：哪一格、哪里说对/说错了" onblur="setRecord('${r.id}','feedback',this.value)">${escapeHtml(r.feedback||"")}</textarea>
+        <textarea rows="2" placeholder="${ivH?'面试感受：聊得顺不顺、哪一格应验/失准':'择日感受：当天顺不顺、哪一格应验/失准'}" onblur="setRecord('${r.id}','feeling',this.value)">${escapeHtml(r.feeling||"")}</textarea>
+        <textarea rows="2" placeholder="${ivH?'补充：哪一格、哪里说对/说错了':'补充：日子或时辰哪里合不合、哪里不准'}" onblur="setRecord('${r.id}','feedback',this.value)">${escapeHtml(r.feedback||"")}</textarea>
       </div>
       <div class="hist-op">
         <button class="copy-link" onclick="restoreRecord('${r.id}')">按这条条件重算 →</button>

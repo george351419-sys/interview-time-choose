@@ -54,6 +54,8 @@ for(let d=1;d<=60;d++){
 console.log("十恶大败日:", shiE, "红沙日:", hongSha);
 chk(shiE!=null, "扫到十恶大败日");
 chk(hongSha!=null, "扫到红沙日");
+chk(A.SHI_E.indexOf("戊戌")>=0 && A.SHI_E.indexOf("己丑")>=0, "十恶表含戊戌/己丑");
+chk(A.SHI_E.indexOf("戊午")<0 && A.SHI_E.indexOf("甲戌")<0, "十恶表不含戊午/甲戌");
 
 // 不将 / 喜神方位：返回结构合法
 let rx = A.dayRules("bridal", "2026-12-06", 120.0, {});
