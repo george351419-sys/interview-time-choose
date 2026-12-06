@@ -376,6 +376,7 @@ function evalDay(dateStr, lon, light){
   var picked = S.cand.length ? S.cand : DEFAULT_CAND;
   var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
   var iv = S.scene==="interview";
+  var slotPersons = rulePersons();
   for (var i=0;i<list.length;i++){
     var s = list[i];
     /* 取该时辰（真太阳时）中点起盘：经度决定的真太阳时差已折回钟表时间，
@@ -398,11 +399,14 @@ function evalDay(dateStr, lon, light){
       strong: prof ? prof.strong : false
     });
     var dayAdj = dr ? dr.adj : 0;
-    var finalScore = Math.max(30, Math.min(94, Math.round(r.score + dayAdj)));
+    var slotClash = slotPersons.some(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[s.zhi]===z; });
+    var slotAdj = slotClash ? -6 : 0;
+    var finalScore = Math.max(30, Math.min(94, Math.round(r.score + dayAdj + slotAdj)));
     rows.push({
       slot: { zhi: s.zhi, name: s.name, h: s.h, t: slotClock(s.zhi, dateStr) },
       score: finalScore,
       dayRule: dr,
+      slotClash: slotClash,
       pillars: r.pillars,
       qimen: r.qimen,
       detail: r.detail,
@@ -537,7 +541,8 @@ function givenBlock(arr){
     var noteTxt = ivG
       ? (cautions(r)[0] || "盘面无明显硬伤，按准备好的顺序讲即可。")
       : (r.dayRule ? r.dayRule.notes.join("；") : (cautions(r)[0] || "盘面无明显硬伤。"));
-    return '<div class="slot"><div class="slot-t">'+r.slot.name+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
+    var clashTag = r.slotClash ? '<span style="color:#A63A2B;font-size:11px;"> 冲主事</span>' : '';
+    return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body"><div class="slot-say"><span>'+sceneHeadline(r)+'</span></div>'+
       tipHtml+
       '<div class="slot-tip note"><span>注意：'+noteTxt+'</span></div></div></div>';
@@ -912,7 +917,8 @@ function tierBlock(name, cls, arr){
         '<div class="slot-tip"><span>'+pick(TIP[dom], S.city+r.slot.name)+'</span></div>'
       : '<div class="slot-say"><span>'+sceneHeadline(r)+'</span></div>'+
         (r.dayRule ? '<div class="slot-tip"><span>'+dayRuleHtml(r.dayRule)+'</span></div>' : '');
-    return '<div class="slot"><div class="slot-t">'+r.slot.name+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
+    var clashTag2 = r.slotClash ? '<span style="color:#A63A2B;font-size:11px;"> 冲主事</span>' : '';
+    return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag2+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body">'+sayHtml+'</div></div>';
   }).join("");
   return '<div class="card tier"><div class="tier-hd"><span class="dot '+dom+'"></span><span class="tier-name">'+name+'</span><span class="tier-n">'+arr.length+' 格</span></div><div class="slot-list">'+items+'</div></div>';
@@ -1260,10 +1266,10 @@ function bind(){
     el.onclick = function(){ toggleZhi(S.parentsZhi, +el.dataset.zp); _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-sitdir]").forEach(function(el){
-    el.onclick = function(){ S.sitDir = el.dataset.sitdir; _dayCache = {}; render(true); };
+    el.onclick = function(){ S.sitDir = el.dataset.sitdir; S.sitMount = ""; _dayCache = {}; render(true); };
   });
   var fm = document.getElementById("f-mount");
-  if (fm) fm.onchange = function(e){ S.sitMount = e.target.value; _dayCache = {}; render(true); };
+  if (fm) fm.onchange = function(e){ S.sitMount = e.target.value; if(e.target.value) S.sitDir = ""; _dayCache = {}; render(true); };
   var pb1 = document.getElementById("p-birth1"), pb2 = document.getElementById("p-birth2");
   if (pb1) pb1.onchange = function(e){ S.parentBirth[0] = e.target.value; _dayCache = {}; render(true); };
   if (pb2) pb2.onchange = function(e){ S.parentBirth[1] = e.target.value; _dayCache = {}; render(true); };

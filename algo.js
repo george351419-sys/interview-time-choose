@@ -1354,6 +1354,7 @@ function dayRules(scene, dateStr, lon, opts){
       else if((fz.wenggu||[]).indexOf(effMonth)>=0) soft("妨翁姑月，迎送时翁姑回避可解");
       else if((fz.fumu||[]).indexOf(effMonth)>=0) soft("妨父母月，女方父母不送亲可解");
     }
+    if(bride!=null && !isNaN(bride) && CHONG_ZHI[monthZ]===bride) soft("月令冲新娘本命，宜另择月份");
     if(bride!=null && groom!=null && !isNaN(bride) && !isNaN(groom)){
       if(LIUHE[bride]===groom) good_("新人年支六合");
       else if(_sanhe(bride,groom)) good_("新人年支三合");
@@ -1372,7 +1373,9 @@ function dayRules(scene, dateStr, lon, opts){
     if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })) hard("坐山犯三煞（今年煞在"+sitLabel+"方）");
     if(sitZ.indexOf(yearZ)>=0) hard("坐山临太岁方，宜静不宜动");
     if(sitZ.indexOf(CHONG_ZHI[yearZ])>=0) hard("坐山临岁破方（冲太岁）");
-    var five=_fiveYellowZhi(y);
+    /* 五黄与太岁同以立春换年：立春前仍按上一公历年飞泊 */
+    var fy = (p.jdNow < findTermJD(y,315)) ? y-1 : y;
+    var five=_fiveYellowZhi(fy);
     if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })) soft("坐山临流年五黄方（参考，宜静不宜动）");
   }
 
