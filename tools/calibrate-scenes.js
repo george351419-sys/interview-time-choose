@@ -55,6 +55,11 @@ for (; day <= stop; day += 86400000) {
         if (chong === dr.dayZhi) slotAdj -= 6;                       /* 日时相冲 */
         const shen = A.SHICHEN_SHEN[zhi];
         slotAdj += shen[1] ? 2 : -3;                                  /* 值神黄道/黑道 */
+        /* 时辰吉神：天乙贵人时 / 日禄时 / 帝旺时 */
+        const gz = A.GUIREN[A.GAN[dr.dayGan]] || [];
+        if (gz.includes(zhi)) slotAdj += 2;
+        if (A.LU_ZHI[dr.dayGan] === zhi) slotAdj += 2;
+        if (A.EMPOWER_ZHI[dr.dayGan] === zhi) slotAdj += 2;
         if (opts.folk) { if ((h >= 14 && h <= 18) || h >= 20) slotAdj -= 2; }
       }
       let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj + slotAdj)));

@@ -168,6 +168,20 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   let g=A.dayRules("grave","2026-12-06",120.0,{immortal:0,persons:[],sitMount:"子",deed:"安葬"});
   chk(g.immortal===0, "阴宅返回仙命");
   chk(g.notes.some(function(n){return n.indexOf("三煞")>=0;}), "子山坐北犯三煞标注");
+  /* 鸣吠日 / 对表 */
+  chk(A.MINGFEI_RI.indexOf("庚寅")>=0 && A.MINGFEI_RI.indexOf("癸酉")>=0, "鸣吠日含庚寅、癸酉");
+  chk(A.MINGFEI_DUI.indexOf("丙子")>=0 && A.MINGFEI_DUI.indexOf("甲午")>=0, "鸣吠对含丙子、甲午");
+  chk(A.MINGFEI_RI.length===14 && A.MINGFEI_DUI.length===10, "鸣吠14日、鸣吠对10日");
+  /* 阴府化气对 */
+  chk(A.YINFU_PAIR["子"].join()===[2,7].join() && A.YINFU_PAIR["艮"].join()===[0,5].join(), "阴府：子山忌丙辛、艮山忌甲己");
+  /* 日禄 / 帝旺 / 地支五行 */
+  chk(A.LU_ZHI[0]===2 && A.LU_ZHI[8]===11, "日禄：甲禄寅、壬禄亥");
+  chk(A.EMPOWER_ZHI[0]===3 && A.EMPOWER_ZHI[1]===2, "帝旺：甲帝旺卯、乙帝旺寅");
+  chk(A.ZHI_WUXING[0]==="水" && A.ZHI_WUXING[2]==="木" && A.ZHI_WUXING[8]==="金", "地支五行：子水、寅木、申金");
+  chk(Object.keys(A.JINSHEN_ZHI).length===10, "金神方位年干表齐全");
+  /* 补龙扶泄：木龙逢寅日（木比和）应判扶龙 */
+  var gl=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",deed:"安葬"});
+  console.log("补龙样例 notes:", JSON.stringify(gl.notes.filter(function(n){return /龙/.test(n);})));
 })();
 
 

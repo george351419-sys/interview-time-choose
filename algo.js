@@ -1272,6 +1272,30 @@ var SANSANG_ZHI = { 1:4,2:4,3:4, 4:7,5:7,6:7, 7:10,8:10,9:10, 10:1,11:1,12:1 };
 var FURI_GAN = { 1:0,2:1,3:4,4:2,5:3,6:5,7:6,8:7,9:4,10:8,11:9,12:5 };
 /* 重日：巳、亥二支 */
 var CHONGRI_ZHI = [5,11];
+/* 鸣吠日（安葬大吉，郭璞金鸡鸣玉犬吠）：庚寅壬寅丙午庚午壬午 甲申丙申庚申壬申 乙酉丁酉己酉辛酉癸酉 */
+var MINGFEI_RI = ["庚寅","壬寅","丙午","庚午","壬午","甲申","丙申","庚申","壬申","乙酉","丁酉","己酉","辛酉","癸酉"];
+/* 鸣吠对日（破土/启攒吉）：丙子庚子壬子 甲寅丙寅 乙卯丁卯辛卯癸卯 甲午 */
+var MINGFEI_DUI = ["丙子","庚子","壬子","甲寅","丙寅","乙卯","丁卯","辛卯","癸卯","甲午"];
+/* 阴府太岁（坐山 → 所忌合化天干对 [干a,干b]）：年/月/日三干同见两干为「犯化气全」，单干有制。
+   正阴府：子丙辛、午丁壬、卯戊癸、酉乙庚、艮巽甲己、坤丙辛、乾乙庚、兑离丁壬；傍阴府：甲丁壬、寅丁壬、乙戊癸、申丙辛、丙甲己、巳乙庚、丁乙庚、亥戊癸、庚戊癸、辰丙辛、辛甲己、戌丁壬、壬乙庚、丑乙庚、癸丙辛、未戊癸。 */
+var YINFU_PAIR = {
+  "子":[2,7],"午":[3,8],"卯":[4,9],"酉":[1,6],"艮":[0,5],"巽":[0,5],"坤":[2,7],"乾":[1,6],"兑":[3,8],"离":[3,8],
+  "甲":[3,8],"寅":[3,8],"乙":[4,9],"申":[2,7],"丙":[0,5],"巳":[1,6],"丁":[1,6],"亥":[4,9],
+  "庚":[4,9],"辰":[2,7],"辛":[0,5],"戌":[3,8],"壬":[1,6],"丑":[1,6],"癸":[2,7],"未":[4,9]
+};
+/* 方位金神（年干 → 所忌支方，参考；主忌修方动土，开山立向从轻） */
+var JINSHEN_ZHI = {
+  0:[6,7,8,9],5:[6,7,8,9], 1:[4,5],6:[4,5], 2:[0,1,2,3,6,7],7:[0,1,2,3,6,7],
+  3:[2,3,10,11],8:[2,3,10,11], 4:[0,1,8,9],9:[0,1,8,9]
+};
+/* 日禄支（日干 → 禄支）：甲禄寅、乙禄卯、丙戊禄巳、丁己禄午、庚禄申、辛禄酉、壬禄亥、癸禄子 */
+var LU_ZHI = [2,3,5,6,5,6,8,9,11,0];
+/* 帝旺支（日干 → 帝旺支）：阳干顺行、阴干逆行，临官（禄）后一辰 */
+var EMPOWER_ZHI = [3,2,6,5,6,5,9,8,0,11];
+/* 地支五行（补龙扶泄用） */
+var ZHI_WUXING = {0:"水",1:"土",2:"木",3:"木",4:"土",5:"火",6:"火",7:"土",8:"金",9:"金",10:"土",11:"水"};
+var WUXING_SHENG = {"木":"火","火":"土","土":"金","金":"水","水":"木"};
+var WUXING_KE = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
 /* 十二时辰固定值神（黄道/黑道）：[值神名, 是否黄道吉] */
 var SHICHEN_SHEN = {
   0:["青龙",1], 1:["明堂",1], 2:["天刑",0], 3:["朱雀",0],
@@ -1338,6 +1362,7 @@ function dayRules(scene, dateStr, lon, opts){
   var ms=slotMoment(y,m,d,12,lon||120);
   var p=fourPillars(ms, lon||120);
   var yearZ=p.yIdx%12, monthZ=p.mZhi, dayZ=p.dIdx%12;
+  var yearGan=p.yIdx%10, dayGan=p.dIdx%10;
   var lunar=lunarFromDate(y,m,d);
   var jian=jianStar(monthZ, dayZ);
   /* 闰月分流：闰月上半月归前月、下半月归后月，供行嫁月/鬼月等农历月规则取用 */
@@ -1391,7 +1416,6 @@ function dayRules(scene, dateStr, lon, opts){
   if(lj) hard(lj+"日（节气前一日）");
 
   /* 4b) 十恶大败 / 红沙 / 不将 / 喜神方位 */
-  var dayGan=p.dIdx%10;
   var dayGZname=GAN[dayGan]+ZHI[dayZ];
   if(SHI_E.indexOf(dayGZname)>=0) hard("十恶大败日（"+dayGZname+"）");
   var hs=HONGSHA_ZHI[monthZ];
@@ -1456,6 +1480,29 @@ function dayRules(scene, dateStr, lon, opts){
         hard("坐山犯八煞（"+opts.sitMount+"山忌"+ZHI[BASHA_ZHI[opts.sitMount]]+"日）");
       var js=_jieshaZhi(sitZ);
       if(js!=null && dayZ===js) hard("坐山犯劫煞（忌"+ZHI[js]+"日）");
+
+      /* 鸣吠日 / 鸣吠对日（入殓吉时与安葬不同源，不套此表） */
+      if(opts.deed!=="入殓"){
+        if(MINGFEI_RI.indexOf(dayGZname)>=0) good_("鸣吠日（安葬大吉）");
+        else if(MINGFEI_DUI.indexOf(dayGZname)>=0) good_("鸣吠对日（破土/启攒吉）");
+      }
+      /* 阴府太岁：坐山所忌合化对，年/月/日三干同见两干为犯化气全（单干有制，作软提示） */
+      if(opts.sitMount && YINFU_PAIR[opts.sitMount]){
+        var pr=YINFU_PAIR[opts.sitMount], stems=[yearGan,p.mGan,dayGan];
+        if(stems.indexOf(pr[0])>=0 && stems.indexOf(pr[1])>=0)
+          soft("坐山犯阴府化气全（"+opts.sitMount+"山忌"+GAN[pr[0]]+GAN[pr[1]]+"两干同见，单干有制）");
+      }
+      /* 方位金神：坐山临金神方（参考，主忌修方动土） */
+      if(sitZ.length && (JINSHEN_ZHI[yearGan]||[]).some(function(z){ return sitZ.indexOf(z)>=0; }))
+        soft("坐山临金神方（参考，主忌修方动土）");
+      /* 补龙扶泄：可选录入来龙五行，按日支五行判比和/相生为扶、相生泄气/相克为忌 */
+      if(opts.longWuxing && ZHI_WUXING[dayZ]){
+        var lw=opts.longWuxing, dw=ZHI_WUXING[dayZ];
+        if(lw===dw) good_("日支扶龙（"+dw+"比和来龙）");
+        else if(WUXING_SHENG[dw]===lw) good_("日支生龙（"+dw+"生"+lw+"，扶龙）");
+        else if(WUXING_SHENG[lw]===dw) soft("日支泄龙（来龙"+lw+"生"+dw+"，气泄）");
+        else if(WUXING_KE[dw]===lw) soft("日支克龙（"+dw+"克来龙"+lw+"）");
+      }
     }
   }
 
@@ -1464,7 +1511,7 @@ function dayRules(scene, dateStr, lon, opts){
     scene:scene, lunar:lunar, jian:jian,
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked,
-    bujiang:bj, xishen:xs,
+    bujiang:bj, xishen:xs, dayGan:dayGan,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
     clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
   };
@@ -1472,5 +1519,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN };
 }
