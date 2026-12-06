@@ -1,0 +1,47 @@
+/* 日课规则自测：农历换算、建星、冲煞、行嫁月、三煞、合婚 */
+const A = require("../algo.js");
+let bad = 0;
+function chk(cond, msg){ if(!cond){ bad++; console.log("FAIL", msg); } else console.log("ok", msg); }
+
+// 2026-12-06 农历（对照万年历：丙午年 十月廿八）
+let lu = A.lunarFromDate(2026,12,6);
+console.log("lunar 2026-12-06", lu);
+chk(lu.month===10 && lu.day===28, "农历 十月廿八, 得到 "+lu.month+"/"+lu.day);
+
+// 建星：2026-12-04 子月? 小雪后亥月；只校验函数返回合法名
+let r1 = A.dayRules("house", "2026-12-06", 120.0, { persons:[0], sitDir:"南" });
+console.log("house", JSON.stringify(r1.notes), "adj", r1.adj, "blocked", r1.blocked);
+chk(["建","除","满","平","定","执","破","危","成","收","开","闭"].indexOf(r1.jian.name)>=0, "建星合法");
+
+// 冲本命：户主属鼠(0)，找一个日支午(6)的日子冲子
+// 2026-12-04 壬子日，日支子，不冲；扫几天找午日
+let foundChong = null;
+for(let d=1;d<=20;d++){
+  let ds="2026-12-"+String(d).padStart(2,"0");
+  let r=A.dayRules("house", ds, 120.0, { persons:[0] });
+  if(r.clashZhi.length){ foundChong=ds; break; }
+}
+console.log("冲鼠日:", foundChong);
+chk(foundChong!=null, "能扫到冲鼠本命日");
+
+// 嫁娶：新娘属鼠(0)，大利月六、腊月；2026-12 农历十月不在大利月
+let rb = A.dayRules("bridal", "2026-12-06", 120.0, { bride:0, groom:1, persons:[0,1] });
+console.log("bridal", JSON.stringify(rb.notes), "adj", rb.adj);
+// 子丑六合 bride0 groom1 应为六合
+chk(rb.good.indexOf("新人年支六合")>=0, "子丑六合判定");
+
+// 合婚六冲：bride0 groom6 (子午冲)
+let rc = A.dayRules("bridal", "2026-12-06", 120.0, { bride:0, groom:6 });
+chk(rc.blocked && rc.bad.indexOf("新人年支六冲")>=0, "子午六冲判为硬忌");
+
+// 三煞：寅午戌年（2026 丙午年，午）煞北；坐北应犯
+let rs = A.dayRules("house", "2026-12-06", 120.0, { sitDir:"北" });
+console.log("sisha 坐北", JSON.stringify(rs.notes));
+chk(rs.bad.some(function(x){return x.indexOf("三煞")>=0;}), "午年坐北犯三煞");
+
+// 三娘煞：农历初三
+let rn = A.dayRules("bridal", "2026-12-11", 120.0, {});
+console.log("lunar 12-11", rn.lunar, JSON.stringify(rn.notes));
+
+console.log("bad", bad);
+process.exit(bad?1:0);

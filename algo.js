@@ -1113,7 +1113,178 @@ function scoreMoment(ms, lon, opts) {
   };
 }
 
+/* ---------- 5. 日课择日规则（入宅 / 嫁娶） ---------- */
+
+/* 农历换算 1900–2100（bit-packed 年历，标准万年历算法） */
+var LUNAR_INFO = [
+0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,
+0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,
+0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,
+0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,
+0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,
+0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,
+0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,
+0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,
+0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,
+0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,
+0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,
+0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,
+0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,
+0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,
+0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,
+0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,
+0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,
+0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,
+0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,
+0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252,
+0x0d520];
+function _leapMonth(y){ return LUNAR_INFO[y-1900] & 0xf; }
+function _leapDays(y){ var lm=_leapMonth(y); if(!lm) return 0; return (LUNAR_INFO[y-1900] & 0x10000)?30:29; }
+function _monthDays(y,m){ return (LUNAR_INFO[y-1900] & (0x10000>>m))?30:29; }
+function _lunarYearDays(y){ var s=348,i; for(i=1;i<=12;i++){ if(_monthDays(y,i)===30) s+=1; } return s+_leapDays(y); }
+function lunarFromDate(y,m,d){
+  var offset = Math.floor((Date.UTC(y,m-1,d) - Date.UTC(1900,0,31))/86400000);
+  var i=1900, temp=0;
+  for(; i<2101 && offset>0; i++){ temp=_lunarYearDays(i); offset-=temp; }
+  if(offset<0){ offset+=temp; i--; }
+  var year=i, lm=_leapMonth(year), isLeap=false, month=1, k;
+  for(k=1;k<=13 && offset>0;k++){
+    if(lm>0 && k===lm+1 && !isLeap){ --k; isLeap=true; temp=_leapDays(year); }
+    else temp=_monthDays(year,k);
+    if(isLeap && k===lm+1) isLeap=false;
+    offset-=temp;
+  }
+  if(offset===0 && lm>0 && k===lm+1){ if(isLeap){isLeap=false;} else {isLeap=true; --k;} }
+  if(offset<0){ offset+=temp; --k; }
+  month=k;
+  return { year:year, month:month, day:offset+1, leap:isLeap };
+}
+
+/* 十二建星：以月建起「建」，日支顺行 */
+var JIAN_STAR = ["建","除","满","平","定","执","破","危","成","收","开","闭"];
+var JIAN_JI = { "除":1,"危":1,"定":1,"执":1,"成":1,"开":1 };
+var JIAN_BAD = { "破":1,"闭":1 };
+function jianStar(monthZhi, dayZhi){ var k=((dayZhi-monthZhi)%12+12)%12; return { name:JIAN_STAR[k], idx:k, ji:!!JIAN_JI[JIAN_STAR[k]], bad:!!JIAN_BAD[JIAN_STAR[k]] }; }
+
+/* 合婚关系 */
+var LIUHE = {0:1,1:0,2:11,11:2,3:10,10:3,4:9,9:4,5:8,8:5,6:7,7:6};
+var SANHE_GROUPS = [[0,8,4],[2,6,10],[11,3,7],[5,9,1]];
+var LIUHAI = {0:7,7:0,1:6,6:1,2:5,5:2,3:4,4:3,8:11,11:8,9:10,10:9};
+function _sanhe(a,b){ return SANHE_GROUPS.some(function(g){ return g.indexOf(a)>=0 && g.indexOf(b)>=0; }); }
+
+/* 女命行嫁月表（新娘生年地支 → 农历月 1..12） */
+var DAYI_MONTH = { 0:[6,12],6:[6,12],1:[5,11],7:[5,11],2:[2,8],8:[2,8],3:[1,7],9:[1,7],4:[4,10],10:[4,10],5:[3,9],11:[3,9] };
+var XIAOLI_MONTH = { 0:[1,7],6:[1,7],1:[4,10],7:[4,10],2:[3,9],8:[3,9],3:[6,12],9:[6,12],4:[5,11],10:[5,11],5:[2,8],11:[2,8] };
+var FANG_MONTH = {
+  0:{wenggu:[2,8],fumu:[3,9],fuzhu:[4,10],funshen:[5,11]}, 6:{wenggu:[2,8],fumu:[3,9],fuzhu:[4,10],funshen:[5,11]},
+  1:{wenggu:[3,9],fumu:[2,8],fuzhu:[1,7],funshen:[6,12]}, 7:{wenggu:[3,9],fumu:[2,8],fuzhu:[1,7],funshen:[6,12]},
+  2:{wenggu:[4,10],fumu:[5,11],fuzhu:[6,12],funshen:[1,7]}, 8:{wenggu:[4,10],fumu:[5,11],fuzhu:[6,12],funshen:[1,7]},
+  3:{wenggu:[5,11],fumu:[4,10],fuzhu:[3,9],funshen:[2,8]}, 9:{wenggu:[5,11],fumu:[4,10],fuzhu:[3,9],funshen:[2,8]},
+  4:{wenggu:[6,12],fumu:[1,7],fuzhu:[2,8],funshen:[3,9]}, 10:{wenggu:[6,12],fumu:[1,7],fuzhu:[2,8],funshen:[3,9]},
+  5:{wenggu:[1,7],fumu:[6,12],fuzhu:[5,11],funshen:[4,10]}, 11:{wenggu:[1,7],fumu:[6,12],fuzhu:[5,11],funshen:[4,10]}
+};
+
+/* 三煞方位（年支三合 → 所坐忌支） */
+var SISHA_ZHI = {
+  0:[5,6,7],8:[5,6,7],4:[5,6,7],
+  11:[8,9,10],3:[8,9,10],7:[8,9,10],
+  2:[11,0,1],6:[11,0,1],10:[11,0,1],
+  5:[2,3,4],9:[2,3,4],1:[2,3,4]
+};
+/* 房屋坐向（八方位）→ 对应地支候选 */
+var DIR_ZHI = { "北":[0], "东北":[1,2], "东":[3], "东南":[4,5], "南":[6], "西南":[7,8], "西":[9], "西北":[10,11] };
+
+/* 三娘煞农历日；杨公忌 [月,日] */
+var SANNiang_DAY = [3,7,13,18,22,27];
+var YANGGONG = [[1,13],[2,11],[3,9],[4,7],[5,5],[6,3],[7,1],[7,29],[8,27],[9,25],[10,23],[11,21],[12,19]];
+
+function _isLiJue(p, Y){
+  var targets = { "四绝":[315,45,135,225], "四离":[0,90,180,270] };
+  for(var kind in targets){
+    for(var i=0;i<targets[kind].length;i++){
+      var jd=findTermJD(Y,targets[kind][i]);
+      var diff=jd-p.jdNow;
+      if(diff>0 && diff<1.5) return kind;
+    }
+  }
+  return "";
+}
+
+function dayRules(scene, dateStr, lon, opts){
+  opts = opts || {};
+  var y=+dateStr.slice(0,4), m=+dateStr.slice(5,7), d=+dateStr.slice(8,10);
+  var ms=slotMoment(y,m,d,12,lon||120);
+  var p=fourPillars(ms, lon||120);
+  var yearZ=p.yIdx%12, monthZ=p.mZhi, dayZ=p.dIdx%12;
+  var lunar=lunarFromDate(y,m,d);
+  var jian=jianStar(monthZ, dayZ);
+
+  var bad=[], good=[], notes=[];
+  var adj=0, blocked=false;
+  function hard(label){ bad.push(label); blocked=true; adj-=14; notes.push("忌："+label); }
+  function soft(label){ bad.push(label); adj-=6; notes.push("慎："+label); }
+  function good_(label){ good.push(label); adj+=6; notes.push("吉："+label); }
+
+  /* 1) 冲本命（主事人 / 新人 / 父母） */
+  var persons=opts.persons||[];
+  persons.forEach(function(z){
+    if(z==null||isNaN(z)) return;
+    if(CHONG_ZHI[dayZ]===z) hard("日冲属"+ZHI[z]+"本命");
+  });
+
+  /* 2) 月破 / 岁破 */
+  if(CHONG_ZHI[dayZ]===monthZ) hard("月破日（日支冲月令）");
+  if(CHONG_ZHI[dayZ]===yearZ) hard("岁破日（日支冲太岁）");
+
+  /* 3) 建星 */
+  if(jian.bad) soft(jian.name+"日");
+  else if(jian.ji) good_(jian.name+"日");
+
+  /* 4) 民俗忌日 */
+  if(SANNiang_DAY.indexOf(lunar.day)>=0) hard("三娘煞（农历"+lunar.day+"日）");
+  var yg=YANGGONG.some(function(a){ return a[0]===lunar.month && a[1]===lunar.day; });
+  if(yg) hard("杨公忌日");
+  if(lunar.day===1||lunar.day===15) soft("朔望日（农历"+(lunar.day===1?"初一":"十五")+"）");
+  var lj=_isLiJue(p,y);
+  if(lj) hard(lj+"日（节气前一日）");
+
+  /* 5) 嫁娶专属 */
+  if(scene==="bridal"){
+    var bride=opts.bride, groom=opts.groom;
+    if(bride!=null && !isNaN(bride)){
+      var dm=DAYI_MONTH[bride]||[], xl=XIAOLI_MONTH[bride]||[], fz=FANG_MONTH[bride]||{};
+      if(dm.indexOf(lunar.month)>=0) good_("新娘大利月（农历"+lunar.month+"月）");
+      else if(xl.indexOf(lunar.month)>=0) good_("新娘小利月（农历"+lunar.month+"月）");
+      else if((fz.fuzhu||[]).indexOf(lunar.month)>=0) hard("妨夫主月，不宜嫁娶");
+      else if((fz.funshen||[]).indexOf(lunar.month)>=0) hard("妨女身月，不宜嫁娶");
+      else if((fz.wenggu||[]).indexOf(lunar.month)>=0) soft("妨翁姑月，迎送时翁姑回避可解");
+      else if((fz.fumu||[]).indexOf(lunar.month)>=0) soft("妨父母月，女方父母不送亲可解");
+    }
+    if(bride!=null && groom!=null && !isNaN(bride) && !isNaN(groom)){
+      if(LIUHE[bride]===groom) good_("新人年支六合");
+      else if(_sanhe(bride,groom)) good_("新人年支三合");
+      else if(CHONG_ZHI[bride]===groom) hard("新人年支六冲");
+      else if(LIUHAI[bride]===groom) soft("新人年支相害");
+    }
+  }
+
+  /* 6) 入宅专属：三煞扶山 */
+  if(scene==="house" && opts.sitDir){
+    var sitZ=DIR_ZHI[opts.sitDir]||[];
+    var forbid=SISHA_ZHI[yearZ]||[];
+    if(sitZ.some(function(z){ return forbid.indexOf(z)>=0; })) hard("坐山犯三煞（今年煞在"+opts.sitDir+"方）");
+  }
+
+  adj=Math.max(-30, Math.min(18, Math.round(adj)));
+  return {
+    scene:scene, lunar:lunar, jian:jian,
+    yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
+    bad:bad, good:good, notes:notes, adj:adj, blocked:blocked,
+    clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
+  };
+}
+
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI };
 }
