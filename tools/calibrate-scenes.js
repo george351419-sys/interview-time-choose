@@ -60,6 +60,10 @@ for (; day <= stop; day += 86400000) {
         if (gz.includes(zhi)) slotAdj += 2;
         if (A.LU_ZHI[dr.dayGan] === zhi) slotAdj += 2;
         if (A.EMPOWER_ZHI[dr.dayGan] === zhi) slotAdj += 2;
+        /* 与日支六合 / 三合辅吉（安葬口径；入殓另计表内吉时） */
+        if (A.LIUHE[dr.dayZhi] === zhi) slotAdj += 1;
+        const sg = A.SANHE_GROUPS.find(g => g.includes(dr.dayZhi));
+        if (sg && sg.includes(zhi)) slotAdj += 1;
         if (opts.folk) { if ((h >= 14 && h <= 18) || h >= 20) slotAdj -= 2; }
       }
       let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj + slotAdj)));

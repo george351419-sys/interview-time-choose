@@ -1408,6 +1408,8 @@ var WUHE_GAN = {0:5,5:0,1:6,6:1,2:7,7:2,3:8,8:3,4:9,9:4};
 var TIANXI_ZHI = { 2:10,3:10,4:10, 5:1,6:1,7:1, 8:4,9:4,10:4, 11:7,0:7,1:7 };
 /* 日级天马（日支三合 → 驿马支）：申子辰寅、寅午戌申、巳酉丑亥、亥卯未巳 */
 var RIMA_ZHI = { 8:2,0:2,4:2, 2:8,6:8,10:8, 5:11,9:11,1:11, 11:5,3:5,7:5 };
+/* 天赦日（四季大吉，诸事不忌）：春戊寅、夏甲午、秋戊申、冬甲子。按节气月支取四季 */
+var TIAN_SHE = { 2:"戊寅",3:"戊寅",4:"戊寅", 5:"甲午",6:"甲午",7:"甲午", 8:"戊申",9:"戊申",10:"戊申", 11:"甲子",0:"甲子",1:"甲子" };
 
 /* ===== 阴宅（安葬/破土/迁坟/立碑）专项 ===== */
 /* 八煞（墓龙八煞）：坐山二十四山 → 所忌地支。
@@ -1655,6 +1657,8 @@ function dayRules(scene, dateStr, lon, opts){
   if(dayZ===TIANXI_ZHI[monthZ]) good_("天喜临日");
   /* 日天马：以月支三合局起驿马，日支逢之（申子辰月寅日、寅午戌月申日、亥卯未月巳日、巳酉丑月亥日） */
   if(dayZ===RIMA_ZHI[monthZ]) good_("日天马（月将驿马临日）");
+  /* 天赦日：四季各一日，通书称「诸事不忌」，最宜安葬修造 */
+  if(TIAN_SHE[monthZ]===dayGZname) good_("天赦日（四季大吉）");
 
   /* 5) 嫁娶专属 */
   if(scene==="bridal"){
@@ -2022,6 +2026,14 @@ function evalDay(dateStr, lon, light){
         else if (lr==="泄"){ slotAdj -= 2; shenNote += " · 泄龙时"; }
         else if (lr==="克"){ slotAdj -= 2; shenNote += " · 克龙时"; }
       }
+      /* 时支与日支六合 / 三合（通用辅吉；入殓三合已在下方表内另计，避免重复） */
+      if (dr){
+        if (LIUHE[dr.dayZhi]===s.zhi){ slotAdj += 1; shenNote += " · 六合时"; }
+        if (S.deed!=="入殓"){
+          var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
+          if (sg && sg.indexOf(s.zhi)>=0){ slotAdj += 1; shenNote += " · 三合时"; }
+        }
+      }
       /* 入殓专用：通书附录六十甲子入殓吉时表（软参考）；日支三合时为通用辅吉 */
       if (S.deed==="入殓" && dr){
         var rn = RUINIAN_TIME[dr.dayGZ] || [];
@@ -2117,7 +2129,7 @@ var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）",
 
 var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,69], group:[52,68] };
 /* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
-var TIER_CAL_SCENE = { house:[46,68], bridal:[46,66], grave:[46,65] };
+var TIER_CAL_SCENE = { house:[46,68], bridal:[46,66], grave:[46,66] };
 var T_HI = 68, T_MID = 51;
 function setCut(){
   var c;

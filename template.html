@@ -431,6 +431,14 @@ function evalDay(dateStr, lon, light){
         else if (lr==="泄"){ slotAdj -= 2; shenNote += " · 泄龙时"; }
         else if (lr==="克"){ slotAdj -= 2; shenNote += " · 克龙时"; }
       }
+      /* 时支与日支六合 / 三合（通用辅吉；入殓三合已在下方表内另计，避免重复） */
+      if (dr){
+        if (LIUHE[dr.dayZhi]===s.zhi){ slotAdj += 1; shenNote += " · 六合时"; }
+        if (S.deed!=="入殓"){
+          var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
+          if (sg && sg.indexOf(s.zhi)>=0){ slotAdj += 1; shenNote += " · 三合时"; }
+        }
+      }
       /* 入殓专用：通书附录六十甲子入殓吉时表（软参考）；日支三合时为通用辅吉 */
       if (S.deed==="入殓" && dr){
         var rn = RUINIAN_TIME[dr.dayGZ] || [];
@@ -526,7 +534,7 @@ var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）",
 
 var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,69], group:[52,68] };
 /* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
-var TIER_CAL_SCENE = { house:[46,68], bridal:[46,66], grave:[46,65] };
+var TIER_CAL_SCENE = { house:[46,68], bridal:[46,66], grave:[46,66] };
 var T_HI = 68, T_MID = 51;
 function setCut(){
   var c;

@@ -212,6 +212,19 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   var gf=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",fenjin:"甲子",deed:"安葬"});
   console.log("分金样例 notes:", JSON.stringify(gf.notes.filter(function(n){return /龙/.test(n);})));
   chk(gf.notes.some(function(n){return /克龙|四柱克龙/.test(n);}), "甲子金分金克木龙纳入补龙扶泄");
+  /* 天赦日：四季各一日（春戊寅、夏甲午、秋戊申、冬甲子），2026 年扫出若干日 */
+  var sheDays=[];
+  for(var mi=0;mi<12;mi++){
+    var mm=mi+1, dim=[31,28,31,30,31,30,31,31,30,31,30,31][mi];
+    for(var dd2=1;dd2<=dim;dd2++){
+      var ks="2026-"+("0"+mm).slice(-2)+"-"+("0"+dd2).slice(-2);
+      var rr=A.dayRules("grave",ks,120,{persons:[],deed:"安葬"});
+      if(rr.good.some(function(g){return g.indexOf("天赦")>=0;})) sheDays.push(ks+" "+rr.dayGZ);
+    }
+  }
+  console.log("2026 天赦日:", sheDays.join("、"));
+  chk(sheDays.length>=4 && sheDays.length<=8, "天赦日一年 4-8 日");
+  chk(sheDays.every(function(x){ return /戊寅|甲午|戊申|甲子/.test(x); }), "天赦日干支限于戊寅/甲午/戊申/甲子");
 })();
 
 
