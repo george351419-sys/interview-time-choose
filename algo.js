@@ -1244,19 +1244,21 @@ var WUHE_GAN = {0:5,5:0,1:6,6:1,2:7,7:2,3:8,8:3,4:9,9:4};
 var TIANXI_ZHI = { 2:10,3:10,4:10, 5:1,6:1,7:1, 8:4,9:4,10:4, 11:7,0:7,1:7 };
 /* 日级天马（日支三合 → 驿马支）：申子辰寅、寅午戌申、巳酉丑亥、亥卯未巳 */
 var RIMA_ZHI = { 8:2,0:2,4:2, 2:8,6:8,10:8, 5:11,9:11,1:11, 11:5,3:5,7:5 };
-/* 二十四山：[山名, 归支索引, 八方位]；天干/卦山归入相邻支组，供三煞/太岁/岁破/五黄判定 */
+/* 二十四山：[山名, 归支索引组, 八方位]。
+   纯三山（壬子癸/甲卯乙/丙午丁/庚酉辛）归中宫一支；四卦山（艮巽坤乾）兼辖两侧邻支，
+   故归支为两支，供三煞/太岁/岁破/五黄按山家所临方位判定。 */
 var MOUNTAINS = [
-  ["壬",0,"北"],["子",0,"北"],["癸",0,"北"],
-  ["丑",1,"东北"],["艮",2,"东北"],["寅",2,"东北"],
-  ["甲",3,"东"],["卯",3,"东"],["乙",3,"东"],
-  ["辰",4,"东南"],["巽",5,"东南"],["巳",5,"东南"],
-  ["丙",6,"南"],["午",6,"南"],["丁",6,"南"],
-  ["未",7,"西南"],["坤",8,"西南"],["申",8,"西南"],
-  ["庚",9,"西"],["酉",9,"西"],["辛",9,"西"],
-  ["戌",10,"西北"],["乾",11,"西北"],["亥",11,"西北"]
+  ["壬",[0],"北"],["子",[0],"北"],["癸",[0],"北"],
+  ["丑",[1],"东北"],["艮",[1,2],"东北"],["寅",[2],"东北"],
+  ["甲",[3],"东"],["卯",[3],"东"],["乙",[3],"东"],
+  ["辰",[4],"东南"],["巽",[4,5],"东南"],["巳",[5],"东南"],
+  ["丙",[6],"南"],["午",[6],"南"],["丁",[6],"南"],
+  ["未",[7],"西南"],["坤",[7,8],"西南"],["申",[8],"西南"],
+  ["庚",[9],"西"],["酉",[9],"西"],["辛",[9],"西"],
+  ["戌",[10],"西北"],["乾",[10,11],"西北"],["亥",[11],"西北"]
 ];
 function _mountainZhi(name){
-  for(var i=0;i<MOUNTAINS.length;i++){ if(MOUNTAINS[i][0]===name) return MOUNTAINS[i][1]; }
+  for(var i=0;i<MOUNTAINS.length;i++){ if(MOUNTAINS[i][0]===name) return MOUNTAINS[i][1].slice(); }
   return null;
 }
 /* 流年五黄所落支方：21 世纪入中星 = 9 - (年后两位各位和 mod 9)，0 作 9；流年星逆飞洛书 */
@@ -1382,7 +1384,7 @@ function dayRules(scene, dateStr, lon, opts){
   /* 6) 入宅专属：三煞 / 太岁 / 岁破 / 五黄 扶山 */
   if(scene==="house"){
     var sitZ=[];
-    if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz!=null) sitZ=[mz]; }
+    if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
     else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
     var forbid=SISHA_ZHI[yearZ]||[];
     var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
@@ -1410,5 +1412,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI };
 }

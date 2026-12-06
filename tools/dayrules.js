@@ -130,7 +130,9 @@ chk(rSanBride.bad.some(function(x){return x.indexOf("三娘煞")>=0;}), "嫁娶�
 
 /* 二十四山 */
 chk(A.MOUNTAINS.length===24, "二十四山共 24 个");
-chk(A.MOUNTAINS.some(function(m){return m[0]==="午"&&m[1]===6;}), "午山归午支");
+chk(A.MOUNTAINS.some(function(m){return m[0]==="午"&&m[1].length===1&&m[1][0]===6;}), "午山归午支");
+chk(A.MOUNTAINS.some(function(m){return m[0]==="艮"&&m[1].join()===[1,2].join();}), "艮山兼丑寅两支");
+chk(A.MOUNTAINS.some(function(m){return m[0]==="乾"&&m[1].join()===[10,11].join();}), "乾山兼戌亥两支");
 
 // 坐山犯太岁 / 岁破：2026 丙午年，太岁午、岁破子
 let rTai = A.dayRules("house", "2026-12-06", 120.0, { sitMount:"午" });
@@ -154,6 +156,17 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   }
   if(!hit) chk(false, "扫到子月寅日");
 })();
+
+// 五黄方位（对照公开逐年飞星：2023西北/2024西/2025东北/2026南/2027北/2028西南）
+(function(){
+  var expect = { 2023:[10,11], 2024:[9], 2025:[1,2], 2026:[6], 2027:[0], 2028:[7,8] };
+  Object.keys(expect).forEach(function(y){
+    var got=A.fiveYellowZhi(+y), exp=expect[y];
+    chk(got.length===exp.length && exp.every(function(z){return got.indexOf(z)>=0;}),
+      y+" 五黄方位 期望"+exp+" 得到"+got);
+  });
+})();
+
 
 
 (function(){

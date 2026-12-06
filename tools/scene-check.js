@@ -60,5 +60,18 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   }
 })();
 
+/* 分档线：非面试场景走独立标定，不沿用面试角色线；面试仍按角色 */
+(function(){
+  const S = sandbox.S;
+  S.scene = "house";  sandbox.setCut();
+  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 68) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  S.scene = "bridal"; sandbox.setCut();
+  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 66) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  S.scene = "interview"; S.role = "lead"; sandbox.setCut();
+  if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  console.log("分档线 ok：house 46/68、bridal 46/66、interview-lead 53/71");
+  S.scene = "house"; sandbox.setCut();
+})();
+
 console.log("bad", bad);
 process.exit(bad ? 1 : 0);

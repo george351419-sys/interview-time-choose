@@ -1,0 +1,74 @@
+/* 入宅 / 嫁娶 五年分布独立标定：低/中分界=p50，中/高分界=p85。
+ * 复刻前端 evalDay 的最终出分口径：奇门时辰分 + 日课 adj + 时辰冲主事 adj，
+ * 钳制 30–94；日课带硬忌的日子封顶 46。样本为未来五年每天 12 时辰，
+ * 主事人/新人取中性空盘（不填本命、坐山、生辰），避免把特定命局偏好写进通用分档线。
+ * 用法: node tools/calibrate-scenes.js [起年-月-日] [止年-月-日]
+ * 默认 2026-12-05 ~ 2031-12-04（与面试标定同一窗口）。 */
+const A = require("../algo.js");
+
+const LON = 121.47;
+const SCENES = ["house", "bridal"];
+
+const start = process.argv[2] || "2026-12-05";
+const end = process.argv[3] || "2031-12-04";
+
+function parse(s) { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); }
+function pct(arr, p) {
+  const n = arr.length; if (!n) return NaN;
+  const k = (n - 1) * p; const f = Math.floor(k), c = Math.ceil(k);
+  if (f === c) return arr[k];
+  return arr[f] + (arr[c] - arr[f]) * (k - f);
+}
+
+/* 与前端非面试 bias 一致：上午阳气 +3，午后/晚间 -2，其余 -1 */
+function sceneBias(h) { return (h >= 6 && h <= 12) ? 3 : (h >= 14 && h <= 20 ? -2 : -1); }
+
+/* q = 奇门时辰分（与原面试 TIER_CAL 同一口径，不含日课 adj）；
+ * f = 最终出分（含日课 adj、硬忌封顶 46），即前端 tierOf 实际所见。 */
+const buckets = {}, bucketsF = {};
+SCENES.forEach(s => { buckets[s] = []; bucketsF[s] = []; });
+
+let day = parse(start);
+const stop = parse(end);
+let days = 0;
+for (; day <= stop; day += 86400000) {
+  days++;
+  const d = new Date(day);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), dd = d.getUTCDate();
+  const ds = [y, String(m + 1).padStart(2, "0"), String(dd).padStart(2, "0")].join("-");
+  for (let h = 0; h < 24; h += 2) {
+    const ms = A.slotMoment(y, m + 1, dd, h, LON);
+    SCENES.forEach(sc => {
+      const opts = sc === "bridal"
+        ? { bride: null, groom: null, persons: [], folk: true, liyue: true }
+        : { persons: [], sitDir: "", sitMount: "", parentBirth: [], folk: true, liyue: true };
+      const dr = A.dayRules(sc, ds, LON, opts);
+      const w = A.sceneWeights("onsite", "lead", "cap", []);
+      const res = A.scoreMoment(ms, LON, {
+        bias: sceneBias(h), light: false, role: "lead",
+        weights: w, dirPal: null, xiyong: null, me: null, strong: false
+      });
+      let final = Math.max(30, Math.min(94, Math.round(res.score + dr.adj)));
+      if (dr.blocked) final = Math.min(final, 46);
+      if (isFinite(res.score)) buckets[sc].push(res.score);
+      if (isFinite(final)) bucketsF[sc].push(final);
+    });
+  }
+}
+
+console.log("样本天数", days, "每场景盘数", buckets.house.length);
+const out = {};
+function statOf(a){ return {
+  n:a.length, min:a[0], p10:Math.round(pct(a,.10)), p25:Math.round(pct(a,.25)),
+  p50:Math.round(pct(a,.50)), p75:Math.round(pct(a,.75)), p85:Math.round(pct(a,.85)),
+  p90:Math.round(pct(a,.90)), p95:Math.round(pct(a,.95)), max:a[a.length-1] };
+}
+SCENES.forEach(sc => {
+  const aq = buckets[sc].slice().sort((x,y)=>x-y);
+  const af = bucketsF[sc].slice().sort((x,y)=>x-y);
+  const sq = statOf(aq), sf = statOf(af);
+  out[sc] = [sq.p50, sq.p85];
+  console.log(sc.padEnd(8), "奇门口径", JSON.stringify(sq));
+  console.log("        ", "终分口径", JSON.stringify(sf));
+});
+console.log("\nTIER_CAL_SCENE =", JSON.stringify(out));

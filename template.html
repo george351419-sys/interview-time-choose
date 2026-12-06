@@ -477,8 +477,15 @@ var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人�
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
 
 var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,69], group:[52,68] };
+/* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
+var TIER_CAL_SCENE = { house:[46,68], bridal:[46,66] };
 var T_HI = 68, T_MID = 51;
-function setCut(){ var c = TIER_CAL[S.role] || TIER_CAL.lead; T_MID = c[0]; T_HI = c[1]; }
+function setCut(){
+  var c;
+  if (S.scene && S.scene !== "interview") { c = TIER_CAL_SCENE[S.scene] || TIER_CAL_SCENE.house; }
+  else { c = TIER_CAL[S.role] || TIER_CAL.lead; }
+  T_MID = c[0]; T_HI = c[1];
+}
 function tierOf(v){ return v>=T_HI ? "hot" : (v>=T_MID ? "mid" : "low"); }
 
 var SAY = {
@@ -713,7 +720,10 @@ function calcBlock(r){
     out += line('宫对我的生克 ' + dp.rel + ' × 55% ＋ 月令旺衰 ' + dp.month + ' × 45%' + ((S.scene==="interview" && S.form === "remote") ? '（远程面试，地利权重已压到 1%，这一项不参与排序）' : '（未填前往方位，两项各占一半）'));
   }
   out += '<div class="cf-h">分档线的来历</div>';
-  out += line('低/中分界 ' + T_MID + '、中/高分界 ' + T_HI + '：按未来五年（2026-12 至 2031-12）每天 12 时辰、每角色约 21912 个时局标定，取该角色分布<b>中位数</b>（p50）与<b>第 85 百分位</b>（p85）。');
+  var cutBasis = (S.scene && S.scene !== "interview")
+    ? '按该场景（' + (S.scene==="house"?"入宅":"嫁娶") + '）未来五年（2026-12 至 2031-12）每天 12 时辰、约 21912 个时局的终分分布标定'
+    : '按未来五年（2026-12 至 2031-12）每天 12 时辰、每角色约 21912 个时局标定';
+  out += line('低/中分界 ' + T_MID + '、中/高分界 ' + T_HI + '：' + cutBasis + '，取分布<b>中位数</b>（p50）与<b>第 85 百分位</b>（p85）。');
 
   /* 日课层与时辰冲煞：非面试场景才叠加 */
   if (!ivC && r.dayRule) {
