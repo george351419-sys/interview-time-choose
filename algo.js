@@ -1200,14 +1200,31 @@ var YANGGONG = [[1,13],[2,11],[3,9],[4,7],[5,5],[6,3],[7,1],[7,29],[8,27],[9,25]
 
 /* 十恶大败日（日干支，嫁娶/入宅/出行皆忌）：甲辰乙巳与壬申，丙申丁亥及庚辰，戊戌癸亥加辛巳，己丑都来十位神 */
 var SHI_E = ["甲辰","乙巳","壬申","丙申","丁亥","庚辰","辛巳","戊戌","己丑","癸亥"];
-/* 红沙日：农历月 → 所忌日支（一四七十月忌酉，二五八十一月忌巳，三六九十二月忌丑） */
-var HONGSHA_ZHI = { 1:9,4:9,7:9,10:9, 2:5,5:5,8:5,11:5, 3:1,6:1,9:1,12:1 };
+/* 红沙日：按节气月支孟仲季——四孟（寅巳申亥）忌酉、四仲（卯午酉子）忌巳、四季（辰未戌丑）忌丑 */
+var HONGSHA_ZHI = { 2:9,5:9,8:9,11:9, 3:5,6:5,9:5,0:5, 4:1,7:1,10:1,1:1 };
 /* 喜神方位（日干 → 八方）：甲己艮东北、乙庚乾西北、丙辛坤西南、丁壬离正南、戊癸巽东南 */
 var XISHEN_DIR = { 0:"东北",5:"东北", 1:"西北",6:"西北", 2:"西南",7:"西南", 3:"正南",8:"正南", 4:"东南",9:"东南" };
-function _ganYang(i){ return i%2===0; }
-function _zhiYang(i){ return i%2===0; }
-/* 阴阳不将（简化通行口径）：日干与日支阴阳相配、不相杂 */
-function _bujiang(ganI, zhiI){ return _ganYang(ganI) !== _zhiYang(zhiI); }
+
+/* 阴阳不将日：按月建（节气月支）分厌前干 / 厌后支，干入厌前、支入厌后方为不将。
+   键为月支索引（寅2 卯3 辰4 巳5 午6 未7 申8 酉9 戌10 亥11 子0 丑1），g 为厌前干索引，z 为厌后支索引。 */
+var BUJIANG = {
+  2:{g:[2,3,6,7],   z:[0,1,2,3]},
+  3:{g:[1,2,3,5,6], z:[10,0,1,2]},
+  4:{g:[0,1,2,3,5], z:[9,10,0,1]},
+  5:{g:[4,0,1,2,3], z:[8,9,10,0]},
+  6:{g:[9,4,0,1,2], z:[7,8,9,10]},
+  7:{g:[8,9,4,0,1], z:[6,7,8,9,10]},
+  8:{g:[8,9,4,0,1], z:[5,6,7,8,9]},
+  9:{g:[7,8,9,4,0], z:[4,5,6,7,8]},
+  10:{g:[6,7,8,9,4],z:[3,4,5,6,7]},
+  11:{g:[6,7,8,9,5],z:[2,3,4,5,6]},
+  0:{g:[3,5,6,7,8], z:[1,2,3,4,5]},
+  1:{g:[2,3,5,6,7], z:[0,1,2,3,4]}
+};
+function _bujiang(monthZhi, ganI, zhiI){
+  var row = BUJIANG[monthZhi];
+  return !!row && row.g.indexOf(ganI)>=0 && row.z.indexOf(zhiI)>=0;
+}
 
 function _isLiJue(p, Y){
   var targets = { "四绝":[315,45,135,225], "四离":[0,90,180,270] };
@@ -1263,10 +1280,10 @@ function dayRules(scene, dateStr, lon, opts){
   var dayGan=p.dIdx%10;
   var dayGZname=GAN[dayGan]+ZHI[dayZ];
   if(SHI_E.indexOf(dayGZname)>=0) hard("十恶大败日（"+dayGZname+"）");
-  var hs=HONGSHA_ZHI[lunar.month];
-  if(hs!=null && dayZ===hs) hard("红沙日（农历"+lunar.month+"月忌"+ZHI[hs]+"日）");
-  var bj=_bujiang(dayGan, dayZ);
-  if(bj) good_("不将日（干支阴阳相配）");
+  var hs=HONGSHA_ZHI[monthZ];
+  if(hs!=null && dayZ===hs) hard("红沙日（"+ZHI[monthZ]+"月忌"+ZHI[hs]+"日）");
+  var bj=_bujiang(monthZ, dayGan, dayZ);
+  if(bj && scene==="bridal") good_("不将日（嫁娶阴阳相配）");
   var xs=XISHEN_DIR[dayGan]||"";
 
   /* 5) 嫁娶专属 */
@@ -1308,5 +1325,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG };
 }

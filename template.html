@@ -1215,7 +1215,7 @@ function bind(){
     el.onclick = function(){ S.timeMode = el.dataset.timemode; _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-scene]").forEach(function(el){
-    el.onclick = function(){ S.scene = el.dataset.scene; S.cand = SCENE_META[S.scene].morning.slice(); _dayCache = {}; render(true); };
+    el.onclick = function(){ S.scene = el.dataset.scene; S.cand = SCENE_META[S.scene].morning.slice(); S.cands = []; _dayCache = {}; render(true); };
   });
   var fh = document.getElementById("f-host");
   if (fh) fh.onchange = function(e){ S.hostZhi = e.target.value; _dayCache = {}; render(true); };
