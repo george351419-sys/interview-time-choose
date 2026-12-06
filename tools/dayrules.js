@@ -67,5 +67,31 @@ chk(typeof rx.bujiang==="boolean", "返回不将标记");
 chk(["东北","西北","西南","正南","东南","正东","正西","正北"].indexOf(rx.xishen)>=0, "喜神方位合法: "+rx.xishen);
 console.log("bujiang", rx.bujiang, "xishen", rx.xishen);
 
+// 开关：民俗避讳关闭后，三娘煞/杨公忌/鬼月/朔望不再出现
+(function(){
+  let folkOn=null, folkOff=null;
+  for(let d=1;d<=60;d++){
+    let ds="2026-12-"+String(d).padStart(2,"0");
+    let on=A.dayRules("house", ds, 120.0, { folk:true });
+    if(on.bad.concat(on.notes).some(function(x){return /三娘煞|杨公忌|鬼月|朔望/.test(x);})){ folkOn=ds; folkOff=A.dayRules("house", ds, 120.0, { folk:false }); break; }
+  }
+  console.log("民俗忌日样例:", folkOn);
+  chk(folkOn!=null, "扫到一个民俗忌日");
+  if(folkOff) chk(!folkOff.bad.concat(folkOff.notes).some(function(x){return /三娘煞|杨公忌|鬼月|朔望/.test(x);}), "folk 关闭后民俗忌日不再计入");
+})();
+
+// 开关：嫁娶大利月/妨月关闭后，妨月与大利月备注不再出现
+(function(){
+  let on=null, off=null, ds=null;
+  for(let d=1;d<=60;d++){
+    let k="2026-12-"+String(d).padStart(2,"0");
+    let a=A.dayRules("bridal", k, 120.0, { bride:0, groom:1, liyue:true });
+    if(a.notes.some(function(x){return /大利月|小利月|妨/.test(x);})){ ds=k; on=a; off=A.dayRules("bridal", k, 120.0, { bride:0, groom:1, liyue:false }); break; }
+  }
+  console.log("行嫁月样例:", ds);
+  chk(ds!=null, "扫到一个行嫁月相关日");
+  if(off) chk(!off.notes.some(function(x){return /大利月|小利月|妨/.test(x);}), "liyue 关闭后行嫁月备注不再计入");
+})();
+
 console.log("bad", bad);
 process.exit(bad?1:0);

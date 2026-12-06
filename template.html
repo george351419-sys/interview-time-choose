@@ -218,6 +218,8 @@ var S = {
   scene:"interview", date:"", dateEnd:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", brideZhi:"", groomZhi:"", parentsZhi:[],
+  /* 口径开关：民俗避讳（三娘煞/杨公忌/鬼月/朔望）、嫁娶大利月与妨月，默认开启 */
+  optFolk:true, optLiyue:true,
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", gender:"f", job:"money", topic:"cap"
 };
@@ -286,8 +288,9 @@ function rulePersons(){
   return [];
 }
 function ruleOpts(){
-  if (S.scene==="house") return { persons:rulePersons(), sitDir:S.sitDir };
-  if (S.scene==="bridal") return { persons:rulePersons(), bride: S.brideZhi!==""?+S.brideZhi:null, groom: S.groomZhi!==""?+S.groomZhi:null };
+  var base = { folk:S.optFolk, liyue:S.optLiyue };
+  if (S.scene==="house") return Object.assign(base, { persons:rulePersons(), sitDir:S.sitDir });
+  if (S.scene==="bridal") return Object.assign(base, { persons:rulePersons(), bride: S.brideZhi!==""?+S.brideZhi:null, groom: S.groomZhi!==""?+S.groomZhi:null });
   return { persons:[] };
 }
 var SCENE_META = {
@@ -346,7 +349,7 @@ function solarNote(){
 }
 var _dayCache = {};
 function evalDay(dateStr, lon, light){
-  var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.brideZhi, S.groomZhi, S.parentsZhi.join(".")].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.optFolk?1:0, S.optLiyue?1:0].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   if (Object.keys(_dayCache).length > 400) _dayCache = {};   /* 防止久用后缓存无限增长 */
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
@@ -788,6 +791,17 @@ function vInput(){
     extraBody = '<div class="field"><label class="field-lbl">这一面主要是谁在面</label><div class="roles" id="f-roles">'+roleCards+'</div></div>';
   }
   var advInterview = S.scene==="interview";
+  var switchBody = "";
+  if(!advInterview){
+    switchBody = '<div class="field"><label class="field-lbl">民俗避讳</label>'+
+      '<div class="seg"><div class="seg-item '+(S.optFolk?'on':'')+'" data-folk="1">开启</div><div class="seg-item '+(S.optFolk?'':'on')+'" data-folk="0">关闭</div></div>'+
+      '<p class="hint">开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日；关闭后只按术数凶煞（冲煞、月破岁破、红沙、十恶大败、四离四绝等）筛选。</p></div>';
+    if(S.scene==="bridal"){
+      switchBody += '<div class="field"><label class="field-lbl">嫁娶大利月 / 妨月</label>'+
+        '<div class="seg"><div class="seg-item '+(S.optLiyue?'on':'')+'" data-liyue="1">开启</div><div class="seg-item '+(S.optLiyue?'':'on')+'" data-liyue="0">关闭</div></div>'+
+        '<p class="hint">行嫁大利月、妨翁姑父母夫主女身为古法通书口径；关闭后不按新娘生肖限行嫁月份，只看合婚、不将与盘面。</p></div>';
+    }
+  }
   var advBody = `
     <div class="field"><label class="field-lbl" for="f-city">所在城市（一般留空即可）</label>
       <select class="input" id="f-city">${cityOpts}</select>
@@ -818,6 +832,7 @@ function vInput(){
     </div>
     ${S.timeMode==='fixed' ? fixedBody : rangeBody}
     ${extraBody}
+    ${switchBody}
   </div>
   <div class="fold adv-fold ${S.advOpen?'on':''}">
     <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置<span style="font-weight:400;color:#6B8AA6;font-size:11px;">　城市${advInterview?' · 形式 · 岗位 · 议题 · 安排 · 生辰':''}</span></span><span class="adv-tag">${S.advOpen?'收起 ▴':'展开 ▾'}</span></div>
@@ -1217,6 +1232,12 @@ function bind(){
   document.querySelectorAll("[data-scene]").forEach(function(el){
     el.onclick = function(){ S.scene = el.dataset.scene; S.cand = SCENE_META[S.scene].morning.slice(); S.cands = []; _dayCache = {}; render(true); };
   });
+  document.querySelectorAll("[data-folk]").forEach(function(el){
+    el.onclick = function(){ S.optFolk = el.dataset.folk==="1"; _dayCache = {}; render(true); };
+  });
+  document.querySelectorAll("[data-liyue]").forEach(function(el){
+    el.onclick = function(){ S.optLiyue = el.dataset.liyue==="1"; _dayCache = {}; render(true); };
+  });
   var fh = document.getElementById("f-host");
   if (fh) fh.onchange = function(e){ S.hostZhi = e.target.value; _dayCache = {}; render(true); };
   var fb = document.getElementById("f-bride");
@@ -1313,6 +1334,7 @@ function saveRecord(){
     savedAt: new Date().toISOString(),
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     scene: S.scene, hostZhi: S.hostZhi, familyZhi: S.familyZhi.slice(), sitDir: S.sitDir, brideZhi: S.brideZhi, groomZhi: S.groomZhi, parentsZhi: S.parentsZhi.slice(),
+    optFolk: S.optFolk, optLiyue: S.optLiyue,
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
     best: { name: best.slot.name, t: best.slot.t, score: best.score, say: sceneHeadline(best), date: best.date || "" },
@@ -1346,6 +1368,7 @@ function restoreRecord(id){
   S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || "";
   S.scene = r.scene || "interview"; S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
+  S.optFolk = r.optFolk !== false; S.optLiyue = r.optLiyue !== false;
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
   go("#/result");

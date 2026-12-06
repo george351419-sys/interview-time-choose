@@ -1268,11 +1268,14 @@ function dayRules(scene, dateStr, lon, opts){
   if(jian.bad) soft(jian.name+"日");
   else if(jian.ji) good_(jian.name+"日");
 
-  /* 4) 民俗忌日 */
-  if(SANNiang_DAY.indexOf(lunar.day)>=0) hard("三娘煞（农历"+lunar.day+"日）");
-  var yg=YANGGONG.some(function(a){ return a[0]===lunar.month && a[1]===lunar.day; });
-  if(yg) hard("杨公忌日");
-  if(lunar.day===1||lunar.day===15) soft("朔望日（农历"+(lunar.day===1?"初一":"十五")+"）");
+  /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */
+  if(opts.folk !== false){
+    if(SANNiang_DAY.indexOf(lunar.day)>=0) hard("三娘煞（农历"+lunar.day+"日）");
+    var yg=YANGGONG.some(function(a){ return a[0]===lunar.month && a[1]===lunar.day; });
+    if(yg) hard("杨公忌日");
+    if(lunar.day===1||lunar.day===15) soft("朔望日（农历"+(lunar.day===1?"初一":"十五")+"）");
+    if(lunar.month===7) soft("鬼月（农历七月，部分家庭避办喜事）");
+  }
   var lj=_isLiJue(p,y);
   if(lj) hard(lj+"日（节气前一日）");
 
@@ -1289,7 +1292,7 @@ function dayRules(scene, dateStr, lon, opts){
   /* 5) 嫁娶专属 */
   if(scene==="bridal"){
     var bride=opts.bride, groom=opts.groom;
-    if(bride!=null && !isNaN(bride)){
+    if(bride!=null && !isNaN(bride) && opts.liyue !== false){
       var dm=DAYI_MONTH[bride]||[], xl=XIAOLI_MONTH[bride]||[], fz=FANG_MONTH[bride]||{};
       if(dm.indexOf(lunar.month)>=0) good_("新娘大利月（农历"+lunar.month+"月）");
       else if(xl.indexOf(lunar.month)>=0) good_("新娘小利月（农历"+lunar.month+"月）");
