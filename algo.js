@@ -827,7 +827,7 @@ function palaceScore(q, p, pal, useWX, w) {
   if (hasGuiren) { shen += 8; geNote.push("天乙贵人临宫"); }
   if (shen > 96) shen = 96;
 
-  /* 格局：三奇临宫、值符得使、经典吉/凶格 */
+  /* 格局：三奇临宫、三奇得使（三奇临值使门）、经典吉/凶格 */
   var ge = 50;
   var tianGan = (q.tianStems || {})[pal] || "";
   /* 天禽随天芮所带的中宫地盘干：一并纳入格局 / 三奇 / 入墓 / 击刑判定 */
@@ -846,7 +846,8 @@ function palaceScore(q, p, pal, useWX, w) {
   });
   var sanQi = ["乙", "丙", "丁"];
   if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += 12; geNote.push("三奇临宫"); }
-  if (pal === q.tianFuPalace && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("值符得使"); }
+  /* 三奇得使：《奇门法窍》——三奇在天盘、所临之门正是值使门（并非「三奇临值符宫」） */
+  if (door === q.fuDoor && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("三奇得使"); }
   pats.forEach(function (pt) {
     geNote.push(pt.n);
     ge += (pt.v === "吉" ? 10 : -12);

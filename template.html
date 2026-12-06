@@ -411,10 +411,10 @@ function collectRows(light){
 }
 function rangeLabel(){
   if (S.timeMode === "fixed") return "固定候选 " + (S.cands||[]).length + " 个时段";
-  if (S.dateEnd && S.dateEnd !== S.date) return shortDate(S.date) + " ～ " + shortDate(S.dateEnd);
+  if (S.dateEnd && S.dateEnd > S.date) return shortDate(S.date) + " ～ " + shortDate(S.dateEnd);
   return fmtDate(S.date);
 }
-function multiDay(){ return S.timeMode === "fixed" || (S.dateEnd && S.dateEnd !== S.date); }
+function multiDay(){ return S.timeMode === "fixed" || (S.dateEnd && S.dateEnd > S.date); }
 
 /* 分档线来自全量标定：2026–2030 五年、每天 12 个时辰，按「阴阳遁+局数+时干支+日干+月支」
    去重后得 8640 个互不重复的时局（一年只有 4380 时辰，覆盖不到一半，五年才饱和）。
@@ -1155,7 +1155,7 @@ function submitPro(){
 
 /* ===================== 历史记录（本地留存，用于回顾与优化算法） ===================== */
 var REC_KEY = "io_records_v1";
-function loadRecords(){ try { return JSON.parse(localStorage.getItem(REC_KEY)) || []; } catch(e){ return []; } }
+function loadRecords(){ try { var a = JSON.parse(localStorage.getItem(REC_KEY)); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
 function persistRecords(arr){ try { localStorage.setItem(REC_KEY, JSON.stringify(arr)); } catch(e){} }
 function roleN(id){ var r = ROLES.filter(function(x){return x.id===id;})[0]; return r ? r.n : id; }
 function jobN(id){ var r = JOBS.filter(function(x){return x.id===id;})[0]; return r ? r.n : id; }
