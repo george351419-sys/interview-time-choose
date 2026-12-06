@@ -1460,15 +1460,27 @@ var WUXING_KE = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
 var XUNLUO_MOUNTAIN = {0:"癸",1:"艮",2:"甲",3:"乙",4:"巽",5:"丙",6:"丁",7:"坤",8:"庚",9:"辛",10:"乾",11:"壬"};
 /* 穿山罗睺（年干五虎遁甲干所临，参考）：甲己戌、乙庚申、丙辛午、丁壬辰、戊癸子寅 */
 var CHUANLUO_MOUNTAIN = {0:["戌"],5:["戌"], 1:["申"],6:["申"], 2:["午"],7:["午"], 3:["辰"],8:["辰"], 4:["子","寅"],9:["子","寅"]};
-/* 补龙：来龙五行与支五行的关系——扶（比和/支生龙）、泄（龙生支）、克（支克龙） */
-function longRel(lw, zhi){
-  var dw=ZHI_WUXING[zhi]; if(!dw || !lw) return "";
+/* 补龙：来龙五行与支五行的关系——扶（比和/支生龙）、泄（龙生支/龙克支）、克（支克龙） */
+function longRelWx(lw, dw){
+  if(!dw || !lw) return "";
   if(lw===dw) return "扶";
   if(WUXING_SHENG[dw]===lw) return "扶";            /* 支生龙 */
   if(WUXING_SHENG[lw]===dw || WUXING_KE[lw]===dw) return "泄";  /* 龙生支 / 龙克支，气泄出 */
   if(WUXING_KE[dw]===lw) return "克";              /* 支克龙 */
   return "";
 }
+function longRel(lw, zhi){ return longRelWx(lw, ZHI_WUXING[zhi]); }
+/* 六十甲子纳音五行（按六十甲子序，两两一纳音）：[纳音名, 五行] */
+var NAYIN_PAIRS = [
+  ["海中金","金"],["炉中火","火"],["大林木","木"],["路旁土","土"],["剑锋金","金"],["山头火","火"],
+  ["涧下水","水"],["城头土","土"],["白蜡金","金"],["杨柳木","木"],["泉中水","水"],["屋上土","土"],
+  ["霹雳火","火"],["松柏木","木"],["长流水","水"],["沙中金","金"],["山下火","火"],["平地木","木"],
+  ["壁上土","土"],["金箔金","金"],["覆灯火","火"],["天河水","水"],["大驿土","土"],["钗钏金","金"],
+  ["桑柘木","木"],["大溪水","水"],["沙中土","土"],["天上火","火"],["石榴木","木"],["大海水","水"]
+];
+var NAYIN_WX = [];
+for(var _ni=0;_ni<30;_ni++){ NAYIN_WX.push(NAYIN_PAIRS[_ni][1]); NAYIN_WX.push(NAYIN_PAIRS[_ni][1]); }
+function nayinWx(gzIdx){ return NAYIN_WX[((gzIdx%60)+60)%60] || ""; }
 /* 十二时辰固定值神（黄道/黑道）：[值神名, 是否黄道吉] */
 var SHICHEN_SHEN = {
   0:["青龙",1], 1:["明堂",1], 2:["天刑",0], 3:["朱雀",0],
@@ -1673,16 +1685,18 @@ function dayRules(scene, dateStr, lon, opts){
       if(opts.sitMount===xlName) soft("坐山临巡山罗睺（岁前一位，忌立向，开山宜慎）");
       var cl=CHUANLUO_MOUNTAIN[yearGan]||[];
       if(opts.sitMount && cl.indexOf(opts.sitMount)>=0) soft("坐山临穿山罗睺（参考，年干遁甲所临之山）");
-      /* 补龙扶泄：年/月/日三柱地支同参；时支扶泄在时辰层叠加 */
+      /* 补龙扶泄：年/月/日地支 + 年柱/日柱纳音同参；时支扶泄在时辰层叠加 */
       if(opts.longWuxing){
         var rels=[yearZ,monthZ,dayZ].map(function(z){ return longRel(opts.longWuxing,z); });
+        rels.push(longRelWx(opts.longWuxing, nayinWx(p.yIdx)));
+        rels.push(longRelWx(opts.longWuxing, nayinWx(p.dIdx)));
         var fu=rels.filter(function(r){return r==="扶";}).length;
         var xie=rels.filter(function(r){return r==="泄";}).length;
         var ke=rels.filter(function(r){return r==="克";}).length;
-        if(ke>0) soft("三柱克龙（"+ke+"支克来龙"+opts.longWuxing+"，气受克）");
-        else if(xie>=2) soft("三柱泄龙（"+xie+"支泄来龙"+opts.longWuxing+"，气散）");
-        else if(fu>=1 && xie===0 && ke===0) good_("三柱扶龙（"+fu+"支比和/生扶来龙"+opts.longWuxing+"）");
-        else if(fu>=1) soft("三柱扶泄相抵（宜另择生扶之课）");
+        if(ke>0) soft("四柱克龙（"+ke+"处克来龙"+opts.longWuxing+"，气受克）");
+        else if(xie>=2) soft("四柱泄龙（"+xie+"处泄来龙"+opts.longWuxing+"，气散）");
+        else if(fu>=1 && xie===0 && ke===0) good_("四柱扶龙（"+fu+"处比和/生扶来龙"+opts.longWuxing+"）");
+        else if(fu>=1) soft("四柱扶泄相抵（宜另择生扶之课）");
       }
     }
   }

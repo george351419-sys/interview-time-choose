@@ -184,6 +184,9 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(A.CHUANLUO_MOUNTAIN[0].join()===["戌"].join() && A.CHUANLUO_MOUNTAIN[9].join()===["子","寅"].join(), "穿山罗睺：甲年戌、癸年子寅");
   /* 补龙关系：木龙逢寅卯比和为扶、逢午火泄、逢辰土克 */
   chk(A.longRel("木",2)==="扶" && A.longRel("木",6)==="泄" && A.longRel("木",8)==="克", "补龙：扶/泄/克判定");
+  /* 六十甲子纳音：甲子乙丑金、丙寅火、癸亥水 */
+  chk(A.nayinWx(0)==="金" && A.nayinWx(1)==="金" && A.nayinWx(2)==="火" && A.nayinWx(59)==="水", "纳音五行：甲子金、丙寅火、癸亥水");
+  chk(A.NAYIN_WX.length===60, "纳音表六十位齐全");
   /* 补龙样例：木龙三柱 */
   var gl=A.dayRules("grave","2026-12-06",120.0,{persons:[],longWuxing:"木",deed:"安葬"});
   console.log("补龙样例 notes:", JSON.stringify(gl.notes.filter(function(n){return /龙/.test(n);})));
