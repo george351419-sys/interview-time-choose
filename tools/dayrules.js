@@ -159,7 +159,11 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
 
 // 阴宅常量表校验
 (function(){
-  chk(A.BASHA_ZHI["子"]===5 && A.BASHA_ZHI["艮"]===2, "八煞：子山忌辰、艮山忌寅");
+  /* 八煞：坎龙辰、坤兔卯、震猴申、巽鸡酉、乾马午、兑蛇巳、艮虎寅、离猪亥 */
+  var bashaExp = { "子":4, "未":3, "卯":8, "辰":9, "戌":6, "庚":5, "丑":2, "丙":11 };
+  Object.keys(bashaExp).forEach(function(m){
+    chk(A.BASHA_ZHI[m]===bashaExp[m], "八煞："+m+"山忌"+A.ZHI[bashaExp[m]]);
+  });
   chk(A.JIESHA_GROUP[6]===11 && A.JIESHA_GROUP[0]===5, "劫煞：寅午戌亥、申子辰巳");
   chk(A.ZHONGSANG_GAN[1].join()===[0,6].join(), "重丧：正月甲庚");
   chk(A.SANSANG_ZHI[1]===4 && A.SANSANG_ZHI[7]===10, "三丧：春辰秋戌");
