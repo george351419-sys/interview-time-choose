@@ -144,7 +144,18 @@ chk(rPb.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "生日当�
 let rPbOff = A.dayRules("bridal", "2026-12-06", 120.0, { parentBirth:["12-06"], folk:false });
 chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk 关闭后父母生日不计入");
 
-// 日级吉神表：60 天扫描应能见到天德/月德/天喜/天马中的若干类
+// 日天马：以月支三合起驿马。子月(0)马在寅(2)，子月寅日应命中
+(function(){
+  let hit=null;
+  for(let d=1;d<=40;d++){
+    let dt=new Date(Date.UTC(2026,11,d)); const ds=dt.toISOString().slice(0,10);
+    let r=A.dayRules("house", ds, 120.0, {});
+    if(r.monthZhi===0 && r.dayZhi===2){ hit=ds; chk(r.good.some(function(x){return /日天马/.test(x);}), "子月寅日判日天马（"+ds+"）"); break; }
+  }
+  if(!hit) chk(false, "扫到子月寅日");
+})();
+
+
 (function(){
   var saw={};
   for(let d=1;d<=60;d++){

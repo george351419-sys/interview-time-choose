@@ -1515,7 +1515,8 @@ function dayRules(scene, dateStr, lon, opts){
   if(ydg!=null && dayGan===ydg) good_("月德贵人");
   if(ydg!=null && dayGan===WUHE_GAN[ydg]) good_("月德合");
   if(dayZ===TIANXI_ZHI[monthZ]) good_("天喜临日");
-  if(dayZ===RIMA_ZHI[dayZ]) good_("日天马（驿马临日）");
+  /* 日天马：以月支三合局起驿马，日支逢之（申子辰月寅日、寅午戌月申日、亥卯未月巳日、巳酉丑月亥日） */
+  if(dayZ===RIMA_ZHI[monthZ]) good_("日天马（月将驿马临日）");
 
   /* 5) 嫁娶专属 */
   if(scene==="bridal"){
