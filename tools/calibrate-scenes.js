@@ -61,16 +61,17 @@ for (; day <= stop; day += 86400000) {
         if (A.LU_ZHI[dr.dayGan] === zhi) slotAdj += 2;
         if (A.EMPOWER_ZHI[dr.dayGan] === zhi) slotAdj += 2;
         if (A.LIUHE[dr.dayZhi] === zhi) slotAdj += 1;
-        if (sc !== "grave") {
+        else if (zhi === dr.dayZhi) slotAdj -= 1;          /* 日时伏吟（同支，非三合） */
+        else if (sc !== "grave") {
           const sg0 = A.SANHE_GROUPS.find(g => g.includes(dr.dayZhi));
-          if (sg0 && sg0.includes(zhi)) slotAdj += 1;
+          if (sg0 && sg0.includes(zhi)) slotAdj += 1;      /* 三合须另两支相会 */
         }
       }
       if (sc === "grave") {
         const zhi = h / 2;
         if (sc === "grave" && dr) {
           const sg = A.SANHE_GROUPS.find(g => g.includes(dr.dayZhi));
-          if (sg && sg.includes(zhi)) slotAdj += 1;                   /* 安葬三合辅吉 */
+          if (sg && sg.includes(zhi) && zhi !== dr.dayZhi) slotAdj += 1;   /* 安葬三合辅吉（同支为伏吟不计） */
         }
         if (opts.folk) { if ((h >= 14 && h <= 18) || h >= 20) slotAdj -= 2; }
       }

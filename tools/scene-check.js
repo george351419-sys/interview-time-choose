@@ -27,8 +27,11 @@ function checkScene(scene, opts){
   rows.forEach(r => {
     if (r.score < 30 || r.score > 94) { console.log("FAIL", scene, "score", r.slot.name, r.score); bad++; }
     if (!r.dayRule) { console.log("FAIL", scene, "no dayRule", r.slot.name); bad++; }
-    /* 硬忌日封顶：不得进入中高档 */
-    if (r.dayRule.blocked && r.score >= sandbox.T_MID) { console.log("FAIL", scene, "硬忌日分数过高", r.slot.name, r.score); bad++; }
+    /* 硬忌日封顶：固定 45，不得进入中高档（分档线各场景 57/58/59 均高于 45） */
+    if (r.dayRule.blocked && r.score > 45) { console.log("FAIL", scene, "硬忌日未封顶到45", r.slot.name, r.score); bad++; }
+    /* 三合时不得落在时支==日支（伏吟），也不得与伏吟同时出现 */
+    if (String(r.shen||"").indexOf("三合")>=0 && r.slot.zhi===r.dayRule.dayZhi) { console.log("FAIL", scene, "同支误判三合", r.slot.name, r.shen); bad++; }
+    if (String(r.shen||"").indexOf("伏吟")>=0 && String(r.shen||"").indexOf("三合")>=0) { console.log("FAIL", scene, "伏吟与三合并存", r.slot.name, r.shen); bad++; }
   });
   // 渲染各视图不抛错
   ["input","light","pro","result","card","history"].forEach(v => {
@@ -75,6 +78,25 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
 (function(){
   const S = sandbox.S;
   S.scene = "house";  sandbox.setCut();
+  /* 阴宅：时冲仙命须在时辰层扣分（日冲仙命由日课层另计，不重复） */
+  {
+    const S = sandbox.S;
+    S.scene = "grave"; S.date = "2026-12-06"; S.dateEnd = "2026-12-06"; S.timeMode = "range";
+    S.cand = [0,1,2,3,4,5,6,7,8,9,10,11]; S.cands = [];
+    S.mournerZhi = []; S.immortalZhi = ""; S.sitDir = ""; S.sitMount = ""; S.deed = "安葬"; S.longWuxing = ""; S.fenjin = "";
+    sandbox._dayCache = {};
+    const base = sandbox.collectRows(false);
+    const dz = base[0] && base[0].dayRule ? base[0].dayRule.dayZhi : null;
+    if (dz != null) {
+      S.immortalZhi = String(dz);
+      sandbox._dayCache = {};
+      const rows2 = sandbox.collectRows(false);
+      const chong = (dz + 6) % 12;
+      const hit = rows2.find(r => r.slot.zhi === chong);
+      if (!hit || !hit.slotClash) { console.log("FAIL grave 时冲仙命未计入", chong, hit && hit.slotClash); bad++; }
+      else console.log("时冲仙命 ok：仙命支", dz, "→", chong, "时扣分");
+    }
+  }
   if (sandbox.T_MID !== 57 || sandbox.T_HI !== 74) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "bridal"; sandbox.setCut();
   if (sandbox.T_MID !== 58 || sandbox.T_HI !== 75) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
