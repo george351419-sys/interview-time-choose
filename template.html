@@ -463,7 +463,7 @@ function evalDay(dateStr, lon, light){
     }
     var finalScore = Math.max(30, Math.min(94, Math.round(r.score + dayAdj + slotAdj)));
     /* 日课带硬忌的日子不得进入中高档，避免盘面分高被推荐成首选 */
-    if (dr && dr.blocked) finalScore = Math.min(finalScore, 45);
+    if (dr && dr.blocked) finalScore = Math.min(finalScore, HARD_CAP);
     rows.push({
       slot: { zhi: s.zhi, name: s.name, h: s.h, t: slotClock(s.zhi, dateStr) },
       score: finalScore,
@@ -543,6 +543,8 @@ var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,6
 /* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
 var TIER_CAL_SCENE = { house:[57,74], bridal:[58,75], grave:[59,76] };
 var T_HI = 68, T_MID = 51;
+/* 日课带硬忌时的终分封顶：须低于所有场景的低/中分界（当前最低为 53），取 45 */
+var HARD_CAP = 45;
 function setCut(){
   var c;
   if (S.scene && S.scene !== "interview") { c = TIER_CAL_SCENE[S.scene] || TIER_CAL_SCENE.house; }
@@ -687,11 +689,25 @@ function headline(r){
   return base + tail + "。";
 }
 
+/* 农历中文写法：闰六月初八 / 十月廿八（原写法「闰6月8」不合通书习惯） */
+var CN_MONTH=["正","二","三","四","五","六","七","八","九","十","十一","十二"];
+var CN_DIGIT=["一","二","三","四","五","六","七","八","九","十"];
+function lunarDayCN(d){
+  if(d===10) return "初十";
+  if(d===20) return "二十";
+  if(d===30) return "三十";
+  var t=["初","十","廿","三"][Math.floor(d/10)] || "初";
+  return t + (CN_DIGIT[d%10-1]||"");
+}
+function lunarLabel(l){
+  if(!l) return "";
+  return (l.leap ? "闰" : "") + CN_MONTH[(l.month-1)%12] + "月" + lunarDayCN(l.day);
+}
+
 /* 日课规则一行：农历 + 建星 + 宜忌标签 */
 function dayRuleHtml(dr){
   if(!dr) return "";
-  var lmName = (dr.lunar.leap ? "闰" : "") + dr.lunar.month + "月";
-  var parts=["农历"+lmName+dr.lunar.day+" · "+dr.jian.name+"日"];
+  var parts=["农历"+lunarLabel(dr.lunar)+" · "+dr.jian.name+"日"];
   dr.good.forEach(function(g){ parts.push('<span style="color:#6B7A57;">吉·'+g+'</span>'); });
   dr.bad.forEach(function(b){ parts.push('<span style="color:#A63A2B;">忌·'+b+'</span>'); });
   if(dr.xishen) parts.push('<span style="color:#7A6A3A;">喜神在'+dr.xishen+'方</span>');
@@ -816,7 +832,7 @@ function calcBlock(r){
     out += line('日课小计 <b>' + (drc.adj>0?'+':'') + drc.adj + '</b>（单日下限 −30、上限 +18）');
     if (r.slotClash) out += line('时辰地支冲主事生肖 <b>−6</b>');
     out += line('＝ 盘面 ' + c.final + (drc.adj>=0?' ＋ ':' － ') + Math.abs(drc.adj) + (r.slotClash?' － 6':'') + '，clamp 30–94 ＝ <b>' + r.score + ' 分</b>' +
-      (drc.blocked ? '（当日带硬忌，已封顶 46，不参与高优先推荐）' : ''));
+      (drc.blocked ? '（当日带硬忌，已封顶 45，不参与高优先推荐）' : ''));
   }
   return out;
 }

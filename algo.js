@@ -1438,9 +1438,14 @@ function dayRules(scene, dateStr, lon, opts){
   var yearGan=p.yIdx%10, dayGan=p.dIdx%10;
   var lunar=lunarFromDate(y,m,d);
   var jian=jianStar(monthZ, dayZ);
-  /* 闰月分流：闰月上半月归前月、下半月归后月，供行嫁月/鬼月等农历月规则取用 */
+  /* 闰月分流：闰月上半月作本月（重复的那个月）、下半月作下月，供行嫁月/鬼月/重丧等农历月规则取用。
+     例：闰六月(month=6) 上半月→六月、下半月→七月。 */
   var effMonth=lunar.month;
-  if(lunar.leap){ effMonth = lunar.day<=15 ? lunar.month-1 : lunar.month; if(effMonth<1) effMonth=12; }
+  if(lunar.leap){
+    effMonth = lunar.day<=15 ? lunar.month : (lunar.month%12)+1;
+    if(effMonth<1||effMonth>13) effMonth=1;
+    if(effMonth>12) effMonth=1;
+  }
 
   var bad=[], good=[], notes=[];
   var adj=0, blocked=false;
@@ -1598,7 +1603,7 @@ function dayRules(scene, dateStr, lon, opts){
 
   adj=Math.max(-30, Math.min(18, Math.round(adj)));
   return {
-    scene:scene, lunar:lunar, jian:jian,
+    scene:scene, lunar:lunar, effMonth:effMonth, jian:jian,
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked,
     bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,

@@ -288,5 +288,16 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(mism===0, "独立干支算法交叉验证 480 日零不一致");
 })();
 
+/* 闰月取月口径：闰月上半月作本月、下半月作下月（2025 闰六月：月初→六月，月末→七月） */
+(function(){
+  var a=A.dayRules("house","2025-07-25",120,{});
+  chk(a.lunar.leap && a.lunar.month===6, "闰六月起始：农历六月(闰)");
+  chk(a.effMonth===6, "闰六月上半月按六月取用");
+  var b=A.dayRules("house","2025-08-22",120,{});
+  chk(b.lunar.leap && b.lunar.day>15 && b.effMonth===7, "闰六月下半月按七月取用");
+  var c=A.dayRules("house","2025-09-01",120,{});
+  chk(!c.lunar.leap && c.effMonth===c.lunar.month, "非闰月取本月");
+})();
+
 console.log("bad", bad);
 process.exit(bad?1:0);
