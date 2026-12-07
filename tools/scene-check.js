@@ -3,9 +3,10 @@ const fs = require("fs"), vm = require("vm");
 const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
 const script = html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/<\/?script>/g, "");
 
+const VIEW = { innerHTML: "" };
 const sandbox = {
   window: { scrollTo(){}, addEventListener(){} },
-  document: { getElementById(id){ return id==="view" ? { innerHTML:"" } : null; }, querySelectorAll(){ return []; }, createElement(){ return { click(){}, classList:{add(){}}, style:{} }; } },
+  document: { getElementById(id){ return id==="view" ? VIEW : null; }, querySelectorAll(){ return []; }, createElement(){ return { click(){}, classList:{add(){}}, style:{} }; } },
   location: { hash:"" },
   localStorage: { _d:{}, getItem(k){return this._d[k]||null;}, setItem(k,v){this._d[k]=v;}, removeItem(k){delete this._d[k];} },
   console, Date, Math, JSON, Number, String, Array, Object, isNaN, parseInt, parseFloat
@@ -38,6 +39,24 @@ function checkScene(scene, opts){
     sandbox.location.hash = "#/"+v;
     try { sandbox.render(); } catch(e){ console.log("FAIL render", scene, v, e.message); bad++; }
   });
+  /* 语域隔离：非面试场景的结果页不得出现面试专用措辞 */
+  if (scene !== "interview") {
+    sandbox.location.hash = "#/result";
+    VIEW.innerHTML = "";
+    try { sandbox.render(); } catch(e){}
+    const html = VIEW.innerHTML || "";
+    ["对方", "入职", "面试官", "谈条件", "谈薪", "群面"].forEach(w => {
+      if (html.indexOf(w) >= 0) { console.log("FAIL", scene, "结果页混入面试措辞：" + w); bad++; }
+    });
+  }
+  /* 反向校验：面试场景仍应保留面试语境（防止整体中性化过度） */
+  {
+    sandbox.S.scene = "interview"; sandbox.setCut();
+    sandbox.location.hash = "#/result"; VIEW.innerHTML = "";
+    try { sandbox.render(); } catch(e){}
+    if ((VIEW.innerHTML||"").indexOf("对方") < 0) { console.log("FAIL interview 结果页丢失面试语境"); bad++; }
+    sandbox.S.scene = scene; sandbox.setCut();
+  }
   /* 通用时辰层：入宅 / 嫁娶 也须计入值神与日时相冲（不能只有阴宅算） */
   {
     const S2 = sandbox.S;

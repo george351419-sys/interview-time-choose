@@ -1035,7 +1035,7 @@ function palaceScore(q, p, pal, useWX, w) {
   var sanQi = ["乙", "丙", "丁"];
   var isMinePal = !!(arguments[5] && arguments[5].isMine);
   /* 三奇临宫：日干宫（我宫）+12；对方宫三奇只作「对方得奇」参考，减半 +6 */
-  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += isMinePal ? 12 : 6; geNote.push(isMinePal ? "三奇临宫" : "三奇临宫（对方）"); }
+  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += isMinePal ? 12 : 6; geNote.push(isMinePal ? "三奇临宫" : "三奇临宫（用神宫）"); }
   /* 三奇得使：《奇门法窍》——三奇在天盘、所临之门正是值使门（并非「三奇临值符宫」） */
   if (door === q.fuDoor && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("三奇得使"); }
   pats.forEach(function (pt) {
@@ -2149,6 +2149,9 @@ var USE_TXT = {
   hr: "值使门 · 流程关卡", lead: "开门 · 职务与能力", peer: "月干 · 同辈",
   exec: "值符 · 拍板的人", pay: "生门 · 财与条件", group: "六合 · 多人聚合"
 };
+/* 择日场景同样以开门为「事」之坐标，但语义按门户通塞讲，不套职务与能力 */
+var USE_TXT_G = "开门 · 门户通塞（以门为事）";
+function useTxt(){ return (S.scene==="interview") ? (USE_TXT[S.role] || USE_TXT.lead) : USE_TXT_G; }
 var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人和", group:"神助" };
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
@@ -2292,6 +2295,47 @@ var REL_TONE = {
   "被克":["你能压住场，主动定节奏","你略占上风","你想压住，但对方没在听"],
   "同":  ["同频，谈得顺","不温不火，全看内容","太平，容易被记不住"]
 };
+/* ========== 盘面 → 择日 语义库（入宅 / 嫁娶 / 阴宅）==========
+   面试语义（「对方」「谈条件」）只适用于面试；择日场景按气势与做事分寸解读。 */
+var DOOR_SEM_G = {
+  "开门":{t:"门户洞开", v:"气通门户，诸事可正面推进。", a:"按既定流程办，不必绕行。"},
+  "休门":{t:"静守", v:"气势舒缓，宜静守休整。", a:"不必抢时辰，按部就班。"},
+  "生门":{t:"生发", v:"生气盈门，宜迁入、开张、添丁。", a:"把最要紧的那一步放在这一格。"},
+  "伤门":{t:"气锐易损", v:"气锐而急，修造动土防磕碰损伤。", a:"器械慢用，人手看紧。"},
+  "杜门":{t:"闭塞", v:"气闭不通，宜藏不宜显。", a:"只做内部收拾，不对外张扬。"},
+  "景门":{t:"文明显扬", v:"文气显扬，宜宴宾、行礼、张榜。", a:"适合待客行礼、留影记事。"},
+  "死门":{t:"肃静", v:"气沉而静，丧葬正合其位。", a:"（阴宅）落葬合宜；（他事）只宜静不宜动。"},
+  "惊门":{t:"浮动", v:"气浮易扰，防口舌惊动。", a:"避开喧闹，少争少辩。"}
+};
+var STAR_SEM_G = {
+  "天辅":{v:"文气平和，宜文书礼仪。", a:"该走的礼数走到位。"},
+  "天心":{v:"主谋略医卜，宜定计划。", a:"先把流程与分工定下来。"},
+  "天任":{v:"厚重稳实，宜久远之事。", a:"宜奠基、安床、立约。"},
+  "天冲":{v:"气急易冲动。", a:"动作可快，但别莽撞。"},
+  "天英":{v:"显耀张扬，宜见客示人。", a:"该露面的场合正合适。"},
+  "天蓬":{v:"气险近水。", a:"防水湿渗漏、防破耗。"},
+  "天芮":{v:"气滞多病。", a:"宜静养，不宜大动干戈。"},
+  "天柱":{v:"气刚主争。", a:"避争讼口角。"},
+  "天禽":{v:"中正平和。", a:"居中调停最宜。"}
+};
+var GOD_SEM_G = {
+  "值符":{v:"主事之神当值。", a:"主事人亲临为佳。"},
+  "螣蛇":{v:"虚惊缠绕，易生变卦。", a:"备一手临时改动。"},
+  "太阴":{v:"阴柔暗助。", a:"内务可办，不宜张扬。"},
+  "六合":{v:"和合之神，宜婚姻合伙。", a:"宜宴请、结亲、签约。"},
+  "白虎":{v:"刚猛，主伤损冲撞。", a:"防磕碰，器械当心。"},
+  "玄武":{v:"暗昧，主遗失。", a:"财物看紧，别离人。"},
+  "九地":{v:"厚重主安，宜入土奠基。", a:"宜安葬、奠基、落脚。"},
+  "九天":{v:"高远主动，宜出行迁徙。", a:"宜启程、搬迁、开工。"}
+};
+var REL_SEM_G = {
+  "生":{t:"事来生人", v:"此事于主事人有助，办起来顺手。", a:"按计划推进即可。"},
+  "被生":{t:"人生事", v:"主事人要出力于此，耗的是人手工夫。", a:"预留人手与时间。"},
+  "克":{t:"事克人", v:"此事压人，阻力多在后段。", a:"留退路，分段推进。"},
+  "被克":{t:"人克事", v:"主事人压得住此事，主动权在手。", a:"关键节点由自己定。"},
+  "同":{t:"同气", v:"人与事同气，平顺少波折。", a:"按常规办理即可。"}
+};
+
 function tierIdx(v){ return v>=T_HI ? 0 : (v>=T_MID ? 1 : 2); }
 function headline(r){
   var rel = r.detail.rel || "同", i = tierIdx(r.score);
@@ -2341,16 +2385,21 @@ function sceneHeadline(r){
 
 function deepBlock(r){
   var d = r.detail, mine = d.mine, other = d.other;
-  var rel = REL_SEM[d.rel] || REL_SEM["同"];
-  var dm = DOOR_SEM[mine.door], sm = STAR_SEM[mine.star], gm = GOD_SEM[mine.god];
-  var dn = DOOR_SEM[other.door], sn = STAR_SEM[other.star], gn = GOD_SEM[other.god];
+  var ivS = S.scene==="interview";
+  var RS = ivS ? REL_SEM : REL_SEM_G;
+  var DS = ivS ? DOOR_SEM : DOOR_SEM_G;
+  var SS = ivS ? STAR_SEM : STAR_SEM_G;
+  var GS = ivS ? GOD_SEM : GOD_SEM_G;
+  var rel = RS[d.rel] || RS["同"];
+  var dm = DS[mine.door], sm = SS[mine.star], gm = GS[mine.god];
+  var dn = DS[other.door], sn = SS[other.star], gn = GS[other.god];
   var parts = [];
 
   var ivD = S.scene==="interview";
-  var uselbl = USE_TXT[S.role] ? USE_TXT[S.role].split(" · ")[0] : "用神";
+  var uselbl = (S.scene==="interview" && USE_TXT[S.role]) ? USE_TXT[S.role].split(" · ")[0] : (S.scene==="interview" ? "用神" : "开门");
   var relTxt = (d.myPal === d.fuPal)
     ? (ivD ? "你和对方同落一宫，直接对上、亲力亲为，局面顺着你走。" : "主事与对照同落一宫，局面集中、顺势而成。")
-    : (REL_SEM[d.rel].t + "——" + REL_SEM[d.rel].v);
+    : (rel.t + "——" + rel.v);
   parts.push({k:"局面", v:(ivD?"你的日干":"主事日干")+"「"+d.myStem+"」加临 "+d.myPal+" 宫（"+d.myWX+"），"+(ivD?"对方的":"对照")+uselbl+"落 "+d.fuPal+" 宫（"+d.fuWX+"）。"+relTxt});
   var seg = function(name, sem){ return sem ? (name+"："+sem.v.replace(/。/g,"")) : ""; };
   var samePal = (d.myPal === d.fuPal);
@@ -2371,20 +2420,21 @@ function deepBlock(r){
   if (fc.fuyin || fc.doorFuyin) fbits.push("伏吟局：事易反复、原地踏步");
   if (fc.fanyin) fbits.push("星反吟：天时/局势对冲，易生变故");
   if (fc.doorFanyin) fbits.push("门反吟：行动/人事对冲，流程易反复");
-  if (fc.jixingMine) fbits.push("你宫六仪击刑：内耗、受制、细节易卡");
-  if (fc.jixingOther && !samePal) fbits.push("对方宫六仪击刑：其内部也有牵制");
+  var MP = ivS ? "你宫" : "主事宫", OP = ivS ? "对方宫" : "对照宫";
+  if (fc.jixingMine) fbits.push(MP+"六仪击刑：内耗、受制、细节易卡");
+  if (fc.jixingOther && !samePal) fbits.push(OP+"六仪击刑：其内部也有牵制");
   var allPats = (fc.patsMine || []).concat(fc.patsOther || []);
   if (allPats.length) fbits.push(allPats.map(function(x){ return (x.v === "吉" ? "吉格 · " : "凶格 · ") + x.n; }).join("、"));
-  if (fc.csMine) fbits.push("你日干「" + d.myStem + "」长生十二态：" + fc.csMine);
-  if (fc.csOther) fbits.push("用神宫天盘干长生十二态：" + fc.csOther);
+  if (fc.csMine) fbits.push((ivS?"你日干「":"主事日干「") + d.myStem + "」长生十二态：" + fc.csMine);
+  if (fc.csOther) fbits.push((ivS?"用神宫":"用神宫（事）")+"天盘干长生十二态：" + fc.csOther);
   if (fc.kongDayZhi && fc.kongDayZhi.length) fbits.push("日空亡：" + fc.kongDayZhi.map(function(i){ return ZHI[i]; }).join("、") + "（参考，不并入扣分）");
   if (fc.maPal) fbits.push("驿马在 " + fc.maPal + " 宫（" + fc.maZhi + "），明面上的跑动、联络之象");
   if (fc.dingPal) fbits.push("丁马（丁神）在 " + fc.dingPal + " 宫（" + fc.dingZhi + "），主暗动、消息来得快");
   if (fc.tianmaPal) fbits.push("天马（按月建取，主远行变动）在 " + fc.tianmaPal + " 宫");
   if (fc.jadeGirl) fbits.push("玉女守门：流程中人或暗线相助");
   var jsBits = [];
-  if (fc.tiandeMine) jsBits.push("天德临我宫（月建天德，贵人之气，加分已计入神助）");
-  if (fc.wenchangMine) jsBits.push("文昌临我宫（利文书表达）");
+  if (fc.tiandeMine) jsBits.push("天德临"+(ivS?"我宫":"主事宫")+"（月建天德，贵人之气，加分已计入神助）");
+  if (fc.wenchangMine) jsBits.push("文昌临"+(ivS?"我宫":"主事宫")+"（利文书表达）");
   if (jsBits.length) parts.push({k:"吉神加临", v: jsBits.join("；") + "。"});
   if (fbits.length) parts.push({k:"盘面结构", v: fbits.join("；")});
 
@@ -2405,14 +2455,15 @@ function calcBlock(r){
   out += line((ivC?'我宫':'主事宫')+'（'+d.myPal+'宫）&nbsp; ' + W_KEYS.map(function(k){ return k+' '+d.mine.f[k]+'×'+(w[k]*100).toFixed(0)+'%'; }).join(' ＋ '));
   out += line('＝ ' + c.mineTotal + ' 分');
   out += line('其中人和取门：' + d.mine.door + ' 基础 ' + (DOOR_JI[d.mine.door] || 50) + '，' + (d.mine.doorRel ? d.mine.doorRel + '后 ' + d.mine.f["人和"] : '门宫无克无生，' + d.mine.f["人和"]) + '（迫/制/和/义四等，按《奇门法窍》口径）');
-  out += line((ivC?'对方宫':'对照宫')+'（'+d.fuPal+'宫）&nbsp; ' + c.otherTotal + ' 分（取'+USE_TXT[S.role]+'落宫，'+(USE_DROP[S.role])+'，余项按原比例归一）');
+  out += line((ivC?'对方宫':'对照宫')+'（'+d.fuPal+'宫）&nbsp; ' + c.otherTotal + ' 分（取'+useTxt()+'落宫，'+(USE_DROP[S.role]||USE_DROP.lead)+'，余项按原比例归一）');
   out += '<div class="cf-h">第二层：两宫合成</div>';
   out += (d.myPal === d.fuPal)
     ? line((ivC?'你与对方':'主事与对照')+'同落一宫，直接取该宫 ' + c.mineTotal + ' 分（不再按 0.62／0.38 拆分，拆了也是同一个数）')
     : line('raw = '+(ivC?'我宫':'主事宫')+' ' + c.mineTotal + ' × 0.62 ＋ '+(ivC?'对方宫':'对照宫')+' ' + c.otherTotal + ' × 0.38 = ' + c.raw);
   out += '<div class="cf-h">第三层：拉伸到 30–94</div>';
   out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
-  if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (REL_SEM[c.relType] ? REL_SEM[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
+  var _rsem = (S.scene==="interview") ? REL_SEM : REL_SEM_G;
+  if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (_rsem[c.relType] ? _rsem[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
   if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
   if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
   if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
@@ -2719,8 +2770,12 @@ function vResult(){
     var lbl = top.length === 1 ? "唯一一格" : ["首选","次选","备选","第四选","第五选","第六选","第七选"][i];
     var dt = (multiDay() && r.date) ? '　<span style="color:var(--ink3);font-size:12px;">'+shortDate(r.date)+'</span>' : '';
     var ivR = S.scene==="interview";
-    var line = "我" + r.slot.t.split("–")[0] + "前后比较方便，您看会不会太赶？";
-    if (i === 0) S.lastSay = (k === "low") ? "" : line;
+    /* 可复制的结论：面试复制约时间的说法；择日复制「日期＋时辰＋宜忌」，不套面试口吻 */
+    var ivS2 = S.scene==="interview";
+    var line = ivS2
+      ? ("我" + r.slot.t.split("–")[0] + "前后比较方便，您看会不会太赶？")
+      : ("【"+SCENE_META[S.scene].title+"】"+fmtDate(r.date||S.date)+" "+r.slot.name+" "+r.slot.t+"（"+r.score+" 分）"+(k==="low"?"，属备选，建议优先另择时段。":"，宜此时办理。"));
+    if (i === 0) S.lastSay = (ivS2 && k === "low") ? "" : line;
     var readLines = ivR
       ? '<div class="read-line"><span class="read-k k1">结论</span><span class="read-v">'+pick(SAY[k], (r.date||S.date)+r.slot.name+'c')+'</span></div>'+
         '<div class="read-line"><span class="read-k k2">风险</span><span class="read-v">'+pick(RISK[k], (r.date||S.date)+r.slot.name+'r')+'</span></div>'+
@@ -2777,7 +2832,7 @@ function vResult(){
   <div class="card" style="padding:16px;margin-top:12px;${given ? "display:none;" : ""}">
     <div style="font-size:11px;color:var(--ink3);margin-bottom:7px;">只守首选这一格时</div>
     <p style="font-size:13px;margin:0;color:var(--ink2);line-height:1.85;">${singleAdvice(top[0])}</p>
-    ${S.lastSay ? '<button class="copy-link" onclick="copySay(event)">'+(S.scene==="interview"?"复制要发给 HR 的那句话 →":"复制结论话术 →")+'</button>' : ''}
+    ${S.lastSay ? '<button class="copy-link" onclick="copySay(event)">'+(S.scene==="interview"?"复制要发给 HR 的那句话 →":"复制这条择日结论 →")+'</button>' : ''}
   </div>
   <button class="btn ghost" style="margin-top:18px;" onclick="copySummary(event)">复制结论（发给自己或朋友）</button>
   <button class="btn ghost" id="btn-save" onclick="saveRecord()">保存本次测算（事后回填结果）</button>

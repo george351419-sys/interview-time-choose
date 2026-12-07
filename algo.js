@@ -872,7 +872,7 @@ function palaceScore(q, p, pal, useWX, w) {
   var sanQi = ["乙", "丙", "丁"];
   var isMinePal = !!(arguments[5] && arguments[5].isMine);
   /* 三奇临宫：日干宫（我宫）+12；对方宫三奇只作「对方得奇」参考，减半 +6 */
-  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += isMinePal ? 12 : 6; geNote.push(isMinePal ? "三奇临宫" : "三奇临宫（对方）"); }
+  if (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0) { ge += isMinePal ? 12 : 6; geNote.push(isMinePal ? "三奇临宫" : "三奇临宫（用神宫）"); }
   /* 三奇得使：《奇门法窍》——三奇在天盘、所临之门正是值使门（并非「三奇临值符宫」） */
   if (door === q.fuDoor && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("三奇得使"); }
   pats.forEach(function (pt) {
