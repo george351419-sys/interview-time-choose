@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="use-iframe" content="true">
 <meta name="html-box-height-mode" content="auto">
-<meta name="description" content="择时工具：面试、入宅、嫁娶三类事项，按日课宜忌与时家奇门盘面输出日期与时辰优先级排序，含评分来源与分享卡。">
-<title>择时 · 面试 / 入宅 / 嫁娶</title>
+<meta name="description" content="择时工具：面试、入宅、嫁娶、阴宅四类事项，按日课宜忌与时家奇门盘面输出日期与时辰优先级排序，含评分来源与分享卡。">
+<title>择时 · 面试 / 入宅 / 嫁娶 / 阴宅</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap">
 <style>
 :root{
@@ -1971,7 +1971,7 @@ function solarNote(){
   return '<p class="res-sub" style="margin-top:4px;">' + S.city + '按真太阳时排盘：比北京时间' + (sh < 0 ? "慢 " + (-sh) : "快 " + sh) + ' 分钟，下面每个时辰后标的是对应的钟表时间。</p>';
 }
 var _dayCache = {};
-function evalDay(dateStr, lon, light){
+function evalDay(dateStr, lon, light, only){
   var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.cand.join("-"), S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longWuxing, S.fenjin, S.optFolk?1:0, S.optLiyue?1:0].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   if (Object.keys(_dayCache).length > 400) _dayCache = {};   /* 防止久用后缓存无限增长 */
@@ -1995,7 +1995,9 @@ function evalDay(dateStr, lon, light){
   S._prof = prof;
   var dr = sceneRuleDay(dateStr, lon);
   var rows = [];
-  var picked = S.cand.length ? S.cand : DEFAULT_CAND;
+  /* only：固定候选模式下按候选自带的地支算，不受顶部「时辰勾选」影响，
+     否则用户勾选改过之后，固定候选会被静默丢掉 */
+  var picked = (only && only.length) ? only : (S.cand.length ? S.cand : DEFAULT_CAND);
   var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
   var iv = S.scene==="interview";
   var slotPersons = rulePersons();
@@ -2102,7 +2104,7 @@ function evalDay(dateStr, lon, light){
 /* ---------- 跨天 / 候选收集 ---------- */
 function slotByZhi(z){ return SLOTS.filter(function(x){ return x.zhi === z; })[0]; }
 function dateRangeDates(){
-  var a = S.date || todayStr(), b = S.dateEnd || a;
+  var a = normDate(S.date, ""), b = validDate(S.dateEnd) ? S.dateEnd : a;
   if (b < a) b = a;
   var out = [], cur = new Date(a + "T00:00:00Z"), end = new Date(b + "T00:00:00Z"), guard = 0;
   while (cur <= end && guard < 60) { out.push(cur.toISOString().slice(0,10)); cur.setUTCDate(cur.getUTCDate()+1); guard++; }
@@ -2125,19 +2127,51 @@ function collectItems(){
 }
 function collectRows(light){
   var items = collectItems(), byDay = {};
-  items.forEach(function(it){ if (!byDay[it.date]) byDay[it.date] = evalDay(it.date, S.lon, light); });
-  var out = [];
+  /* 同一天只算一次，但要把该天所有候选地支一起交给 evalDay，
+     避免固定候选被「时辰勾选」过滤掉 */
+  var needZhi = {};
+  items.forEach(function(it){ (needZhi[it.date] = needZhi[it.date] || []).push(it.zhi); });
+  Object.keys(needZhi).forEach(function(d){
+    var zs = needZhi[d].filter(function(z,i,arr){ return arr.indexOf(z)===i; });
+    byDay[d] = evalDay(d, S.lon, light, zs);
+  });
+  var out = [], seen = {};
   items.forEach(function(it){
+    var key = it.date + "#" + it.zhi;
+    if (seen[key]) return;                     /* 重复候选只留一条 */
+    seen[key] = 1;
     var day = byDay[it.date] || [];
     var r = day.filter(function(x){ return x.slot.zhi === it.zhi; })[0];
     if (r) { r.date = it.date; out.push(r); }
   });
   return out.sort(byScore);
 }
+/* 日期合法性：输入框正常拦得住，但历史记录 / 导入 / 手改可能带入 2 月 30 日这类非法值，
+   引擎按 Date.UTC 会滚到下月，与显示不一致，故统一在此校验兜底 */
+function validDate(s){
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  var y=+s.slice(0,4), m=+s.slice(5,7), d=+s.slice(8,10);
+  if (m<1||m>12||d<1||d>31) return false;
+  var dt=new Date(Date.UTC(y,m-1,d));
+  return dt.getUTCFullYear()===y && dt.getUTCMonth()===m-1 && dt.getUTCDate()===d;
+}
+function normDate(s, fb){ return validDate(s) ? s : (validDate(fb) ? fb : todayStr()); }
+
 function rangeLabel(){
   if (S.timeMode === "fixed") return "固定候选 " + (S.cands||[]).length + " 个时段";
-  if (S.dateEnd && S.dateEnd > S.date) return shortDate(S.date) + " ～ " + shortDate(S.dateEnd);
-  return fmtDate(S.date);
+  var a = normDate(S.date, ""), b = (S.dateEnd && S.dateEnd > a) ? S.dateEnd : "";
+  if (!validDate(b)) return fmtDate(a);
+  var sameYear = a.slice(0,4) === b.slice(0,4);
+  var days = Math.round((new Date(b+"T00:00:00Z") - new Date(a+"T00:00:00Z"))/86400000) + 1;
+  /* 超过 60 天实际只算前 60 天，标签必须显示真正用到的末日，不能写用户选的大范围 */
+  var used = b, extra = "";
+  if (days > 60) {
+    used = new Date(new Date(a+"T00:00:00Z").getTime() + 59*86400000).toISOString().slice(0,10);
+    extra = "（截断至 60 天，实际算到 " + shortDate(used) + "）";
+    sameYear = a.slice(0,4) === used.slice(0,4);
+  }
+  return (sameYear ? shortDate(a) : (a.slice(0,4)+"/"+shortDate(a))).replace(/\/$/,"")
+    + " ～ " + (sameYear ? "" : (used.slice(0,4)+"/")) + shortDate(used) + extra;
 }
 function multiDay(){ return S.timeMode === "fixed" || (S.dateEnd && S.dateEnd > S.date); }
 
@@ -2508,7 +2542,7 @@ function pick(a, seed){ var h=0; for (var i=0;i<seed.length;i++){ h=(h*31+seed.c
 function render(stay){
   setCut();
   var r = location.hash.replace("#/","") || "home";
-  if (!S.date) S.date = todayStr();
+  if (!validDate(S.date)) S.date = todayStr();
   S._cmp = null;
   var v = document.getElementById("view");
   if (r==="input") v.innerHTML = vInput();
@@ -2671,7 +2705,7 @@ function vInput(){
 }
 
 function vLight(){
-  if (!S.date) S.date = todayStr();
+  if (!validDate(S.date)) S.date = todayStr();
   S.lon = cityLon(S.city);
   var rows = collectRows(true);
   var hot = rows.filter(function(r){return r.score>=T_HI;}).sort(byScore);
@@ -2755,7 +2789,7 @@ function vPro(){
 }
 
 function vResult(){
-  if (!S.date) S.date = todayStr();
+  if (!validDate(S.date)) S.date = todayStr();
   S.lon = cityLon(S.city);
   var rows = collectRows(false);
   if (!rows.length) return '<span class="back" onclick="go(\'#/input\')">← 改条件</span><div class="card" style="padding:22px;text-align:center;color:var(--ink3);">没有可排序的时段，请返回勾选时辰或添加固定候选。</div>';
@@ -2961,13 +2995,17 @@ function drawCard(){
   ctx.fillStyle = "#1C1916"; ctx.font = "600 84px 'Noto Serif SC',serif";
   ctx.fillText(best.slot.name, 84, 444);
   ctx.fillStyle = best.score >= T_MID ? "#A63A2B" : "#8A8078"; ctx.font = "600 40px 'Noto Serif SC',serif";
-  ctx.fillText(best.score >= T_HI ? "这一格最值得守" : (best.score >= T_MID ? "这些时段里相对最好" : "没有好格，能挪就挪"), 84, 518);
+  var verdict = best.score >= T_HI
+    ? (S.scene==="interview" ? "这一格最值得守" : "这个时段最值得用")
+    : (best.score >= T_MID ? (S.scene==="interview" ? "这些时段里相对最好" : "这几天里相对最好") : "没有好格，能挪就挪");
+  ctx.fillText(verdict, 84, 518);
 
   ctx.fillStyle = "#57504A"; ctx.font = "26px 'Noto Serif SC',serif";
   wrapText(ctx, best.slot.t + "　·　" + best.score + " 分", 84, 578, W-168, 44);
 
   ctx.fillStyle = "#57504A"; ctx.font = "24px 'Noto Serif SC',serif";
-  wrapText(ctx, sceneHeadline(best), 84, 638, W-168, 36);
+  /* 结论最多三行、超长截断补省略号；版式高度固定，避免压到下方榜单 */
+  wrapText(ctx, sceneHeadline(best), 84, 620, W-168, 34, 3);
 
   ctx.strokeStyle = "#E3DACB";
   ctx.beginPath(); ctx.moveTo(84,706); ctx.lineTo(W-84,706); ctx.stroke();
@@ -2977,11 +3015,19 @@ function drawCard(){
     ctx.fillStyle = i===0 ? "#A63A2B" : "#93897D";
     ctx.font = "600 28px 'Noto Serif SC',serif";
     ctx.fillText(String(i+1), 84, y);
-    ctx.fillStyle = "#1C1916"; ctx.font = "600 30px 'Noto Serif SC',serif";
-    ctx.fillText((multiDay() && r.date ? shortDate(r.date)+" " : "") + r.slot.name + "　" + r.slot.t, 132, y);
     ctx.fillStyle = "#93897D"; ctx.font = "24px 'Noto Serif SC',serif";
-    var txt = r.score + " 分";
-    ctx.fillText(txt, W-84-ctx.measureText(txt).width, y);
+    var txt = r.score + " 分", tw = ctx.measureText(txt).width;
+    ctx.fillStyle = "#1C1916"; ctx.font = "600 30px 'Noto Serif SC',serif";
+    var full = (multiDay() && r.date ? shortDate(r.date)+" " : "") + r.slot.name + "　" + r.slot.t;
+    var avail = (W-84-tw) - 132 - 16;
+    /* 长文案先去掉时辰区间，再缩字号，保证不压到右侧分数 */
+    if (ctx.measureText(full).width > avail){
+      full = (multiDay() && r.date ? shortDate(r.date)+" " : "") + r.slot.name;
+      if (ctx.measureText(full).width > avail) ctx.font = "600 24px 'Noto Serif SC',serif";
+    }
+    ctx.fillText(full, 132, y);
+    ctx.fillStyle = "#93897D"; ctx.font = "24px 'Noto Serif SC',serif";
+    ctx.fillText(txt, W-84-tw, y);
     y += 54;
   });
 
@@ -2991,7 +3037,8 @@ function drawCard(){
   ctx.fillText(brand, W-84-ctx.measureText(brand).width, H-88);
 }
 
-function wrapText(ctx, text, x, y, maxW, lh){
+function wrapText(ctx, text, x, y, maxW, lh, maxLines){
+  maxLines = maxLines || 3;
   var line = "", lines = [];
   for (var i=0;i<text.length;i++){
     var ch = text[i];
@@ -2999,7 +3046,15 @@ function wrapText(ctx, text, x, y, maxW, lh){
     else line += ch;
   }
   if (line) lines.push(line);
-  lines.slice(0,3).forEach(function(l,i){ ctx.fillText(l, x, y+i*lh); });
+  var cut = lines.length > maxLines;
+  lines = lines.slice(0, maxLines);
+  if (cut){                       /* 截断时补省略号，避免最后一行话说到一半 */
+    var last = lines[lines.length-1] || "";
+    while (last && ctx.measureText(last+"…").width > maxW) last = last.slice(0,-1);
+    lines[lines.length-1] = last + "…";
+  }
+  lines.forEach(function(l,i){ ctx.fillText(l, x, y+i*lh); });
+  return lines.length;
 }
 
 function downloadCard(){
@@ -3146,7 +3201,7 @@ function submitPro(){
   if (pt) S.birthTime = pt.value;
   var pbc = document.getElementById("p-bcity");
   if (pbc) S.birthCity = pbc.value;
-  if (!S.date) S.date = todayStr();
+  if (!validDate(S.date)) S.date = todayStr();
   if (S.timeMode === "fixed") { if (!S.cands.length) { toast("请至少添加一个固定候选时段"); return; } }
   else if (!S.cand.length) { toast("请至少勾选一个参与排序的时辰"); return; }
   go("#/result");
@@ -3200,7 +3255,7 @@ function delRecord(id){
 function restoreRecord(id){
   var r = loadRecords().filter(function(x){ return x.id === id; })[0];
   if (!r) return;
-  S.date = r.date; S.dateEnd = r.dateEnd || ""; S.cands = (r.cands || []).slice(); S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
+  S.date = normDate(r.date, ""); S.dateEnd = validDate(r.dateEnd) ? r.dateEnd : ""; S.cands = (r.cands || []).slice(); S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
   S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
   S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || "";
   S.scene = r.scene || "interview"; S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
