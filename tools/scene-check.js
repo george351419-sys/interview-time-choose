@@ -45,9 +45,11 @@ function checkScene(scene, opts){
     VIEW.innerHTML = "";
     try { sandbox.render(); } catch(e){}
     const html = VIEW.innerHTML || "";
-    ["对方", "入职", "面试官", "谈条件", "谈薪", "群面"].forEach(w => {
+    ["对方", "入职", "面试官", "谈条件", "谈薪", "群面", "守的一格", "做足准备"].forEach(w => {
       if (html.indexOf(w) >= 0) { console.log("FAIL", scene, "结果页混入面试措辞：" + w); bad++; }
     });
+    /* 给定候选模式的标题必须写出「本次评估了哪几天哪些时辰」 */
+    if ((html.match(/本次评估：/)||[]).length !== 1) { console.log("FAIL", scene, "结果页缺少评估范围行"); bad++; }
   }
   /* 反向校验：面试场景仍应保留面试语境（防止整体中性化过度） */
   {

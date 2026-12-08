@@ -218,7 +218,7 @@ var SLOTS = [
 var DEFAULT_CAND = [4,5,6,7,8,9,10];
 
 var S = {
-  scene:"interview", date:"", dateEnd:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
+  scene:"interview", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
   /* 阴宅：事项类型、仙命（亡者生年）、祭主（孝子）生肖、来龙五行（可选补龙） */
@@ -247,14 +247,15 @@ function candCustom(){ var d = DEFAULT_CAND; if (S.cand.length !== d.length) ret
 function toggleCandOpen(){ S.candOpen = !S.candOpen; render(true); }
 function toggleAdv(el){ var b = el.parentElement.querySelector(".fold-body"); b.classList.toggle("on"); S.advOpen = b.classList.contains("on"); }
 function addCand(){
-  var d = document.getElementById("c-date").value;
+  var d = normDate(document.getElementById("c-date").value, S.date || todayStr());
   var z = +document.getElementById("c-zhi").value;
-  if (!d) { toast("请先选日期"); return; }
+  if (!validDate(d)) { toast("请先选日期"); return; }
   if (S.cands.some(function(c){ return c.date === d && c.zhi === z; })) { toast("这个时段已添加"); return; }
   S.cands.push({ date: d, zhi: z });
-  if (S.cand.indexOf(z) < 0) S.cand.push(z);
+  S.candDate = d;                  /* 记住这次用的日期，连续添加不会跳回今天 */
   _dayCache = {}; render(true);
 }
+function setCandDate(v){ if (validDate(v)) S.candDate = v; }
 function delCand(i){ S.cands.splice(i, 1); _dayCache = {}; render(true); }
 function roleBias(id, h){
   if (id==="hr")   return h<12 ? 4 : -2;
@@ -560,6 +561,24 @@ function rangeLabel(){
     + " ～ " + (sameYear ? "" : (used.slice(0,4)+"/")) + shortDate(used) + extra;
 }
 function multiDay(){ return S.timeMode === "fixed" || (S.dateEnd && S.dateEnd > S.date); }
+/* 给定候选时的标题尾句：面试说「守格」，择日说「用时段」 */
+function givenTail(){ return S.scene === "interview" ? "最该守的一格" : "最值得用的一格"; }
+/* 结果页明确写出「本次到底算了哪几天、哪几个时辰」，避免以为某个时辰被漏算 */
+function evalScope(rows){
+  if (!rows.length) return "";
+  var dates = [], zhi = [];
+  rows.forEach(function(r){
+    var d = r.date || S.date;
+    if (d && dates.indexOf(d) < 0) dates.push(d);
+    if (zhi.indexOf(r.slot.zhi) < 0) zhi.push(r.slot.zhi);
+  });
+  dates.sort();
+  var dTxt = dates.length > 4 ? fmtDate(dates[0]) + "～" + fmtDate(dates[dates.length-1]) + " 共" + dates.length + "天"
+           : dates.map(fmtDate).join("、");
+  var zTxt = zhi.length >= 12 ? "全部时辰"
+           : SLOTS.filter(function(s){ return zhi.indexOf(s.zhi) >= 0; }).map(function(s){ return s.name; }).join("、");
+  return "本次评估：" + dTxt + " · " + zTxt + "（共 " + rows.length + " 格）";
+}
 
 /* 分档线来自全量标定：2026–2030 五年、每天 12 个时辰，按「阴阳遁+局数+时干支+日干+月支」
    去重后得 8640 个互不重复的时局（一年只有 4380 时辰，覆盖不到一半，五年才饱和）。
@@ -976,7 +995,7 @@ function vInput(){
   var fixedBody =
     '<div class="field"><label class="field-lbl">固定候选时段（可跨不同天）</label>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
-        '<input class="input" type="date" id="c-date" value="'+todayStr()+'" style="flex:1;min-width:130px;">'+
+        '<input class="input" type="date" id="c-date" value="'+(validDate(S.candDate)?S.candDate:(validDate(S.date)?S.date:todayStr()))+'" onchange="setCandDate(this.value)" style="flex:1;min-width:130px;">'+
         '<select class="input" id="c-zhi" style="flex:1;min-width:110px;">'+slotOpts+'</select>'+
         '<button class="btn ghost" type="button" onclick="addCand()">添加</button>'+
       '</div>'+
@@ -1105,7 +1124,7 @@ function vLight(){
   if (given) {
     var gBest = rows.slice().sort(byScore)[0];
     gTitle = gBest.score >= T_MID
-      ? gBest.slot.name+" "+gBest.slot.t+"<br>"+(rows.length > 1 ? "是这些时段里，最该守的一格。" : "是唯一可选的一格。")
+      ? gBest.slot.name+" "+gBest.slot.t+"<br>"+(rows.length > 1 ? "是这些时段里，"+givenTail()+"。" : "是唯一可选的一格。")
       : "这些时段<br>没有明显好格，能调整就另选时段。";
   }
 
@@ -1122,6 +1141,7 @@ function vLight(){
     <div class="res-date">${lDate}</div>
     <h1 class="res-title">${given ? gTitle : (best && best.score >= T_MID ? best.slot.name+" "+best.slot.t+"<br>"+(best.score >= T_HI ? "这一格最值得守。" : "是相对最好的一格。") : "没有明显的好格子，能挪就挪。")}</h1>
     <p class="res-sub">${q.term ? q.term+q.yuan+" · "+q.yinYang+q.ju+"局" : ""}</p>
+    <p class="res-sub" style="color:var(--ink3);">${evalScope(rows)}</p>
     <p class="w-line">${lW}</p>
     ${ivL ? noteBlock() : ''}
   </div>
@@ -1234,8 +1254,9 @@ function vResult(){
   <span class="back" onclick="go('#/input')">← 改条件</span>
   <div class="res-head">
     <div class="res-date">${headDate}</div>
-    <h1 class="res-title">${given ? (top[0].score < T_MID ? "这些时段<br>没有明显好格，能调整就另选时段。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(rows.length > 1 ? "是这些时段里，最该守的一格。" : "是唯一可选的一格，只能做足准备。")) : (top[0].score < T_MID ? "没有明显的好格子，能挪就挪。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(top[0].score >= T_HI ? "是最该守的一格。" : "是相对最好的一格，但不算顺。"))}</h1>
+    <h1 class="res-title">${given ? (top[0].score < T_MID ? "这些时段<br>没有明显好格，能调整就另选时段。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(rows.length > 1 ? "是这些时段里，"+givenTail()+"。" : (iv ? "是唯一可选的一格，只能做足准备。" : "是唯一可选的时段，只能按原计划办。"))) : (top[0].score < T_MID ? "没有明显的好格子，能挪就挪。" : top[0].slot.name+" "+top[0].slot.t+"<br>"+(top[0].score >= T_HI ? (iv ? "是最该守的一格。" : "是最该用的时段。") : (iv ? "是相对最好的一格，但不算顺。" : "是相对最好的时段，但仍偏弱。")))}</h1>
     <p class="res-sub">${headSub}</p>
+    <p class="res-sub" style="color:var(--ink3);">${evalScope(rows)}</p>
     <p class="w-line">${headW}</p>
     ${solarNote()}
     ${iv ? noteBlock() : ''}
@@ -1243,7 +1264,7 @@ function vResult(){
   </div>
   ${cards}
   <div class="card" style="padding:16px;margin-top:4px;">
-    <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">${given ? "勾选的时段" : "时段分布（默认辰到戌，可在表单增删）"}</div>
+    <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">${given ? (S.timeMode==="fixed" ? "固定候选时段" : "勾选的时段") : "时段分布（默认辰到戌，可在表单增删）"}</div>
     ${rows.slice().sort(function(a,b){return (a.date||"").localeCompare(b.date||"") || a.slot.h-b.slot.h;}).map(function(r){
       var dt = (multiDay() && r.date) ? shortDate(r.date)+" " : "";
       return '<div class="bar-row"><span class="bar-lbl">'+dt+r.slot.name+'</span><div class="bar-track"><div class="bar-fill '+(r.score>=T_HI?'hot':'')+'" style="width:'+r.score+'%"></div></div><span style="font-size:11px;color:var(--ink3);width:24px;text-align:right;">'+r.score+'</span></div>';
@@ -1475,7 +1496,7 @@ function _emitCard(cv){
 /* ===================== 绑定 ===================== */
 function bind(){
   var d = document.getElementById("f-date");
-  if (d) d.onchange = function(e){ S.date = e.target.value; _dayCache = {}; render(true); };
+  if (d) d.onchange = function(e){ S.date = e.target.value; S.candDate = e.target.value; _dayCache = {}; render(true); };
   var dEnd = document.getElementById("f-dateEnd");
   if (dEnd) dEnd.onchange = function(e){ S.dateEnd = e.target.value; _dayCache = {}; render(true); };
   var c = document.getElementById("f-city");
@@ -1488,7 +1509,7 @@ function bind(){
   if (pbc) pbc.onchange = function(e){ S.birthCity = e.target.value; _dayCache = {}; render(true); };
 
   document.querySelectorAll("[data-timemode]").forEach(function(el){
-    el.onclick = function(){ S.timeMode = el.dataset.timemode; _dayCache = {}; render(true); };
+    el.onclick = function(){ S.timeMode = el.dataset.timemode; if (validDate(S.date)) S.candDate = S.date; _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-scene]").forEach(function(el){
     el.onclick = function(){ S.scene = el.dataset.scene; S.cand = SCENE_META[S.scene].morning.slice(); S.cands = []; _dayCache = {}; render(true); };
@@ -1588,7 +1609,10 @@ function submitPro(){
   var pbc = document.getElementById("p-bcity");
   if (pbc) S.birthCity = pbc.value;
   if (!validDate(S.date)) S.date = todayStr();
-  if (S.timeMode === "fixed") { if (!S.cands.length) { toast("请至少添加一个固定候选时段"); return; } }
+  if (S.timeMode === "fixed") {
+    if (validDate(S.date)) S.candDate = S.date;   /* 切到固定候选时，日期框默认对齐主表单日期 */
+    if (!S.cands.length) { toast("请至少添加一个固定候选时段"); return; }
+  }
   else if (!S.cand.length) { toast("请至少勾选一个参与排序的时辰"); return; }
   go("#/result");
 }
