@@ -2119,7 +2119,7 @@ function rangeTooLong(){
 }
 function collectItems(){
   var cands = (S.cand && S.cand.length) ? S.cand : DEFAULT_CAND;   /* 与 evalDay 的兜底一致，避免「算了一批却一条都不读」 */
-  if (S.timeMode === "fixed") return (S.cands||[]).map(function(c){ return { date: c.date, zhi: c.zhi }; });
+  if (S.timeMode === "fixed") return (S.cands||[]).filter(function(c){ return c && validDate(c.date) && c.zhi>=0 && c.zhi<=11; }).map(function(c){ return { date: c.date, zhi: c.zhi }; });
   var items = [];
   dateRangeDates().forEach(function(ds){
     SLOTS.forEach(function(s){ if (cands.indexOf(s.zhi) >= 0) items.push({ date: ds, zhi: s.zhi }); });
@@ -3224,7 +3224,8 @@ function submitPro(){
   if (pbc) S.birthCity = pbc.value;
   if (!validDate(S.date)) S.date = todayStr();
   if (S.timeMode === "fixed") {
-    if (validDate(S.date)) S.candDate = S.date;   /* 切到固定候选时，日期框默认对齐主表单日期 */
+    /* 尊重用户在候选日期框里选的值；仅当它非法时才回退到主表单日期 */
+    if (!validDate(S.candDate)) S.candDate = validDate(S.date) ? S.date : "";
     if (!S.cands.length) { toast("请至少添加一个固定候选时段"); return; }
   }
   else if (!S.cand.length) { toast("请至少勾选一个参与排序的时辰"); return; }
@@ -3279,8 +3280,10 @@ function delRecord(id){
 function restoreRecord(id){
   var r = loadRecords().filter(function(x){ return x.id === id; })[0];
   if (!r) return;
-  S.date = normDate(r.date, ""); S.dateEnd = validDate(r.dateEnd) ? r.dateEnd : ""; S.cands = (r.cands || []).slice(); S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form;
-  S.role = r.role; S.job = r.job; S.topic = r.topic; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
+  S.date = normDate(r.date, ""); S.dateEnd = validDate(r.dateEnd) ? r.dateEnd : ""; S.cands = (r.cands || []).filter(function(c){ return c && validDate(c.date) && c.zhi>=0 && c.zhi<=11; });
+  S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form || "remote";
+  S.role = r.role || "lead"; S.job = r.job || "mgr"; S.topic = r.topic || "cap"; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
+  S.candDate = validDate(S.date) ? S.date : ""; S._prof = null;
   S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || "";
   S.scene = r.scene || "interview"; S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
