@@ -77,8 +77,8 @@ for(let d=1;d<=60;d++){
 console.log("十恶大败日:", shiE, "红沙日:", hongSha);
 chk(shiE!=null, "扫到十恶大败日");
 chk(hongSha!=null, "扫到红沙日");
-chk(A.SHI_E.indexOf("戊戌")>=0 && A.SHI_E.indexOf("己丑")>=0, "十恶表含戊戌/己丑");
-chk(A.SHI_E.indexOf("戊午")<0 && A.SHI_E.indexOf("甲戌")<0, "十恶表不含戊午/甲戌");
+chk(["甲辰","乙巳","壬申","丙申","丁亥","庚辰","辛巳","甲戌","癸未","癸亥"].every(g=>A.SHI_E.indexOf(g)>=0), "十恶大败十日表齐全");
+chk(!A.SHI_E.includes("戊戌") && !A.SHI_E.includes("己丑") && !A.SHI_E.includes("戊午"), "戊戌/己丑/戊午不属于十恶大败");
 // 正月寅月：庚子为不将，甲子不为不将
 var bjRow=A.BUJIANG[2];
 chk(bjRow.g.indexOf(6)>=0 && bjRow.z.indexOf(0)>=0, "寅月庚子判不将");
