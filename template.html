@@ -945,7 +945,7 @@ function graveDayScore(dr){
       [GAN_WX[GAN[dr.dayGan]], 3, "日干"],
       [mwx, 3, "月支"],
       [MONTH_WX[dr.dayZhi], 2, "日支"],
-      [GAN_WX[GAN[(dr.yGan!=null?dr.yGan:dr.yearGan)]], 1, "年干"],
+      [dr.yGan!=null ? GAN_WX[GAN[dr.yGan]] : null, 1, "年干"],
       [MONTH_WX[dr.yearZhi], 1, "年支"]
     ];
     var a2=0,w2=0,pseq=[];
