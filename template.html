@@ -479,14 +479,16 @@ function genPersonScore(dz, wx){
 }
 /* 凶神直扣权重：按severity分级（只计非坐向类凶神；坐山/朝向/大门类忌另扣坐向项）。
    正冲本命/月令/岁破最重−10；重大凶日−8；民俗硬忌−7；其余硬忌−8；参考类软忌−3；建星凶日等软忌−4。 */
+/* 入宅一般法凶神分级直扣（事项白名单：仅入宅适用项；嫁娶/阴宅专项如妨夫主/三娘/重丧/三丧/仙命不计）。
+   般移专用忌神（劫煞灾煞月煞月刑月厌大时天吏四废五墓归忌往亡平收闭）另由 banYiExtras 计。 */
 function genBadWeight(label, hard){
   if (hard){
-    if (/月破|岁破日|冲.*本命|冲仙命/.test(label)) return 10;
-    if (/十恶大败|红沙|四离|四绝|重丧|三丧/.test(label)) return 8;
-    if (/杨公忌|三娘煞|妨夫主|妨女身|六冲/.test(label)) return 7;
+    if (/月破|岁破日|冲.*本命/.test(label)) return 10;
+    if (/十恶大败|红沙|四离|四绝/.test(label)) return 8;
+    if (/杨公忌|六冲/.test(label)) return 7;
     return 8;
   }
-  if (/朔望|鬼月|父母生日|复日|重日|妨翁姑|妨父母|相害|临太岁/.test(label)) return 3;
+  if (/朔望|鬼月|父母生日|复日|重日|相害|临太岁/.test(label)) return 3;
   return 4;
 }
 /* 坐向正五行：二十四山按「本山正五行」取（壬子癸水/丑艮土/寅甲卯乙木/辰土巽木/巳丙午丁火/未坤土/申庚酉辛金/戌土乾金/亥水），
@@ -496,26 +498,76 @@ function sitWuxing(){
   if (S.sitMount) return MOUNTAIN_WX[S.sitMount] || "";
   return dirWx(S.sitDir);
 }
-/* 日干五行对坐山五行的生扶克泄（扶山）：生山/比和+4、克山−12、山克日−5、山生日泄−2 */
+/* 日干五行对坐山五行的生扶克泄（扶山，辅助指标，降权）：生山/比和+2、克山−6、山克日−3、泄山−1。
+   正五行扶山完整规则（四柱整体/纳音/洪范）属独立高级模式，一般法仅取日干作轻量辅助。 */
 function fuShanAdj(dayWx, sitWx){
   if (!dayWx || !sitWx) return {adj:0, txt:""};
-  if (KE[dayWx]===sitWx) return {adj:-12, txt:"日干"+dayWx+"克坐山"+sitWx+"（克山）−12"};
-  if (KE[sitWx]===dayWx) return {adj:-5, txt:"坐山"+sitWx+"克日干"+dayWx+"−5"};
-  if (SHENG[sitWx]===dayWx) return {adj:-2, txt:"坐山"+sitWx+"生日干"+dayWx+"（泄山）−2"};
-  if (SHENG[dayWx]===sitWx || dayWx===sitWx) return {adj:4, txt:"日干"+dayWx+"扶坐山"+sitWx+"＋4"};
+  if (KE[dayWx]===sitWx) return {adj:-6, txt:"日干"+dayWx+"克坐山"+sitWx+"（克山）−6"};
+  if (KE[sitWx]===dayWx) return {adj:-3, txt:"坐山"+sitWx+"克日干"+dayWx+"−3"};
+  if (SHENG[sitWx]===dayWx) return {adj:-1, txt:"坐山"+sitWx+"生日干"+dayWx+"（泄山）−1"};
+  if (SHENG[dayWx]===sitWx || dayWx===sitWx) return {adj:2, txt:"日干"+dayWx+"扶坐山"+sitWx+"＋2"};
   return {adj:0, txt:""};
+}
+/* ===== 般移宜忌（《协纪辨方书》卷十一·般移【移徙同】）专用神煞层，仅入宅一般法取用 =====
+   宜：天德月德天德合月德合天赦天愿月恩四相时德民日驿马天马成日开日（德合赦天马成开已在 dayRules/建除计）。
+   忌：月破平日收日闭日劫煞灾煞月煞月刑月厌大时天吏四废五墓归忌往亡（月破已在 dayRules 计）。
+   起例均据《协纪辨方书》义例三/四/五/六核对；月支索引寅=2…丑=1。 */
+var TIANYUAN = {2:"乙亥",3:"甲戌",4:"乙酉",5:"丙申",6:"丁未",7:"戊午",8:"己巳",9:"庚辰",10:"辛卯",11:"壬寅",0:"癸丑",1:"甲子"}; /* 太阳加令星 */
+var YUEEN = {2:2,3:3,4:6,5:5,6:4,7:7,8:8,9:9,10:6,11:1,0:0,1:7}; /* 月建所生天干（丙丁庚己戊辛壬癸庚乙甲辛） */
+var SIXIANG = {2:[2,3],3:[2,3],4:[2,3], 5:[4,5],6:[4,5],7:[4,5], 8:[8,9],9:[8,9],10:[8,9], 11:[0,1],0:[0,1],1:[0,1]}; /* 春丙丁夏戊己秋壬癸冬甲乙 */
+var SHIDE = {2:6,3:6,4:6, 5:4,6:4,7:4, 8:0,9:0,10:0, 11:2,0:2,1:2}; /* 春午夏辰秋子冬寅 */
+var MINRI = {2:6,3:6,4:6, 5:9,6:9,7:9, 8:0,9:0,10:0, 11:3,0:3,1:3}; /* 春午夏酉秋子冬卯 */
+var YIMA_YEAR = {8:2,0:2,4:2, 2:8,6:8,10:8, 5:11,9:11,1:11, 11:5,3:5,7:5}; /* 驿马：年支三合马（与天马月马区分） */
+var JIESHA_M = {2:11,6:11,10:11, 11:8,3:8,7:8, 8:5,0:5,4:5, 5:2,9:2,1:2}; /* 月三合绝辰 */
+var ZAISHA_M = {2:0,6:0,10:0, 11:9,3:9,7:9, 8:6,0:6,4:6, 5:3,9:3,1:3}; /* 月三合胎辰（劫煞下一辰） */
+var YUESHA_M = {2:1,3:10,4:7,5:4,6:1,7:10,8:7,9:4,10:1,11:10,0:7,1:4}; /* 正月起丑逆行四季 */
+var YUEXING_M = {2:5,3:0,4:4,5:8,6:6,7:1,8:2,9:9,10:7,11:11,0:3,1:10}; /* 月建相刑 */
+var YUEYAN_M = {2:10,3:9,4:8,5:7,6:6,7:5,8:4,9:3,10:2,11:1,0:0,1:11}; /* 正月起戌逆行十二辰 */
+var DASHI_M = {2:3,6:3,10:3, 11:0,3:0,7:0, 8:9,0:9,4:9, 5:6,9:6,1:6}; /* 正月起卯逆行四仲（月三合沐浴） */
+var TIANLI_M = {2:9,6:9,10:9, 11:6,3:6,7:6, 8:3,0:3,4:3, 5:0,9:0,1:0}; /* 正月起酉逆行四仲（月三合死辰） */
+var SIFEI = {2:["庚申","辛酉"],3:["庚申","辛酉"],4:["庚申","辛酉"], 5:["壬子","癸亥"],6:["壬子","癸亥"],7:["壬子","癸亥"], 8:["甲寅","乙卯"],9:["甲寅","乙卯"],10:["甲寅","乙卯"], 11:["丙午","丁巳"],0:["丙午","丁巳"],1:["丙午","丁巳"]}; /* 四时死气干支 */
+var WUMU = {2:"乙未",3:"乙未", 5:"丙戌",6:"丙戌", 8:"辛丑",9:"辛丑", 11:"壬辰",0:"壬辰", 4:"戊辰",7:"戊辰",10:"戊辰",1:"戊辰"}; /* 旺干临墓 */
+var GUIJI_M = {2:1,8:1,5:1,11:1, 0:2,6:2,3:2,9:2, 4:0,10:0,1:0,7:0}; /* 孟丑仲寅季子 */
+var WANGWANG_M = {2:2,3:5,4:8,5:11,6:3,7:6,8:9,9:0,10:4,11:7,0:10,1:1}; /* 正月寅二月巳…（历例月支往亡） */
+var BANYI_GOOD_W = {"天愿":8,"月恩":5,"四相":5,"时德":5,"民日":4,"驿马":5};
+/* 般移忌神分级直扣（月三煞/月刑/月厌/四废/五墓 −8；大时/天吏/归忌/往亡 −7；平收闭软忌 −4） */
+function banYiExtras(dr){
+  var mz=dr.monthZhi, dz=dr.dayZhi, dg=dr.dayGan, gz=dr.dayGZ;
+  var good=[], bad=[];
+  if (TIANYUAN[mz]===gz) good.push("天愿");
+  if (YUEEN[mz]===dg) good.push("月恩");
+  if (SIXIANG[mz] && SIXIANG[mz].indexOf(dg)>=0) good.push("四相");
+  if (SHIDE[mz]===dz) good.push("时德");
+  if (MINRI[mz]===dz) good.push("民日");
+  if (YIMA_YEAR[dr.yearZhi]===dz) good.push("驿马");
+  function bs(label,w){ bad.push({label:label,hard:false,w:w}); }  /* 软忌：分级直扣不封顶（B/C级，强烈不推荐/普通不利） */
+  if (JIESHA_M[mz]===dz) bs("劫煞",8);          /* 月三煞（劫煞/灾煞/月煞）重煞，重扣不硬排除 */
+  if (ZAISHA_M[mz]===dz) bs("灾煞",8);
+  if (YUESHA_M[mz]===dz) bs("月煞",8);
+  if (YUEXING_M[mz]===dz) bs("月刑",6);         /* 较重软忌 */
+  if (YUEYAN_M[mz]===dz) bs("月厌",6);
+  if (SIFEI[mz] && SIFEI[mz].indexOf(gz)>=0) bs("四废",6);
+  if (WUMU[mz]===gz) bs("五墓",6);
+  if (DASHI_M[mz]===dz) bs("大时",5);           /* 普通软忌 */
+  if (TIANLI_M[mz]===dz) bs("天吏",5);
+  if (GUIJI_M[mz]===dz) bs("归忌",5);
+  if (WANGWANG_M[mz]===dz) bs("往亡",5);
+  /* 平/收/闭般移忌已由建除层（jian.bad 软扣＋B=0）计，此处不重复扣分 */
+  return {good:good, bad:bad};
 }
 function generalDayScore(dr){
   if (!dr) return null;
   var B = GEN_JIAN_B[dr.jian.name]||0;
+  var by = banYiExtras(dr);                     /* 般移专用宜忌（卷十一） */
   var G = 10;                                   /* 无吉神基础分，命中分组累加，封顶25 */
   dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g]; });
+  by.good.forEach(function(g){ if (BANYI_GOOD_W[g]) G += BANYI_GOOD_W[g]; });
   G = Math.min(25, G);
-  var H = (S.sitDir||S.sitMount) ? 21 : 17.5;   /* 坐向基数21，扶山可升至25；未填中性17.5 */
+  var H = (S.sitDir||S.sitMount) ? 21 : 17.5;   /* 坐向基数21，扶山辅助升至25；未填中性17.5 */
   var dayWX = dr.dayGan!=null ? GAN_WX[GAN[dr.dayGan]] : null;
-  var fs = fuShanAdj(dayWX, sitWuxing());       /* 扶山/克山五行调整 */
+  var fs = fuShanAdj(dayWX, sitWuxing());       /* 扶山/克山五行辅助调整（降权） */
   H += fs.adj;
-  var F = 0, badDet = [];                       /* 凶神直接扣减，按severity分级；逐条留痕供展示 */
+  var F = 0, badDet = [], byBlocked = false;    /* 凶神直接扣减，按severity分级；逐条留痕供展示 */
   dr.notes.forEach(function(n){
     var hard = n.indexOf("忌：")===0, soft = n.indexOf("慎：")===0;
     if (!hard && !soft) return;
@@ -528,11 +580,25 @@ function generalDayScore(dr){
       badDet.push({label:label, hard:hard, w:w, sit:false});
     }
   });
+  by.bad.forEach(function(b){                   /* 般移忌神（劫煞灾煞月煞月刑月厌大时天吏四废五墓归忌往亡平收闭） */
+    F += b.w; if (b.hard) byBlocked = true;
+    badDet.push({label:b.label, hard:b.hard, w:b.w, sit:false, by:true});
+  });
   H = Math.max(0, Math.min(25, H));
   var P = genPersonScore(dr.dayZhi, dayWX);
   var Pscore = Math.round(P.score*30*10)/10;
   var total = Math.max(0, Math.round((B+G+Pscore+H-F)*10)/10);
-  return {B:B,G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs};
+  return {B:B,G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs,blocked:byBlocked,byGood:by.good};
+}
+/* 地支六破 / 三刑（用时法增补） */
+var LIUPO = {0:9,9:0,1:4,4:1,2:11,11:2,3:6,6:3,5:8,8:5,7:10,10:7};
+function _isXing(a,b){
+  if (a===b) return [4,6,9,11].indexOf(a)>=0;                 /* 辰午酉亥自刑 */
+  var t1=[2,5,8], t2=[1,10,7];                                /* 寅巳申 / 丑戌未 三刑 */
+  if (t1.indexOf(a)>=0 && t1.indexOf(b)>=0) return true;
+  if (t2.indexOf(a)>=0 && t2.indexOf(b)>=0) return true;
+  if ((a===0&&b===3)||(a===3&&b===0)) return true;            /* 子卯刑 */
+  return false;
 }
 function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
   var T1 = (shen && shen[1]) ? 20 : 6;          /* 黄道20、黑道6 */
@@ -543,35 +609,44 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
     if (EMPOWER_ZHI[dr.dayGan]===s.zhi) T2+=4;
   }
   T2 = Math.min(15,T2);
-  var T3 = 12;
-  if (dayClash) T3 = 0;
-  else if (LIUHE[dr.dayZhi]===s.zhi) T3 = 20;
-  else if (s.zhi===dr.dayZhi) T3 = 6;
+  /* T3 日时干支关系（用时法核心，30分）＝地支0–20 ＋ 天干0–10。
+     《协纪辨方书》用时法：时全在帮扶日辰，与日干支比和/三合/六合即吉；时冲/刑/破/害凶。 */
+  var T3z = 12;
+  if (dayClash) T3z = 0;
+  else if (LIUHE[dr.dayZhi]===s.zhi) T3z = 20;
   else {
     var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
-    if (sg && sg.indexOf(s.zhi)>=0) T3 = 18;
-    else if (LIUHAI[dr.dayZhi]===s.zhi) T3 = 5;
+    if (sg && sg.indexOf(s.zhi)>=0) T3z = 18;
+    else if (s.zhi===dr.dayZhi) T3z = 8;
+    else if (_isXing(dr.dayZhi, s.zhi)) T3z = 2;
+    else if (LIUPO[dr.dayZhi]===s.zhi) T3z = 4;
+    else if (LIUHAI[dr.dayZhi]===s.zhi) T3z = 5;
+    else T3z = 12;
   }
+  var T3g = 6, hGan = null;
+  if (dr.dayGan!=null){
+    hGan = ((dr.dayGan%5)*2 + s.zhi)%10;
+    var dw = GAN_WX[GAN[dr.dayGan]], hw = GAN_WX[GAN[hGan]];
+    if (hw===dw) T3g = 10;                 /* 比和 */
+    else if (SHENG[hw]===dw) T3g = 10;     /* 时干生日干（生扶日辰） */
+    else if (SHENG[dw]===hw) T3g = 6;      /* 日干生时干（泄） */
+    else if (KE[dw]===hw) T3g = 4;         /* 日干克时干 */
+    else T3g = 2;                          /* 时干克日干（五不遇时另硬忌封顶） */
+  }
+  var T3 = T3z + T3g;
   var T4 = Math.round(genPersonScore(s.zhi, MONTH_WX[s.zhi]).score*25*10)/10;
   var T5 = (s.h>=6 && s.h<=12) ? 10 : ((s.h>=14 && s.h<=18) ? 6 : 3);
-  /* 奇门时辰：按比例映射成 0–10 的子分（自成一个维度，计入100分构成，时辰总分天然不超100）。
-     只取盘面结构分（两宫合成＋宫位生克＋结构硬伤），不含日课/时段修正，避免重复计分；
-     按 qBase 线性映射（qBase 20→0、50→5、80→10），中性≈5，随具体分数连续加减。 */
-  var qBase = null, T6 = 5;
-  if (qCalc && qCalc.raw!=null){
-    qBase = 55 + (qCalc.raw-55)*1.55 + (qCalc.relAdj||0) + (qCalc.hardAdj||0);
-    T6 = Math.round(Math.max(0, Math.min(10, (qBase-20)/6))*10)/10;
-  }
-  var St = Math.round((T1+T2+T3+T4+T5+T6)*10)/10;   /* 各维封顶合计100，无溢出 */
+  /* 一般择时法与奇门择时法独立：不再引入奇门参照（原T6已移除，权重并入T3日时关系）。 */
+  var St = Math.round((T1+T2+T3+T4+T5)*10)/10;   /* 各维封顶合计100，无溢出 */
   var raw = Math.round((0.65*gd.total + 0.35*St)*10)/10;
   var final = Math.max(30, Math.min(94, Math.round(raw)));
   /* 五不遇时：时干克日干且同性（时干序＝日干序+6），传统择时硬忌 */
   var wubu = false;
-  if (dr.dayGan!=null){ var hGan=((dr.dayGan%5)*2 + s.zhi)%10; wubu = (hGan===(dr.dayGan+6)%10); }
+  if (hGan!=null) wubu = (hGan===(dr.dayGan+6)%10);
   var hourHard = dayClash || slotClash || wubu;
   if (hourHard) final = Math.min(final, HARD_CAP);    /* 时辰带冲忌/五不遇时与日课硬忌同属严重避忌，封顶45，须低于中档线 */
-  if (dr.blocked) final = Math.min(final, HARD_CAP);
-  return {T1:T1,T2:T2,T3:T3,T4:T4,T5:T5,T6:T6,qBase:qBase==null?null:Math.round(qBase*10)/10,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu};
+  if (dr.blocked || gd.blocked) final = Math.min(final, HARD_CAP);  /* 日课硬忌（含般移忌神）封顶 */
+  return {T1:T1,T2:T2,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T5:T5,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash};
 }
 function evalDay(dateStr, lon, light, only){
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
@@ -1109,10 +1184,11 @@ function deepBlock(r){
   /* 一般择时法：给通书口径的推荐理由，不套奇门宫位语义 */
   if (r.gDetail){
     var g = r.gDetail.day, dr = r.dayRule, parts = [];
-    parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(dr.good.length?"吉神："+dr.good.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神直扣 −"+g.F:"无明显凶煞")+"。"});
+    var _goodAll = dr.good.concat(g.byGood||[]);
+    parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(_goodAll.length?"吉神："+_goodAll.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神/般移忌直扣 −"+g.F:"无明显凶煞")+"。"});
     parts.push({k:"家人", v: g.PTxt+"（匹配 "+g.P+"/30）。"});
     parts.push({k:"坐向", v: (S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（含三煞/岁破/冲山等忌）。" : "未填坐向，按中性 "+g.H+"/25。"});
-    parts.push({k:"时辰", v: (r.shen || "无特别时辰标注")+(r.gDetail.hour.wubu?"；五不遇时（时干克日干，避）":"")+"；家人时辰匹配 "+r.gDetail.hour.T4+"/25；奇门时辰 "+r.gDetail.hour.T6+"/10。"});
+    parts.push({k:"时辰", v: (r.shen || "无特别时辰标注")+(r.gDetail.hour.wubu?"；五不遇时（时干克日干，避）":"")+(r.gDetail.hour.dayClash?"；日时相冲":"")+(r.gDetail.hour.slotClash?"；时冲家人":"")+"；日时关系 "+r.gDetail.hour.T3+"/30；家人时辰匹配 "+r.gDetail.hour.T4+"/25。"});
     if (dr.blocked) parts.push({k:"动作", v:"当日带硬忌，能换日子就换；只能用则挑上午阳气时段进门，避开相冲时辰。"});
     else parts.push({k:"动作", v: r.score>=T_HI ? "日课与时辰都顺，可优先定这一格正式进门。" : (r.score>=T_MID ? "日子可用，时辰中等；进门后先开火烧水，讨个开火吉。" : "整体偏弱，建议另选日期或时辰。")});
     return parts.map(function(p){
@@ -1195,18 +1271,19 @@ function calcBlock(r){
       var bd = g.badDet.map(function(b){ return b.label+' −'+b.w+(b.sit?'（扣坐向）':''); }).join('；');
       out += line('凶神逐条扣减：'+bd+'。');
     }
-    out += line('建除按《协纪辨方书》般移口径：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5、收/平 0；吉神无命中按基础 10，天德/月德 +8、德合/天赦 +6、天马 +5、天喜 +4，封顶 25。');
-    out += line('凶神不占正向分、按轻重直扣：正冲本命/月破/岁破 −10，十恶大败/红沙/四离四绝/重丧三丧 −8，杨公忌/三娘/妨夫主女身 −7，其余硬忌 −8；朔望/鬼月/父母生日/复日重日等软忌 −3，建星凶日等 −4。坐山/朝向/大门类忌（含日辰冲坐山）扣坐向项：硬 −15、慎 −8。');
-    out += line('家人/八字匹配（30）：户主权重 10、家人 5，按生肖冲合归一；填了户主生日则户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块）。坐向（25）基数 21，含扶山/克山五行（日干生扶坐山 +4、克坐山 −12、山克日 −5、泄山 −2）与流年三煞/太岁/岁破/五黄、日辰冲坐山（硬 −15、慎 −8）；未填坐向按中性 17.5/25。');
+    if (g.byGood && g.byGood.length) out += line('般移吉神（卷十一）命中：'+g.byGood.join('、')+'。');
+    out += line('建除按《协纪辨方书》般移口径：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5；平/收/闭列般移明确忌（软扣 −4），破＝月破已硬忌。吉神无命中按基础 10，天德/月德/天愿 +8、德合/天赦 +6、天马/驿马/月恩/四相/时德 +5、天喜/民日 +4，封顶 25。');
+    out += line('凶神不占正向分、按轻重直扣：正冲本命/月破/岁破 −10，十恶大败/红沙/四离四绝 −8，杨公忌 −7，其余硬忌 −8；朔望/鬼月/父母生日/复日重日等软忌 −3~4。般移忌神（卷十一）：月三煞（劫煞/灾煞/月煞）−8，月刑/月厌/四废/五墓 −6，大时/天吏/归忌/往亡 −5（均软扣不封顶，重者自然落低档）；平/收/闭由建除层计 0 分＋软扣 −4，不重复扣。坐山/朝向/大门类忌（含日辰冲坐山）扣坐向项：硬 −15、慎 −8。入宅不计嫁娶/阴宅专项（妨夫主/三娘/重丧/三丧/仙命等）。');
+    out += line('家人/八字匹配（30）：户主权重 10、家人 5，按生肖冲合归一；填了户主生日则户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块）。坐向（25）基数 21，含扶山/克山五行辅助（日干生扶坐山 +2、克坐山 −6、山克日 −3、泄山 −1；正五行扶山完整规则属高级模式）与流年三煞/太岁/岁破/五黄、日辰冲坐山（硬 −15、慎 −8）；未填坐向按中性 17.5/25。');
     out += '<div class="cf-h">时辰评分（占 35%）</div>';
-    out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时关系 '+t.T3+'/20 ＋ 家人匹配 '+t.T4+'/25 ＋ 时段宜忌 '+t.T5+'/10 ＋ 奇门时辰 '+t.T6+'/10 ＝ <b>'+t.St+'</b>');
-    out += line('黄道六神 20、黑道 6；贵人时 +5、日禄时 +4、帝旺时 +4（封顶 15）；日时相冲 0、六合 20、三合 18、同支伏吟 6、相害 5、其余 12；上午（卯至午）10、午后 6、夜间 3。'+(t.wubu?'本格犯<b>五不遇时</b>（时干克日干且同性），传统择时硬忌，已封顶 45。':''));
-    out += line('奇门时辰（10）：取该时辰奇门盘面结构分'+(t.qBase!=null?' '+t.qBase:'')+'（两宫合成＋宫位生克＋结构硬伤，不含日课/时段修正，避免重复计分），按比例线性映射成 0–10 子分（结构分 20→0、50→5、80→10），随具体分数连续加减、中性≈5。它是 100 分构成里的一维，不是额外加分，故时辰总分不会超过 100。');
+    out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/30 ＋ 家人匹配 '+t.T4+'/25 ＋ 时段宜忌 '+t.T5+'/10 ＝ <b>'+t.St+'</b>');
+    out += line('黄道六神 20、黑道 6；贵人时 +5、日禄时 +4、帝旺时 +4（封顶 15）。日时关系（30）＝地支 0–20（六合 20、三合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12）＋天干 0–10（时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2），用时法以帮扶日辰为重。上午（卯至午）10、午后 6、夜间 3。');
+    out += line('时辰硬忌细分：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲家人；':'')+(t.wubu?'五不遇时（时干克日干且同性）；':'')+(t.hourHard?'以上任一命中即封顶 45。':'无。')+'一般择时法与奇门择时法独立，不引入奇门参照（原 T6 已移除，权重并入日时关系）。');
     out += '<div class="cf-h">合成</div>';
     out += line('0.65 × '+g.total+' ＋ 0.35 × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+
-      (t.hourHard ? '（时辰带冲忌，封顶 45）' : '')+
+      (t.hourHard ? '（时辰带冲忌/五不遇时，封顶 45）' : '')+
       (r.dayRule && r.dayRule.blocked ? '（当日带硬忌，封顶 45，不参与高优先推荐）' : ''));
-    out += line('口径：《协纪辨方书》般移宜忌＋建除十二神＋吉凶神煞＋黄道吉时＋奇门时辰；分值为工程权重，非吉凶概率。与奇门择时法分数不可直接比较。');
+    out += line('口径：《协纪辨方书》般移宜忌＋建除十二神＋吉凶神煞＋黄道吉时＋日时干支关系；分值为工程权重，非吉凶概率。与奇门择时法分数不可直接比较。');
     out += line('分档线：按一般择时法五年全量分布独立标定（p50/p85），中档 ≥'+T_MID+'、高优先 ≥'+T_HI+'；硬忌封顶 45 低于中档线，只做档位隔离，忌项多少交给排序区分。');
     return out;
   }
@@ -1345,7 +1422,7 @@ function vInput(){
       '<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
         '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
         '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
-      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神按轻重直扣；坐向含扶山/克山五行与流年三煞/太岁/岁破/五黄、日辰冲坐山。时辰＝黄道20＋吉神15＋日时20＋家人25＋时段10＋奇门时辰10（比例计入，总分不超100），另避五不遇时；日 65%＋时 35% 合成。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>'+
+      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣；坐向含扶山/克山五行辅助与流年三煞/太岁/岁破/五黄、日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25＋时段10（合计100），另避五不遇时/日时相冲/时冲家人；日 65%＋时 35% 合成。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>'+
       '<div class="field"><label class="field-lbl">户主（主事人）生肖</label><select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select></div>'+
       '<div class="field"><label class="field-lbl">户主出生年月日时（可选；拨动滚轮后计入，用于八字喜用匹配）</label>'+birthPickersHtml()+
         '<p class="hint">填了生日：户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块），生肖未选时按生日年支自动取；不拨动滚轮则只按生肖。23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p></div>'+
@@ -1433,7 +1510,7 @@ function vInput(){
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：${S.scene==="interview"?"面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。":"择日择时先由日课（冲煞、建星、行嫁月、合婚、三煞与吉神忌日）圈定日子，再由时家奇门盘给当天各时辰排序，把每一分是怎么来的展开可追溯。"}</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
-      <p style="margin:0 0 8px;"><b>评分原则</b>：${isGeneral()?"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4）；坐向含扶山/克山五行（日干生扶坐山+4、克山−12）与三煞/岁破/日辰冲坐山。时辰＝黄道20＋吉神15＋日时20＋家人25＋时段10＋奇门时辰10（按盘面结构分比例计入，合计100不溢出），另避五不遇时（时干克日干同性）；按日 65%＋时 35% 合成。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。":"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"}</p>
+      <p style="margin:0 0 8px;"><b>评分原则</b>：${isGeneral()?"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收闭−4（软扣））；坐向含扶山/克山五行辅助（日干生扶坐山+2、克山−6）与三煞/岁破/日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25＋时段10（合计100），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日 65%＋时 35% 合成。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。":"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"}</p>
       <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
