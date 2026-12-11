@@ -98,7 +98,7 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
 /* 分档线：非面试场景走独立标定，不沿用面试角色线；面试仍按角色 */
 (function(){
   const S = sandbox.S;
-  S.scene = "house";  sandbox.setCut();
+  S.scene = "house"; S.method = "qimen"; sandbox.setCut();
   /* 阴宅：时冲仙命须在时辰层扣分（日冲仙命由日课层另计，不重复） */
   {
     const S = sandbox.S;
@@ -118,14 +118,18 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
       else console.log("时冲仙命 ok：仙命支", dz, "→", chong, "时扣分");
     }
   }
+  S.scene = "house"; S.method = "qimen"; sandbox.setCut();
   if (sandbox.T_MID !== 57 || sandbox.T_HI !== 74) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  S.scene = "house"; S.method = "general"; sandbox.setCut();
+  if (sandbox.T_MID !== 56 || sandbox.T_HI !== 69) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  S.method = "qimen";
   S.scene = "bridal"; sandbox.setCut();
   if (sandbox.T_MID !== 58 || sandbox.T_HI !== 75) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "interview"; S.role = "lead"; sandbox.setCut();
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "grave"; sandbox.setCut();
   if (sandbox.T_MID !== 59 || sandbox.T_HI !== 76) { console.log("FAIL grave 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house 57/74、bridal 58/75、grave 59/76、interview-lead 53/71");
+  console.log("分档线 ok：house奇门 57/74、house一般 56/69、bridal 58/75、grave 59/76、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 
