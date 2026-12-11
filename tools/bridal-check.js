@@ -159,5 +159,32 @@ chk(sb.T_MID===46&&sb.T_HI===60, "嫁娶一般法分档 46/60");
 S.method="qimen"; sb.setCut();
 chk(sb.T_MID===58&&sb.T_HI===75, "嫁娶奇门分档 58/75");
 
+
+/* 10) 自刑：辰午酉亥同支不再按「同支吉」计 */
+chk(sb.genZhiMatch(4,4)===0.5 && sb.genZhiMatch(6,6)===0.5, "辰/午同支按自刑 0.5");
+chk(sb.genZhiMatch(3,3)===0.8, "卯卯非自刑仍按同支 0.8");
+
+/* 11) 调候：有生辰时 P 有区分度（原实现把五行数组当字符串比较，恒为 0.5 常数） */
+setup({brideBirth:{date:"1994-01-18",time:"03:20",city:"哈尔滨"},groomBirth:{date:"1992-07-05",time:"14:10",city:"广州"}});
+var _pv=[];
+for(var _m=1;_m<=6;_m++){
+  var _ds="2027-"+String(_m).padStart(2,"0")+"-15";
+  sb._dayCache={};
+  var _rw=sb.evalDay(_ds,120,true,[0]);
+  if(_rw[0]&&_rw[0].gDetail) _pv.push(_rw[0].gDetail.day.P);
+}
+chk(new Set(_pv).size>=3, "有双方生辰时 P 维随日支变化（非恒定）");
+var _p1=(S._cprof&&S._cprof.bride)||null;
+chk(_p1 && Array.isArray(_p1.tiaoWX), "调候用神为五行数组");
+
+/* 12) 日期门槛只作用于嫁娶一般法，不改入宅口径 */
+S.scene="house"; S.method="general";
+var _gd={total:30};
+var _h=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:0,h:1},["",true],false,false,null);
+chk(_h.final>46, "入宅不受嫁娶日期门槛压制");
+S.scene="bridal";
+var _h2=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:0,h:1},["",true],false,false,null);
+chk(_h2.final<=45, "嫁娶日分低于中档线时综合分不进高优先档");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);

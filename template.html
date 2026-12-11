@@ -473,7 +473,7 @@ function genZhiMatch(dz, z){
   if (LIUHE[dz]===z) return 1;
   var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dz)>=0; });
   if (sg && sg.indexOf(z)>=0 && z!==dz) return 0.95;
-  if (z===dz) return 0.8;
+  if (z===dz) return [4,6,9,11].indexOf(z)>=0 ? 0.5 : 0.8;   /* 辰午酉亥同支＝自刑，不当同支吉论 */
   if (LIUPO[dz]===z) return 0.45;
   if (LIUHAI[dz]===z) return 0.4;
   if (_isXing(dz, z)) return 0.35;
@@ -592,7 +592,12 @@ function personCoupleScore(dz, wx, p){
   var gong = p.pillars.dIdx%12;                 /* 夫妻宫：日支 */
   var m1 = genZhiMatch(dz, gong);               /* 冲 0、六合 1、三合 .95、同支 .8、害 .4 */
   var m2 = (p.xiyong && wx) ? genXiyongMatch(wx, p.xiyong) : 0.7;
-  var m3 = (p.tiaoWX && wx) ? genXiyongMatch(wx, p.tiaoWX) : m2;
+  /* 调候：tiaoWX 为五行数组，取命中最佳者；若调候与喜用取同一五行，则 15% 并入喜用，避免重复奖励 */
+  var m3 = null;
+  if (p.tiaoWX && p.tiaoWX.length && wx){
+    p.tiaoWX.forEach(function(w){ if(!w) return; var v=genXiyongMatch(wx,w); if(m3==null||v>m3) m3=v; });
+  }
+  var dupTiao = (m3!=null && p.xiyong && p.tiaoWX.indexOf(p.xiyong)>=0);
   var rels = [p.pillars.yIdx%12, p.pillars.mZhi].map(function(z){
     if (CHONG_ZHI[dz]===z) return 0.1;          /* 冲原局年支/月支：破坏结构 */
     if (LIUHE[dz]===z) return 1.0;
@@ -601,7 +606,10 @@ function personCoupleScore(dz, wx, p){
     return 0.7;
   });
   var m4 = rels.reduce(function(a,b){ return a+b; },0)/rels.length;
-  return { m: 0.35*m1 + 0.30*m2 + 0.15*m3 + 0.20*m4, gong:gong, xiyong:p.xiyong, tiaoWX:p.tiaoWX };
+  var m = (m3==null || dupTiao)
+    ? 0.35*m1 + 0.45*m2 + 0.20*m4
+    : 0.35*m1 + 0.30*m2 + 0.15*m3 + 0.20*m4;
+  return { m:m, gong:gong, xiyong:p.xiyong, tiaoWX:p.tiaoWX, tiao:m3, dupTiao:!!dupTiao };
 }
 function coupleScore(dz, wx){
   var c = S._cprof || {};
@@ -863,7 +871,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
   else {
     var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
     if (sg && sg.indexOf(s.zhi)>=0) T3z = 18;
-    else if (s.zhi===dr.dayZhi) T3z = 8;
+    else if (s.zhi===dr.dayZhi) T3z = ([4,6,9,11].indexOf(s.zhi)>=0 ? 5 : 8);  /* 辰午酉亥同支为自刑 */
     else if (_isXing(dr.dayZhi, s.zhi)) T3z = 2;
     else if (LIUPO[dr.dayZhi]===s.zhi) T3z = 4;
     else if (LIUHAI[dr.dayZhi]===s.zhi) T3z = 5;
@@ -904,7 +912,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
   if (dr.blocked || gd.blocked) final = Math.min(final, HARD_CAP);  /* 日课硬忌（含般移忌神）封顶 */
   /* 日期门槛（防吉时救回不合格日期）：一般法日分低于中档线时，综合分不得进入高优先档；
      时辰只在同等级日期之间发挥主要排序作用。 */
-  var tierLo = isGeneral() ? TIER_CAL_GENERAL[S.scene][0] : null;
+  var tierLo = isBridalGeneral() ? TIER_CAL_GENERAL.bridal[0] : null;
   if (gd && tierLo!=null && gd.total < tierLo) final = Math.min(final, tierLo-1);
   return {T1:T1,T2:T2,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,dayTotal:gd.total,dayW:dw,hourW:hw};
 }
@@ -1924,6 +1932,10 @@ function byScore(a,b){
   /* 同分（尤其都被硬忌封顶）时，硬忌项少的排前；再按原始盘面分高低 */
   if (b.score !== a.score) return b.score - a.score;
   if (b.hardCount !== a.hardCount) return a.hardCount - b.hardCount;
+  /* 同一分档内先看日课本身（日期优先原则），再看合成原始分，避免时辰把低分日期顶上来 */
+  var ad = (a.gDetail && a.gDetail.day) ? a.gDetail.day.total : null;
+  var bd = (b.gDetail && b.gDetail.day) ? b.gDetail.day.total : null;
+  if (ad!=null && bd!=null && ad!==bd) return bd - ad;
   return (b.rawScore||0) - (a.rawScore||0);
 }
 
