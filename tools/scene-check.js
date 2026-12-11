@@ -121,7 +121,7 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   S.scene = "house"; S.method = "qimen"; sandbox.setCut();
   if (sandbox.T_MID !== 57 || sandbox.T_HI !== 74) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "house"; S.method = "general"; sandbox.setCut();
-  if (sandbox.T_MID !== 56 || sandbox.T_HI !== 69) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 46 || sandbox.T_HI !== 64) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "qimen";
   S.scene = "bridal"; sandbox.setCut();
   if (sandbox.T_MID !== 58 || sandbox.T_HI !== 75) { console.log("FAIL bridal 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
@@ -129,7 +129,7 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "grave"; sandbox.setCut();
   if (sandbox.T_MID !== 59 || sandbox.T_HI !== 76) { console.log("FAIL grave 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house奇门 57/74、house一般 56/69、bridal 58/75、grave 59/76、interview-lead 53/71");
+  console.log("分档线 ok：house奇门 57/74、house一般 46/64、bridal 58/75、grave 59/76、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 

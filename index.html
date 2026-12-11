@@ -2041,8 +2041,8 @@ function solarNote(){
 var _dayCache = {};
 /* ---------- 一般择时法（入宅）：通书建除＋吉凶神煞＋黄道吉时，日 65% ＋ 时 35% ----------
    规则口径以《钦定协纪辨方书》般移宜忌为基础；分值为工程权重，非吉凶概率。
-   日课五维：建除20＋吉神25＋凶神避忌20＋家人匹配25＋坐向10；
-   时辰五维：黄道25＋时辰吉神20＋日时关系20＋家人匹配25＋时段宜忌10。 */
+   日课：建除20＋吉神25＋家人/八字匹配30＋坐向25＝100，凶神为直接扣减项（硬忌−8/慎忌−4）；
+   时辰：黄道25＋时辰吉神20＋日时关系20＋家人匹配25＋时段宜忌10，另叠加奇门时辰参照±8。 */
 function isGeneral(){ return S.scene==="house" && S.method==="general"; }
 var GEN_JIAN_B = {"成":20,"开":20,"定":15,"满":12,"除":10,"建":8,"执":6,"危":5,"收":0,"平":0,"破":0,"闭":0};
 var GEN_GOOD_W = {"天德贵人":8,"月德贵人":8,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"天喜临日":4};
@@ -2056,17 +2056,43 @@ function genZhiMatch(dz, z){
   if (z===dz) return 0.8;
   return 0.7;
 }
-function genPersonScore(dz){
+/* 干支五行与命局喜用的匹配度：临喜用1、生喜用0.75、被喜用克0.5、泄喜用0.35、克喜用0 */
+function genXiyongMatch(wx, xy){
+  if (wx===xy) return 1;
+  if (SHENG[wx]===xy) return 0.75;
+  if (KE[wx]===xy) return 0;
+  if (SHENG[xy]===wx) return 0.35;
+  return 0.5;
+}
+function genXiyongTxt(wx, xy){
+  if (wx===xy) return "正临喜用";
+  if (SHENG[wx]===xy) return "生助喜用";
+  if (KE[wx]===xy) return "克喜用";
+  if (SHENG[xy]===wx) return "泄喜用";
+  if (KE[xy]===wx) return "被喜用克";
+  return "与喜用无涉";
+}
+/* 家人匹配归一化 0..1：户主权重10、家人5；填了户主生日则户主匹配＝生肖冲合60%＋八字喜用40%。
+   dz 为待匹配地支，wx 为该日干 / 该时支的五行（用于喜用比对）。 */
+function genPersonScore(dz, wx){
+  var prof = S._gprof;
   var ps=[];
-  if (S.hostZhi!=="") ps.push({z:+S.hostZhi,w:10,n:"户主"});
-  S.familyZhi.forEach(function(x){ ps.push({z:+x,w:5,n:"家人"}); });
-  if (!ps.length) return { score: 17.5, txt: "未填家人生肖，按中性 17.5/25 计" };
+  var hostZ = S.hostZhi!=="" ? +S.hostZhi : (prof ? prof.pillars.yIdx%12 : null);
+  if (hostZ!=null) ps.push({z:hostZ,w:10,n:"户主",xy:prof?prof.xiyong:null});
+  S.familyZhi.forEach(function(x){ ps.push({z:+x,w:5,n:"家人",xy:null}); });
+  if (!ps.length) return { score:0.7, txt:"未填家人生肖与户主生日，按中性 70% 计" };
   var sw=0, acc=0, det=[];
   ps.forEach(function(p){
-    var m=genZhiMatch(dz,p.z); sw+=p.w; acc+=p.w*m;
-    det.push(p.n+"属"+ZHI[p.z]+(m===0?"相冲":(m>=0.95?"相合":(m<=0.4?"相害":(m===0.8?"同支":"无冲")))));
+    var m=genZhiMatch(dz,p.z);
+    var label=p.n+"属"+ZHI[p.z]+(m===0?"相冲":(m>=0.95?"相合":(m<=0.4?"相害":(m===0.8?"同支":"无冲"))));
+    if (p.xy && wx){
+      var xm=genXiyongMatch(wx,p.xy);
+      m=0.6*m+0.4*xm;
+      label+="（喜"+p.xy+"，"+genXiyongTxt(wx,p.xy)+"）";
+    }
+    sw+=p.w; acc+=p.w*m; det.push(label);
   });
-  return { score: Math.round(acc/sw*25*10)/10, txt: det.join("、") };
+  return { score: acc/sw, txt: det.join("、") };
 }
 function generalDayScore(dr){
   if (!dr) return null;
@@ -2074,21 +2100,23 @@ function generalDayScore(dr){
   var G = 10;                                   /* 无吉神基础分，命中分组累加，封顶25 */
   dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g]; });
   G = Math.min(25, G);
-  var F = 20;                                   /* 无凶神满分；硬忌−8、慎忌−4，下限0 */
-  var H = (S.sitDir||S.sitMount) ? 10 : 7;      /* 未填坐向按中性7 */
+  var H = (S.sitDir||S.sitMount) ? 25 : 17.5;   /* 坐向提权到25；未填按中性17.5 */
+  var F = 0;                                    /* 凶神为直接扣减项：硬忌−8、慎忌−4，不再占正向分 */
   dr.notes.forEach(function(n){
     var hard = n.indexOf("忌：")===0, soft = n.indexOf("慎：")===0;
     if (!hard && !soft) return;
     var label = n.slice(2);
-    if (/坐山|朝向|大门/.test(label)) H -= hard?6:3;
-    else F -= hard?8:4;
+    if (/坐山|朝向|大门/.test(label)) H -= hard?15:8;   /* 坐山类忌扣坐向项 */
+    else F += hard?8:4;
   });
-  F = Math.max(0,F); H = Math.max(0,H);
-  var P = genPersonScore(dr.dayZhi);
-  var total = Math.round((B+G+F+P.score+H)*10)/10;
-  return {B:B,G:G,F:F,P:P.score,H:H,PTxt:P.txt,total:total};
+  H = Math.max(0,H);
+  var dayWX = dr.dayGan!=null ? GAN_WX[GAN[dr.dayGan]] : null;
+  var P = genPersonScore(dr.dayZhi, dayWX);
+  var Pscore = Math.round(P.score*30*10)/10;
+  var total = Math.max(0, Math.round((B+G+Pscore+H-F)*10)/10);
+  return {B:B,G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX};
 }
-function generalHourScore(gd, dr, s, shen, dayClash, slotClash){
+function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
   var T1 = (shen && shen[1]) ? 25 : 8;          /* 黄道满分，黑道低分不清零 */
   var T2 = 8;
   if (dr.dayGan!=null){
@@ -2106,26 +2134,31 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash){
     if (sg && sg.indexOf(s.zhi)>=0) T3 = 18;
     else if (LIUHAI[dr.dayZhi]===s.zhi) T3 = 5;
   }
-  var T4 = genPersonScore(s.zhi).score;
+  var T4 = Math.round(genPersonScore(s.zhi, MONTH_WX[s.zhi]).score*25*10)/10;
   var T5 = (s.h>=6 && s.h<=12) ? 10 : ((s.h>=14 && s.h<=18) ? 6 : 3);
-  var St = T1+T2+T3+T4+T5;
+  /* 奇门时辰参照：只取盘面结构分（两宫合成＋宫位生克＋结构硬伤），
+     不含日课/时段/喜用修正，避免与上面各项重复计分；高于60吉加、低于60凶减，±8封顶 */
+  var qBase = null, qAdj = 0;
+  if (qCalc && qCalc.raw!=null){
+    qBase = 55 + (qCalc.raw-55)*1.55 + (qCalc.relAdj||0) + (qCalc.hardAdj||0);
+    qAdj = Math.max(-8, Math.min(8, Math.round((qBase-60)*0.3)));
+  }
+  var St = Math.max(0, Math.min(100, T1+T2+T3+T4+T5+qAdj));
   var raw = Math.round((0.65*gd.total + 0.35*St)*10)/10;
   var final = Math.max(30, Math.min(94, Math.round(raw)));
   var hourHard = dayClash || slotClash;
-  if (hourHard) final = Math.min(final, 50);    /* 时辰带冲忌不进中高档 */
+  if (hourHard) final = Math.min(final, HARD_CAP);    /* 时辰带冲忌与日课硬忌同属严重避忌，封顶45，须低于中档线46 */
   if (dr.blocked) final = Math.min(final, HARD_CAP);
-  return {T1:T1,T2:T2,T3:T3,T4:T4,T5:T5,St:St,raw:raw,final:final,hourHard:hourHard};
+  return {T1:T1,T2:T2,T3:T3,T4:T4,T5:T5,qAdj:qAdj,qBase:qBase==null?null:Math.round(qBase*10)/10,St:St,raw:raw,final:final,hourHard:hourHard};
 }
 function evalDay(dateStr, lon, light, only){
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
   var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.optFolk?1:0, S.optLiyue?1:0].join("|");
-  if (_dayCache[key]) return _dayCache[key].slice();
-  var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
-
-  /* 本命盘：只有精算通道、面试场景且填了出生日期才算；出生地经度与面试地经度分开，不混用 */
+  /* 本命盘：精算通道且填了出生日期才算；面试为求测人，入宅一般法为户主（复用同一套八字喜用模块）。
+     出生地经度与办事地经度分开，不混用。放在缓存命中之前，保证结果页读 S._prof 时始终是最新命局。 */
   var prof = null;
-  if (!light && S.scene==="interview" && S.birthDate) {
+  if (!light && (S.scene==="interview" || isGeneral()) && S.birthDate) {
     var by = +S.birthDate.slice(0,4), bm = +S.birthDate.slice(5,7), bd = +S.birthDate.slice(8,10);
     var bth = (S.birthTime || "").split(":");
     var bH = bth.length === 2 ? +bth[0] : NaN, bM = bth.length === 2 ? +bth[1] : 0;
@@ -2139,6 +2172,10 @@ function evalDay(dateStr, lon, light, only){
     prof = birthProfile(Date.UTC(by, bm-1, bd, bH - 8, bM), birthLon);
   }
   S._prof = prof;
+  S._gprof = isGeneral() ? prof : null;   /* 一般法家人匹配用的户主命局（light 通道不算，只按生肖） */
+  if (_dayCache[key]) return _dayCache[key].slice();
+  var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
+
   var dr = sceneRuleDay(dateStr, lon);
   var rows = [];
   /* only：固定候选模式下按候选自带的地支算，不受顶部「时辰勾选」影响，
@@ -2168,9 +2205,11 @@ function evalDay(dateStr, lon, light, only){
       bias: bias, light: light, role: S.role,
       weights: iv ? sceneWeights(S.form, S.role, S.topic, S.noteTags) : sceneWeights("onsite", "lead", "cap", []),
       dirPal: (iv && S.form === "onsite" && S.dir) ? S.dir : null,
-      xiyong: prof ? prof.xiyong : null,
-      me: prof ? prof.me : null,
-      strong: prof ? prof.strong : false
+      /* 入宅一般法的奇门时辰参照只取纯结构分：不把户主日主/喜用喂给奇门宫位评分，
+         避免命局既进家人匹配项、又改动奇门参照，造成重复与口径漂移 */
+      xiyong: (iv && prof) ? prof.xiyong : null,
+      me: (iv && prof) ? prof.me : null,
+      strong: (iv && prof) ? prof.strong : false
     });
     var dayAdj = dr ? dr.adj : 0;
     /* 阴宅另忌时冲仙命（亡者生年），日冲已在日课层单独计 */
@@ -2228,7 +2267,7 @@ function evalDay(dateStr, lon, light, only){
         else if (s.h>=20) slotAdj -= 2;
       }
     }
-    var gd = gDay ? generalHourScore(gDay, dr, s, shen, dayClash, slotClash) : null;
+    var gd = gDay ? generalHourScore(gDay, dr, s, shen, dayClash, slotClash, r.calc) : null;
     var finalScore = gd ? gd.final : Math.max(30, Math.min(94, Math.round(r.score + dayAdj + slotAdj)));
     /* 日课带硬忌的日子不得进入中高档，避免盘面分高被推荐成首选 */
     if (!gd && dr && dr.blocked) finalScore = Math.min(finalScore, HARD_CAP);
@@ -2374,10 +2413,10 @@ var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）",
 var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,69], group:[52,68] };
 /* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
 var TIER_CAL_SCENE = { house:[57,74], bridal:[58,75], grave:[59,76] };
-/* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85） */
-var TIER_CAL_GENERAL = { house:[56,69] };
+/* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v2 凶神直扣＋坐向提权＋奇门时辰参照口径） */
+var TIER_CAL_GENERAL = { house:[46,64] };
 var T_HI = 68, T_MID = 51;
-/* 日课带硬忌时的终分封顶：须低于所有场景的低/中分界（当前最低为 53），取 45 */
+/* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 46），取 45 */
 var HARD_CAP = 45;
 function setCut(){
   var c;
@@ -2646,9 +2685,9 @@ function deepBlock(r){
   /* 一般择时法：给通书口径的推荐理由，不套奇门宫位语义 */
   if (r.gDetail){
     var g = r.gDetail.day, dr = r.dayRule, parts = [];
-    parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(dr.good.length?"吉神："+dr.good.join("、"):"无特别吉神")+"；"+(dr.bad.length?"避忌："+dr.bad.join("、"):"无明显凶煞")+"。"});
-    parts.push({k:"家人", v: g.PTxt+"（匹配 "+g.P+"/25）。"});
-    parts.push({k:"时辰", v: (r.shen || "无特别时辰标注")+"；家人时辰匹配 "+r.gDetail.hour.T4+"/25。"});
+    parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(dr.good.length?"吉神："+dr.good.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神直扣 −"+g.F:"无明显凶煞")+"。"});
+    parts.push({k:"家人", v: g.PTxt+"（匹配 "+g.P+"/30）。"});
+    parts.push({k:"时辰", v: (r.shen || "无特别时辰标注")+"；家人时辰匹配 "+r.gDetail.hour.T4+"/25"+(r.gDetail.hour.qAdj?("；奇门时辰参照 "+(r.gDetail.hour.qAdj>0?"+":"")+r.gDetail.hour.qAdj):"")+"。"});
     if (dr.blocked) parts.push({k:"动作", v:"当日带硬忌，能换日子就换；只能用则挑上午阳气时段进门，避开相冲时辰。"});
     else parts.push({k:"动作", v: r.score>=T_HI ? "日课与时辰都顺，可优先定这一格正式进门。" : (r.score>=T_MID ? "日子可用，时辰中等；进门后先开火烧水，讨个开火吉。" : "整体偏弱，建议另选日期或时辰。")});
     return parts.map(function(p){
@@ -2723,18 +2762,20 @@ function calcBlock(r){
   if (r.gDetail){
     var g = r.gDetail.day, t = r.gDetail.hour, out = "";
     out += '<div class="cf-h">一般择时法 · 日课评分（占 65%）</div>';
-    out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 凶神避忌 '+g.F+'/20 ＋ 家人匹配 '+g.P+'/25 ＋ 坐向 '+g.H+'/10 ＝ <b>'+g.total+'</b>');
+    out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 家人/八字匹配 '+g.P+'/30 ＋ 坐向 '+g.H+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
     out += line('家人：'+g.PTxt);
-    out += line('建除按《协纪辨方书》般移口径：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5、收/平 0；吉神无命中按基础 10，天德/月德 +8、德合/天赦 +6、天马 +5、天喜 +4，封顶 25；凶神无命中满分 20，硬忌 −8、慎忌 −4。');
+    out += line('建除按《协纪辨方书》般移口径：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5、收/平 0；吉神无命中按基础 10，天德/月德 +8、德合/天赦 +6、天马 +5、天喜 +4，封顶 25。凶神不占正向分，直接从总分扣减：硬忌每项 −8、慎忌每项 −4；坐山/朝向/大门类忌扣坐向项（硬 −15、慎 −8）。');
+    out += line('家人/八字匹配（30）：户主权重 10、家人 5，按生肖冲合归一；填了户主生日则户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块，日干五行临喜用/生喜用加分，克喜用/泄喜用减分）。未填坐向按中性 17.5/25。');
     out += '<div class="cf-h">时辰评分（占 35%）</div>';
-    out += line('黄道 '+t.T1+'/25 ＋ 时辰吉神 '+t.T2+'/20 ＋ 日时关系 '+t.T3+'/20 ＋ 家人匹配 '+t.T4+'/25 ＋ 时段宜忌 '+t.T5+'/10 ＝ <b>'+t.St+'</b>');
+    out += line('黄道 '+t.T1+'/25 ＋ 时辰吉神 '+t.T2+'/20 ＋ 日时关系 '+t.T3+'/20 ＋ 家人匹配 '+t.T4+'/25 ＋ 时段宜忌 '+t.T5+'/10 ＋ 奇门时辰参照 '+(t.qAdj>0?'+':'')+t.qAdj+' ＝ <b>'+t.St+'</b>');
     out += line('黄道六神 25、黑道 8；贵人时 +6、日禄时 +5、帝旺时 +5；日时相冲 0、六合 20、三合 18、同支伏吟 6、相害 5、其余 12；上午（卯至午）10、午后 6、夜间 3。');
+    out += line('奇门时辰参照：取该时辰奇门盘面结构分'+(t.qBase!=null?' '+t.qBase:'')+'（两宫合成＋宫位生克＋结构硬伤，不含日课/时段修正，避免重复计分），高于 60 吉时加分、低于 60 凶时减分，±8 封顶；时辰总分限 0–100。');
     out += '<div class="cf-h">合成</div>';
     out += line('0.65 × '+g.total+' ＋ 0.35 × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+
-      (t.hourHard ? '（时辰带冲忌，封顶 50）' : '')+
+      (t.hourHard ? '（时辰带冲忌，封顶 45）' : '')+
       (r.dayRule && r.dayRule.blocked ? '（当日带硬忌，封顶 45，不参与高优先推荐）' : ''));
-    out += line('口径：《协纪辨方书》般移宜忌＋建除十二神＋吉凶神煞＋黄道吉时；分值为工程权重，非吉凶概率。与奇门择时法分数不可直接比较。');
-    out += line('分档线：按一般择时法五年全量分布独立标定（2026-12～2031-12，22284 格，p50/p85），中档 ≥'+T_MID+'、高优先 ≥'+T_HI+'；硬忌封顶 45 低于中档线，只做档位隔离，忌项多少交给排序区分。');
+    out += line('口径：《协纪辨方书》般移宜忌＋建除十二神＋吉凶神煞＋黄道吉时＋奇门时辰参照；分值为工程权重，非吉凶概率。与奇门择时法分数不可直接比较。');
+    out += line('分档线：按一般择时法五年全量分布独立标定（p50/p85），中档 ≥'+T_MID+'、高优先 ≥'+T_HI+'；硬忌封顶 45 低于中档线，只做档位隔离，忌项多少交给排序区分。');
     return out;
   }
   var c = r.calc, d = r.detail, w = c.w;
@@ -2872,8 +2913,11 @@ function vInput(){
       '<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
         '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
         '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
-      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，建除十二神＋吉凶神煞＋家人生肖＋坐向，时辰按黄道吉时与日时关系，日 65%＋时 35% 合成。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>'+
+      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神直接扣减；时辰按黄道吉时、日时关系，并叠加奇门时辰参照（吉加凶减）；日 65%＋时 35% 合成。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>'+
       '<div class="field"><label class="field-lbl">户主（主事人）生肖</label><select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select></div>'+
+      '<div class="field"><label class="field-lbl">户主出生年月日时（可选；拨动滚轮后计入，用于八字喜用匹配）</label>'+birthPickersHtml()+
+        '<p class="hint">填了生日：户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块），生肖未选时按生日年支自动取；不拨动滚轮则只按生肖。23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p></div>'+
+      '<div class="field"><label class="field-lbl" for="p-bcity">户主出生城市（可选，按出生地经度校真太阳时）</label><select class="input" id="p-bcity">'+cityOptsHtml(S.birthCity)+'</select></div>'+
       '<div class="field"><label class="field-lbl">同住家人生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div></div>'+
       '<div class="field"><label class="field-lbl">房屋坐向（八方位，可选；用于查三煞/太岁/五黄）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>'+
       '<div class="field"><label class="field-lbl">二十四山坐山（可选，填了优先于八方位）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
@@ -2957,7 +3001,7 @@ function vInput(){
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：${S.scene==="interview"?"面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。":"择日择时先由日课（冲煞、建星、行嫁月、合婚、三煞与吉神忌日）圈定日子，再由时家奇门盘给当天各时辰排序，把每一分是怎么来的展开可追溯。"}</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
-      <p style="margin:0 0 8px;"><b>评分原则</b>：${isGeneral()?"一般择时法：日课五维（建除20＋吉神25＋凶神避忌20＋家人匹配25＋坐向10）与时辰五维（黄道25＋时辰吉神20＋日时关系20＋家人匹配25＋时段宜忌10），按日 65%＋时 35% 合成；规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。":"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"}</p>
+      <p style="margin:0 0 8px;"><b>评分原则</b>：${isGeneral()?"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神直接扣减（硬忌−8/慎忌−4）；时辰＝黄道25＋时辰吉神20＋日时关系20＋家人匹配25＋时段宜忌10，另叠加奇门时辰参照（吉加凶减，±8）；按日 65%＋时 35% 合成。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。":"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"}</p>
       <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
@@ -2995,7 +3039,7 @@ function vLight(){
   <div class="res-head">
     <div class="res-date">${lDate}</div>
     <h1 class="res-title">${given ? gTitle : (best && best.score >= T_MID ? best.slot.name+" "+best.slot.t+"<br>"+(best.score >= T_HI ? "这一格最值得守。" : "是相对最好的一格。") : "没有明显的好格子，能挪就挪。")}</h1>
-    <p class="res-sub">${isGeneral() ? "一般择时法 · 建除/神煞/黄道吉时（日 65% ＋ 时 35%）" : (q.term ? q.term+q.yuan+" · "+q.yinYang+q.ju+"局" : "")}</p>
+    <p class="res-sub">${isGeneral() ? "一般择时法 · 建除/神煞/黄道吉时＋奇门时辰参照（日 65% ＋ 时 35%）" : (q.term ? q.term+q.yuan+" · "+q.yinYang+q.ju+"局" : "")}</p>
     <p class="res-sub" style="color:var(--ink3);">${evalScope(rows)}</p>
     <p class="w-line">${lW}</p>
     ${ivL ? noteBlock() : ''}
@@ -3109,7 +3153,7 @@ function vResult(){
     : `${rangeLabel()} · ${S.city||"基准120°"} · ${SCENE_META[S.scene].title}${S.date < todayStr() ? " · 这一天已经过去" : ""}`;
   var headSub = iv
     ? `${q.term}${q.yuan} · ${q.yinYang}${q.ju}局 ｜ 对方取用神：${USE_TXT[S.role] || "开门"}`
-    : (isGeneral() ? "一般择时法 · 建除/神煞/黄道吉时（日 65% ＋ 时 35%，《协纪辨方书》般移口径）" : `${q.term}${q.yuan} · ${q.yinYang}${q.ju}局（奇门择时法，盘面为基底，日课宜忌叠加）`);
+    : (isGeneral() ? "一般择时法 · 建除/神煞/黄道吉时＋奇门时辰参照（日 65% ＋ 时 35%，《协纪辨方书》般移口径）" : `${q.term}${q.yuan} · ${q.yinYang}${q.ju}局（奇门择时法，盘面为基底，日课宜忌叠加）`);
   var headW = iv
     ? `权重 ${weightText()}<br>${FORM_TXT[S.form]}　·　${ROLE_WHY[S.role]}`
     : (bestDr ? dayRuleHtml(bestDr) : "");
@@ -3123,7 +3167,7 @@ function vResult(){
     <p class="w-line">${headW}</p>
     ${solarNote()}
     ${iv ? noteBlock() : ''}
-    ${S._prof ? '<p class="res-sub" style="margin-top:5px;">本命 · 日主'+S._prof.me+'偏'+(S._prof.strong?"强":"弱")+' · 喜'+S._prof.xiyong+'（'+S._prof.basis+'）'+(S._prof.tiaoG.length?' · 调候取'+S._prof.tiaoG.join(''):'')+(S.birthTime===""?"（时间未定，按午时估）":"")+'</p>' : ''}
+    ${S._prof ? '<p class="res-sub" style="margin-top:5px;">'+(S.scene==="house"?"户主命局":"本命")+' · 日主'+S._prof.me+'偏'+(S._prof.strong?"强":"弱")+' · 喜'+S._prof.xiyong+'（'+S._prof.basis+'）'+(S._prof.tiaoG.length?' · 调候取'+S._prof.tiaoG.join(''):'')+(S.birthTime===""?"（时间未定，按午时估）":"")+'</p>' : ''}
   </div>
   ${cards}
   <div class="card" style="padding:16px;margin-top:4px;">
@@ -3406,6 +3450,8 @@ function bind(){
   });
   var pbc = document.getElementById("p-bcity");
   if (pbc) pbc.onchange = function(e){ S.birthCity = e.target.value; _dayCache = {}; render(true); };
+  var bcl = document.getElementById("b-clear");
+  if (bcl) bcl.onclick = function(){ S.birthDate = ""; S.birthTime = ""; S.birthHour = ""; _dayCache = {}; render(true); };
 
   document.querySelectorAll("[data-timemode]").forEach(function(el){
     el.onclick = function(){ S.timeMode = el.dataset.timemode; if (validDate(S.date)) S.candDate = S.date; _dayCache = {}; render(true); };
