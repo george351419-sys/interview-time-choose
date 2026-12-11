@@ -1210,6 +1210,34 @@ function lunarFromDate(y,m,d){
 var JIAN_STAR = ["建","除","满","平","定","执","破","危","成","收","开","闭"];
 var JIAN_JI = { "除":1,"危":1,"定":1,"执":1,"成":1,"开":1 };
 var JIAN_BAD = { "破":1,"闭":1 };
+/* 嫁娶专用：周堂八位、八专、四忌四穷 */
+var ZHOUTANG = ["夫","妇","翁","姑","堂","厨","灶","第"];
+var BAZHUAN = ["甲寅","乙卯","丁未","己未","庚申","辛酉","戊戌","癸丑"];
+var YUEYAN_Z = {2:10,3:9,4:8,5:7,6:6,7:5,8:4,9:3,10:2,11:1,0:0,1:11};   /* 月厌：正月起戌逆行 */
+var SIJI_GAN = [0,2,6,8];      /* 春甲子、夏丙子、秋庚子、冬壬子（寅卯辰/巳午未/申酉戌/亥子丑） */
+var SIQIONG_GAN = [1,3,7,9];   /* 春乙亥、夏丁亥、秋辛亥、冬癸亥 */
+function _seasonIdx(monthZ){ return Math.floor((((monthZ-2)%12)+12)%12/3)%4; }
+function _seasonName(i){ return ["春","夏","秋","冬"][i]; }
+/* 农历月大小（29/30） */
+function lunarMonthDays(y,m,d){
+  var l=lunarFromDate(y,m,d);
+  for(var k=1;k<=31;k++){
+    var t=new Date(Date.UTC(y,m-1,d+k));
+    var nl=lunarFromDate(t.getUTCFullYear(), t.getUTCMonth()+1, t.getUTCDate());
+    if(nl.month!==l.month || nl.leap!==l.leap) return l.day + k - 1;
+  }
+  return 30;
+}
+/* 周堂位索引：大月顺数、小月逆数，均自初一（夫）起 */
+function zhoutangIndex(y,m,d){
+  var l=lunarFromDate(y,m,d);
+  var len=lunarMonthDays(y,m,d);
+  var big=(len===30);
+  var k=(l.day-1)%8;
+  /* 协纪卷三十五：大月自「夫」起初一顺行；小月自「妇」起初一逆行（逆序 妇→夫→第→灶→厨→堂→姑→翁） */
+  var idx = big ? k : ((1 - k + 8)%8);
+  return idx;
+}
 function jianStar(monthZhi, dayZhi){ var k=((dayZhi-monthZhi)%12+12)%12; return { name:JIAN_STAR[k], idx:k, ji:!!JIAN_JI[JIAN_STAR[k]], bad:!!JIAN_BAD[JIAN_STAR[k]] }; }
 
 /* 合婚关系 */
@@ -1491,7 +1519,7 @@ function dayRules(scene, dateStr, lon, opts){
   var effMonth=lunar.month;
   var leapMonth=!!lunar.leap;
 
-  var bad=[], good=[], notes=[];
+  var bad=[], good=[], notes=[], zt=null;
   var adj=0, blocked=false, hardCount=0;
   /* items[]：结构化规则条目，供上层按「规则 ID 去重 + A/B/C 分级」复核
      level: A＝硬忌（事不可为）B＝宜慎（可化解须写明）C＝民俗参考（不影响可用性）
@@ -1504,6 +1532,9 @@ function dayRules(scene, dateStr, lon, opts){
   function hard(label,id){ bad.push(label); blocked=true; hardCount++; adj-=14; notes.push("忌："+label); addItem(id||label,label,"A",-14); }
   function soft(label,id){ bad.push(label); adj-=6; notes.push("慎："+label); addItem(id||label,label,"B",-6); }
   function good_(label,id){ good.push(label); adj+=6; notes.push("吉："+label); addItem(id||label,label,"G",6); }
+  /* 嫁娶一般法：三娘煞/十恶大败/红沙/杨公忌属民俗或「百事」泛忌，协纪并不作嫁娶硬性不可用，
+     故降为提示（−6）；硬忌只留月破、岁破、四离四绝、冲新人本命、周堂值夫妇。 */
+  function minorHard(label,id){ if(opts.softMarryMinor && scene==="bridal") soft(label,id); else hard(label,id); }
 
   /* 1) 冲本命（主事人 / 新人 / 父母） */
   var persons=opts.persons||[];
@@ -1527,9 +1558,9 @@ function dayRules(scene, dateStr, lon, opts){
   /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */
   if(opts.folk !== false){
     /* 三娘煞只忌嫁娶，不入宅 */
-    if(scene==="bridal" && SANNiang_DAY.indexOf(lunar.day)>=0) hard("三娘煞（农历"+lunar.day+"日）");
+    if(scene==="bridal" && SANNiang_DAY.indexOf(lunar.day)>=0) minorHard("三娘煞（农历"+lunar.day+"日）");
     var yg=YANGGONG.some(function(a){ return a[0]===effMonth && a[1]===lunar.day; });
-    if(yg) hard("杨公忌日");
+    if(yg) minorHard("杨公忌日");
     if(lunar.day===1||lunar.day===15) soft("朔望日（农历"+(lunar.day===1?"初一":"十五")+"）");
     if(effMonth===7) soft("鬼月（农历七月，部分家庭避办喜事）");
     var mmdd=("0"+m).slice(-2)+"-"+("0"+d).slice(-2);
@@ -1548,9 +1579,9 @@ function dayRules(scene, dateStr, lon, opts){
 
   /* 4b) 十恶大败 / 红沙 / 不将 / 喜神方位 */
   var dayGZname=GAN[dayGan]+ZHI[dayZ];
-  if(SHI_E.indexOf(dayGZname)>=0) hard("十恶大败日（"+dayGZname+"）");
+  if(SHI_E.indexOf(dayGZname)>=0) minorHard("十恶大败日（"+dayGZname+"）");
   var hs=HONGSHA_ZHI[monthZ];
-  if(hs!=null && dayZ===hs) hard("红沙日（"+ZHI[monthZ]+"月忌"+ZHI[hs]+"日）");
+  if(hs!=null && dayZ===hs) minorHard("红沙日（"+ZHI[monthZ]+"月忌"+ZHI[hs]+"日）");
   var bj=_bujiang(monthZ, dayGan, dayZ);
   if(bj && scene==="bridal") good_("不将日（嫁娶阴阳相配）");
   var xs=XISHEN_DIR[dayGan]||"";
@@ -1575,8 +1606,12 @@ function dayRules(scene, dateStr, lon, opts){
       var dm=DAYI_MONTH[bride]||[], xl=XIAOLI_MONTH[bride]||[], fz=FANG_MONTH[bride]||{};
       if(dm.indexOf(effMonth)>=0) good_("新娘大利月（农历"+effMonth+"月）");
       else if(xl.indexOf(effMonth)>=0) good_("新娘小利月（农历"+effMonth+"月）");
-      else if((fz.fuzhu||[]).indexOf(effMonth)>=0) hard("妨夫主月，不宜嫁娶");
-      else if((fz.funshen||[]).indexOf(effMonth)>=0) hard("妨女身月，不宜嫁娶");
+      else if((fz.fuzhu||[]).indexOf(effMonth)>=0){
+        if(opts.softFang) soft("妨夫主月（民间通书说，协纪不收；可另择或按民俗化解）"); else hard("妨夫主月，不宜嫁娶");
+      }
+      else if((fz.funshen||[]).indexOf(effMonth)>=0){
+        if(opts.softFang) soft("妨女身月（民间通书说，协纪不收；可另择或按民俗化解）"); else hard("妨女身月，不宜嫁娶");
+      }
       else if((fz.wenggu||[]).indexOf(effMonth)>=0) soft("妨翁姑月，迎送时翁姑回避可解");
       else if((fz.fumu||[]).indexOf(effMonth)>=0) soft("妨父母月，女方父母不送亲可解");
     }
@@ -1584,9 +1619,37 @@ function dayRules(scene, dateStr, lon, opts){
     if(bride!=null && groom!=null && !isNaN(bride) && !isNaN(groom)){
       if(LIUHE[bride]===groom) good_("新人年支六合");
       else if(_sanhe(bride,groom)) good_("新人年支三合");
-      else if(CHONG_ZHI[bride]===groom) hard("新人年支六冲");
+      else if(CHONG_ZHI[bride]===groom) soft("新人年支六冲（生肖粗层，宜看整局而非单断）");
       else if(LIUHAI[bride]===groom) soft("新人年支相害");
     }
+  }
+
+  /* 5b) 嫁娶专项（v6.2）：周堂、八专、四忌四穷、月害、厌对、亥日
+     ——《协纪辨方书》卷十一「嫁娶」「结婚姻」「纳采问名」分别列宜忌，本层只实装嫁娶。 */
+  if(scene==="bridal"){
+    /* 嫁娶周堂：八位「夫、妇、翁、姑、堂、厨、灶、第」，大月自初一起顺数、小月逆数。
+       值夫、妇之日不用；值翁、姑而翁姑在世者回避；值堂/厨/灶/第为可用。 */
+    var ztIdx = zhoutangIndex(y,m,d);
+    if(ztIdx!=null){
+      var ztName = ZHOUTANG[ztIdx];
+      zt = { idx: ztIdx, name: ztName };
+      if(ztName==="夫"||ztName==="妇") hard("嫁娶周堂值"+ztName+"日（周堂忌用）");
+      else if((ztName==="翁"||ztName==="姑") && opts.wenguAlive!==false)
+        soft("嫁娶周堂值"+ztName+"日（翁姑在世宜回避，可另择或由长辈避席）");
+      else if(ztName==="翁"||ztName==="姑") good_("嫁娶周堂值"+ztName+"日（翁姑已不在，不忌）");
+      else if(["堂","厨","灶","第"].indexOf(ztName)>=0) good_("嫁娶周堂值"+ztName+"日（周堂可用）");
+    }
+    /* 八专日：甲寅乙卯丁未己未庚申辛酉戊戌癸丑（阴阳同居、主不吉） */
+    if(BAZHUAN.indexOf(dayGZname)>=0) soft("八专日（"+dayGZname+"）");
+    /* 四忌 / 四穷：四时忌干临子日 / 四时穷干临亥日 */
+    var sIdx = _seasonIdx(monthZ);
+    if(SIJI_GAN[sIdx]===dayGan && dayZ===0) soft("四忌日（"+_seasonName(sIdx)+"月忌"+GAN[dayGan]+"子日）");
+    if(SIQIONG_GAN[sIdx]===dayGan && dayZ===11) soft("四穷日（"+_seasonName(sIdx)+"月忌"+GAN[dayGan]+"亥日）");
+    /* 月害 / 厌对：月建相害之支 / 月厌对冲之支 */
+    if(LIUHAI[monthZ]===dayZ) soft("月害日（"+ZHI[monthZ]+"月害"+ZHI[dayZ]+"）");
+    if(CHONG_ZHI[YUEYAN_Z[monthZ]]===dayZ) soft("厌对日（月厌对冲）");
+    /* 亥日：协纪嫁娶忌神列「亥日」 */
+    if(dayZ===11) soft("亥日（嫁娶忌神所列）");
   }
 
   /* 6) 坐山扶山：入宅 / 阴宅共用三煞 / 太岁 / 岁破 / 五黄 */
@@ -1683,7 +1746,7 @@ function dayRules(scene, dateStr, lon, opts){
   return {
     scene:scene, lunar:lunar, effMonth:effMonth, leapMonth:leapMonth, jian:jian,
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ, yearMode:(opts.yearMode||"lichun"),
-    act:(opts.houseAct||"入宅"), xiu:xiu, items:items,
+    act:(opts.houseAct||"入宅"), xiu:xiu, items:items, zhoutang:zt,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked, hardCount:hardCount,
     bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
@@ -1693,5 +1756,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, zhoutangIndex, lunarMonthDays, ZHOUTANG, BAZHUAN, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
 }

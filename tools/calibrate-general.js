@@ -22,11 +22,15 @@ vm.runInContext(script, sandbox);
 
 function pct(sorted, p) { return sorted[Math.min(sorted.length-1, Math.floor(sorted.length*p))]; }
 
+const SCENE = (process.argv.includes("--scene") ? process.argv[process.argv.indexOf("--scene")+1] : "house");
 function run(startStr, endStr) {
   const S = sandbox.S;
-  S.scene = "house"; S.method = "general";
+  S.scene = SCENE; S.method = "general";
   S.hostZhi = ""; S.familyZhi = []; S.childZhi = []; S.members = [{role:"spouse",zhi:"",date:"",time:""}];
   S.sitDir = ""; S.sitMount = ""; S.houseAct = "入宅"; S.optXiu = false; S.optFolk = true;
+  /* 嫁娶：不填新人信息（中性基线），大利月/不将/周堂照常生效 */
+  S.brideZhi = ""; S.groomZhi = ""; S.brideBirth = {date:"",time:"",city:""}; S.groomBirth = {date:"",time:"",city:""};
+  S.mact = "仪式"; S.wenguAlive = true;
   S.cand = [0,1,2,3,4,5,6,7,8,9,10,11];
   const out = [];
   const d = new Date(startStr + "T00:00:00Z"), end = new Date(endStr + "T00:00:00Z");
@@ -43,7 +47,7 @@ function run(startStr, endStr) {
 const T0 = Date.now();
 const base = run("2026-12-01", "2031-12-31");
 base.sort((a,b)=>a-b);
-console.log("n", base.length, "用时", ((Date.now()-T0)/1000).toFixed(0)+"s");
+console.log("scene", SCENE, "n", base.length, "用时", ((Date.now()-T0)/1000).toFixed(0)+"s");
 console.log("p10", pct(base,0.10), "p25", pct(base,0.25), "p50", pct(base,0.50),
             "p75", pct(base,0.75), "p85", pct(base,0.85), "p95", pct(base,0.95), "max", base[base.length-1]);
 

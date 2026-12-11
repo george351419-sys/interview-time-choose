@@ -32,7 +32,27 @@ chk(rb.good.indexOf("新人年支六合")>=0, "子丑六合判定");
 
 // 合婚六冲：bride0 groom6 (子午冲)
 let rc = A.dayRules("bridal", "2026-12-06", 120.0, { bride:0, groom:6 });
-chk(rc.blocked && rc.bad.indexOf("新人年支六冲")>=0, "子午六冲判为硬忌");
+/* 生肖六冲只作粗层提示（用户原则：不能仅凭一个生肖相冲就判整天不可用） */
+chk(rc.notes.some(function(x){ return x.indexOf("新人年支六冲")>=0; }), "子午六冲出提示");
+chk(rc.bad.indexOf("新人年支六冲")<0, "子午六冲不列硬忌");
+
+// 周堂起例：大月自「夫」起初一顺行；小月自「妇」起初一逆行
+if (A.zhoutangIndex && A.lunarFromDate) {
+  let big1 = null, small1 = null;
+  let t0 = Date.UTC(2026,0,1);
+  for (let i = 0; i < 365; i++) {
+    let dt = new Date(t0 + i*86400000);
+    let y = dt.getUTCFullYear(), mo = dt.getUTCMonth()+1, dd = dt.getUTCDate();
+    let l = A.lunarFromDate(y, mo, dd);
+    if (!l || l.day !== 1) continue;
+    let len = A.lunarMonthDays(y, mo, dd);
+    let idx = A.zhoutangIndex(y, mo, dd);
+    if (len === 30 && big1 === null) big1 = idx;
+    if (len === 29 && small1 === null) small1 = idx;
+  }
+  chk(big1 === 0, "周堂大月（30日）初一值夫，顺行起例");
+  chk(small1 === 1, "周堂小月（29日）初一值妇，逆行起例");
+}
 
 // 三煞：寅午戌年（2026 丙午年，午）煞北；坐北应犯
 let rs = A.dayRules("house", "2026-12-06", 120.0, { sitDir:"北" });

@@ -247,6 +247,8 @@ var S = {
   dayW:65, hourW:35,
   /* v6 家人：结构化成员（角色＋生肖/生日），未知角色不按中性计入，做权重重归一 */
   members:[{role:"spouse",zhi:"",date:"",time:""}],
+  /* v6.2 嫁娶：双方生辰（date/time/city）、核心事项、翁姑在世（周堂回避条件） */
+  brideBirth:{date:"",time:"",city:""}, groomBirth:{date:"",time:"",city:""}, mact:"仪式", wenguAlive:true,
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", gender:"f", job:"money", topic:"cap"
 };
@@ -371,7 +373,10 @@ function rulePersons(){
     /* 去重：同一生肖只判一次，避免重复计「日冲本命」 */
     return list.filter(function(x, i){ return x!=null && !isNaN(x) && list.indexOf(x)===i; });
   }
-  if (S.scene==="bridal") return [S.brideZhi!==""?+S.brideZhi:null, S.groomZhi!==""?+S.groomZhi:null].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
+  if (S.scene==="bridal"){
+    var list=[_brideZhi(), _groomZhi()].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
+    return list.filter(function(x,i){ return list.indexOf(x)===i; });
+  }
   if (S.scene==="grave") return S.mournerZhi.map(Number).filter(function(x){ return x!=null && !isNaN(x); });
   return [];
 }
@@ -380,7 +385,11 @@ function ruleOpts(){
   var base = { folk:S.optFolk, liyue:S.optLiyue, parentBirth:_birthMMDD(S.parentBirth),
                tz:(S.tz==null?8:S.tz), yearMode:(S.yearMode||"lichun"), optXiu:!!S.optXiu };
   if (S.scene==="house") return Object.assign(base, { persons:rulePersons(), sitDir:S.sitDir, sitMount:S.sitMount, houseAct:(S.houseAct||"入宅") });
-  if (S.scene==="bridal") return Object.assign(base, { persons:rulePersons(), bride: S.brideZhi!==""?+S.brideZhi:null, groom: S.groomZhi!==""?+S.groomZhi:null });
+  if (S.scene==="bridal") return Object.assign(base, {
+    persons:rulePersons(), bride:_brideZhi(), groom:_groomZhi(),
+    /* 一般法：女命妨月降为提示（协纪不收该说，且不因不在大利月淘汰）；奇门法维持旧的硬忌口径 */
+    softFang:isBridalGeneral(), softMarryMinor:isBridalGeneral(), wenguAlive:S.wenguAlive!==false
+  });
   if (S.scene==="grave") return Object.assign(base, { persons:rulePersons(), immortal: S.immortalZhi!==""?+S.immortalZhi:null, sitDir:S.sitDir, sitMount:S.sitMount, deed:S.deed, longWuxing:S.longWuxing || dirWx(S.longDir), fenjin:S.fenjin });
   return { persons:[] };
 }
@@ -445,7 +454,8 @@ var _dayCache = {};
    规则口径以《钦定协纪辨方书》般移宜忌为基础；分值为工程权重，非吉凶概率。
    日课：建除20＋吉神25＋家人/八字匹配30＋坐向25＝100，凶神为直接扣减项（硬忌−8/慎忌−4）；
    时辰：黄道20＋时辰吉神15＋日时关系20＋家人匹配25＋时段宜忌10＋奇门时辰10（比例子分），合计100不溢出。 */
-function isGeneral(){ return S.scene==="house" && S.method==="general"; }
+function isGeneral(){ return (S.scene==="house" || S.scene==="bridal") && S.method==="general"; }
+function isBridalGeneral(){ return S.scene==="bridal" && S.method==="general"; }
 var GEN_JIAN_B = {"成":20,"开":20,"定":15,"满":12,"除":10,"建":8,"执":6,"危":5,"收":0,"平":0,"破":0,"闭":0};
 var GEN_GOOD_W = {"天德贵人":8,"月德贵人":8,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"天喜临日":4};
 /* 地支与生肖匹配度：冲0、六合1、三合0.95、同支0.8、害0.4、其余0.7 */
@@ -473,6 +483,26 @@ function genXiyongTxt(wx, xy){
   if (SHENG[xy]===wx) return "泄喜用";
   if (KE[xy]===wx) return "被喜用克";
   return "与喜用无涉";
+}
+/* 任一生辰 → 命局（出生地经度＋所选时区校正） */
+function _birthProfileOf(b){
+  if (!b || !b.date) return null;
+  var y=+b.date.slice(0,4), m=+b.date.slice(5,7), d=+b.date.slice(8,10);
+  if (isNaN(y)||isNaN(m)||isNaN(d)) return null;
+  var t=(b.time||"").split(":"), h=t.length===2?+t[0]:12, mi=t.length===2?+t[1]:0;
+  if (isNaN(h)) h=12; if (isNaN(mi)) mi=0;
+  return birthProfile(Date.UTC(y,m-1,d,h-(S.tz==null?8:S.tz),mi), cityLon(b.city), S.tz==null?8:S.tz);
+}
+/* 新人年支：手填生肖优先，其次生日年支 */
+function _brideZhi(){
+  if (S.brideZhi!=="" && S.brideZhi!=null) return +S.brideZhi;
+  var p=(S._cprof&&S._cprof.bride)||null;
+  return p ? p.pillars.yIdx%12 : null;
+}
+function _groomZhi(){
+  if (S.groomZhi!=="" && S.groomZhi!=null) return +S.groomZhi;
+  var p=(S._cprof&&S._cprof.groom)||null;
+  return p ? p.pillars.yIdx%12 : null;
 }
 /* ===== 家人 / 八字匹配（v6 重构）=====
    固定角色权重（合计100）：户主40、配偶30、子女合计20、其他合计10。
@@ -542,6 +572,34 @@ function genPersonScore(dz, wx){
   var tail = missing ? "（"+missing+" 位家人未填生辰，未计入、按已填者重归一化）" : "";
   return { score: sw ? acc/sw : 0.7, txt: det.join("、")+tail, known:ps.length, total:ps.length+missing };
 }
+/* ===== 双方八字适配（嫁娶一般法 D 维）=====
+   单人＝夫妻宫 0.35 ＋ 日主喜用 0.30 ＋ 调候 0.15 ＋ 干支关系 0.20，双方各 50%。
+   刻意不做「五行计数」：喜用/调候仍走命局旺衰与寒暖判断，不看日课里有几个火。
+   未知一方不按中性计（同家人匹配原则），只用已填一方；双方都未填才退回中性并标注。 */
+function personCoupleScore(dz, wx, p){
+  if (!p) return null;
+  var gong = p.pillars.dIdx%12;                 /* 夫妻宫：日支 */
+  var m1 = genZhiMatch(dz, gong);               /* 冲 0、六合 1、三合 .95、同支 .8、害 .4 */
+  var m2 = (p.xiyong && wx) ? genXiyongMatch(wx, p.xiyong) : 0.7;
+  var m3 = (p.tiaoWX && wx) ? genXiyongMatch(wx, p.tiaoWX) : m2;
+  var rels = [p.pillars.yIdx%12, p.pillars.mZhi].map(function(z){
+    if (CHONG_ZHI[dz]===z) return 0.1;          /* 冲原局年支/月支：破坏结构 */
+    if (LIUHE[dz]===z) return 1.0;
+    if (_sanhe(dz, z) && z!==dz) return 0.9;
+    if (LIUHAI[dz]===z) return 0.35;
+    return 0.7;
+  });
+  var m4 = rels.reduce(function(a,b){ return a+b; },0)/rels.length;
+  return { m: 0.35*m1 + 0.30*m2 + 0.15*m3 + 0.20*m4, gong:gong, xiyong:p.xiyong, tiaoWX:p.tiaoWX };
+}
+function coupleScore(dz, wx){
+  var c = S._cprof || {};
+  var a = personCoupleScore(dz, wx, c.bride), b = personCoupleScore(dz, wx, c.groom);
+  if (!a && !b) return { score:0.7, txt:"未填双方生辰，双方适配按中性 70% 计（不加成、不惩罚）", known:0 };
+  if (a && !b) return { score:a.m, txt:"仅填新娘生辰，按新娘单方适配计（新郎未填，不计入）", known:1 };
+  if (!a && b) return { score:b.m, txt:"仅填新郎生辰，按新郎单方适配计（新娘未填，不计入）", known:1 };
+  return { score:(a.m+b.m)/2, txt:"新娘适配 "+(a.m*100).toFixed(0)+"%、新郎适配 "+(b.m*100).toFixed(0)+"%（各 50%）", known:2 };
+}
 /* 凶神直扣权重：按severity分级（只计非坐向类凶神；坐山/朝向/大门类忌另扣坐向项）。
    正冲本命/月令/岁破最重−10；重大凶日−8；民俗硬忌−7；其余硬忌−8；参考类软忌−3；建星凶日等软忌−4。 */
 /* 入宅一般法凶神分级直扣（事项白名单：仅入宅适用项；嫁娶/阴宅专项如妨夫主/三娘/重丧/三丧/仙命不计）。
@@ -603,6 +661,28 @@ var GUIJI_M = {2:1,8:1,5:1,11:1, 0:2,6:2,3:2,9:2, 4:0,10:0,1:0,7:0}; /* 孟丑�
 var WANGWANG_M = {2:2,3:5,4:8,5:11,6:3,7:6,8:9,9:0,10:4,11:7,0:10,1:1}; /* 正月寅二月巳…（历例月支往亡） */
 var BANYI_GOOD_W = {"天愿":8,"月恩":5,"四相":5,"时德":5,"民日":4,"驿马":5};
 /* 般移忌神分级直扣（月三煞/月刑/月厌/四废/五墓 −8；大时/天吏/归忌/往亡 −7；平收闭软忌 −4） */
+/* ===== 嫁娶专用层（《协纪辨方书》卷十一·嫁娶）=====
+   宜：天德/月德/天德合/月德合/天赦（dayRules 已计）、天愿、不将、三合、六合、天喜（已计）。
+   忌：月破（硬忌已计）、平/收/闭（建除计）、劫煞/灾煞/月煞/月刑/月厌/厌对/大时/天吏/四废/四穷/四忌/五墓/往亡/八专/亥日。
+   与般移（入宅）层互不挪用：般移的月恩/四相/时德/民日/驿马/归忌/月三煞口径不同，不混用。 */
+var MAR_GOOD_W = { "天愿":8, "不将日（嫁娶阴阳相配）":8 };
+function marryExtras(dr){
+  var mz=dr.monthZhi, dz=dr.dayZhi, gz=dr.dayGZ;
+  var good=[], bad=[];
+  if (TIANYUAN[mz]===gz) good.push("天愿");
+  function bs(label,w){ bad.push({label:label,hard:false,w:w}); }
+  if (JIESHA_M[mz]===dz) bs("劫煞",8);
+  if (ZAISHA_M[mz]===dz) bs("灾煞",8);
+  if (YUESHA_M[mz]===dz) bs("月煞",8);
+  if (YUEXING_M[mz]===dz) bs("月刑",6);
+  if (YUEYAN_M[mz]===dz) bs("月厌",6);
+  if (SIFEI[mz] && SIFEI[mz].indexOf(gz)>=0) bs("四废",6);
+  if (WUMU[mz]===gz) bs("五墓",6);
+  if (DASHI_M[mz]===dz) bs("大时",5);
+  if (TIANLI_M[mz]===dz) bs("天吏",5);
+  if (WANGWANG_M[mz]===dz) bs("往亡",5);
+  return {good:good, bad:bad};
+}
 function banYiExtras(dr){
   var mz=dr.monthZhi, dz=dr.dayZhi, dg=dr.dayGan, gz=dr.dayGZ;
   var good=[], bad=[];
@@ -683,6 +763,59 @@ function generalDayScore(dr){
   var total = Math.max(0, Math.round((B+G+Pscore+H-F)*10)/10);
   return {B:B,G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs,blocked:byBlocked,byGood:by.good};
 }
+/* ===== 嫁娶一般法·日课评分 =====
+   B 建除20 ＋ G 吉神25 ＋ P 双方八字30 ＋ M 婚嫁专用25 − F 凶神直扣
+   与入宅同一套骨架，只把「坐向」换成「婚嫁专用」：因为嫁娶没有坐山可扶，
+   但有不将／周堂／大利月／日与新人年支合冲这些婚嫁独有的项。 */
+function brideDayScore(dr){
+  if (!dr) return null;
+  var B = GEN_JIAN_B[dr.jian.name]||0;
+  var by = marryExtras(dr);
+  var F = 0;
+  var G = 10;
+  dr.good.forEach(function(g){
+    if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g];
+    else if (/新娘大利月/.test(g)) G += 6;
+    else if (/新娘小利月/.test(g)) G += 3;
+  });
+  by.good.forEach(function(g){ if (MAR_GOOD_W[g]) G += MAR_GOOD_W[g]; });
+  /* 日与新人年支的合冲（三合/六合加分，冲减分）——这是「日子」和「人」的直接关系，不计入双方八字维避免重复 */
+  var bz = _brideZhi(), gz = _groomZhi();
+  [bz,gz].forEach(function(z){
+    if (z==null) return;
+    if (LIUHE[dr.dayZhi]===z) G += 3;
+    else if (_sanhe(dr.dayZhi, z) && z!==dr.dayZhi) G += 2;
+  });
+  G = Math.min(25, G);
+
+  /* M 婚嫁专用（25）：基数 21（有新人信息）/17.5（无），周堂吉位与日冲新人年支作微调 */
+  var hasInfo = (bz!=null || gz!=null);
+  var M = hasInfo ? 21 : 17.5;
+  if (dr.zhoutang && ["堂","厨","灶","第"].indexOf(dr.zhoutang.name)>=0) M += 2;
+  [bz,gz].forEach(function(z){
+    if (z==null) return;
+    if (CHONG_ZHI[dr.dayZhi]===z) M -= 4;      /* 日冲新人年支：直接压低婚嫁专用项（另有硬忌层） */
+  });
+  M = Math.max(0, Math.min(25, M));
+
+  var badDet = [], byBlocked = false;
+  var dayWX = dr.dayGan!=null ? GAN_WX[GAN[dr.dayGan]] : null;
+  if (dr.items && dr.items.length){
+    dr.items.forEach(function(it){
+      if (it.level!=="A" && it.level!=="B") return;
+      if (it.id==="xiu") return;
+      var hard = it.level==="A", label = it.label;
+      var w = genBadWeight(label, hard); F += w;
+      badDet.push({label:label, hard:hard, w:w, sit:false, level:it.level});
+    });
+  }
+  by.bad.forEach(function(b){ F += b.w; badDet.push({label:b.label, hard:false, w:b.w, sit:false, by:true}); });
+
+  var P = coupleScore(dr.dayZhi, dayWX);
+  var Pscore = Math.round(P.score*30*10)/10;
+  var total = Math.max(0, Math.round((B+G+Pscore+M-F)*10)/10);
+  return {B:B,G:G,F:F,P:Pscore,PTxt:P.txt,M:M,total:total,dayWX:dayWX,badDet:badDet,fuShan:null,blocked:byBlocked,byGood:by.good,zt:dr.zhoutang,coupleKnown:P.known};
+}
 /* 地支六破 / 三刑（用时法增补） */
 var LIUPO = {0:9,9:0,1:4,4:1,2:11,11:2,3:6,6:3,5:8,8:5,7:10,10:7};
 function _isXing(a,b){
@@ -727,7 +860,9 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
     else T3g = 2;                          /* 时干克日干（五不遇时另硬忌封顶） */
   }
   var T3 = T3z + T3g;
-  var T4 = Math.round(genPersonScore(s.zhi, MONTH_WX[s.zhi]).score*25*10)/10;
+  var T4base = isBridalGeneral() ? coupleScore(s.zhi, MONTH_WX[s.zhi]) : genPersonScore(s.zhi, MONTH_WX[s.zhi]);
+  var T4 = Math.round(T4base.score*25*10)/10;
+  var T4txt = T4base.txt;
   /* 实用便利分：只表达「人好不好到场」，属生活便利，不是术数吉凶，故从传统时辰分中剥离。
      传统分 St 由 T1..T4 满分 90 归一化到 100（比例不变，量纲与旧版可比）。 */
   var conv = (s.h>=6 && s.h<=12) ? 10 : ((s.h>=14 && s.h<=18) ? 6 : 3);
@@ -741,12 +876,12 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
   var hourHard = dayClash || slotClash || wubu;
   if (hourHard) final = Math.min(final, HARD_CAP);    /* 时辰带冲忌/五不遇时与日课硬忌同属严重避忌，封顶45，须低于中档线 */
   if (dr.blocked || gd.blocked) final = Math.min(final, HARD_CAP);  /* 日课硬忌（含般移忌神）封顶 */
-  return {T1:T1,T2:T2,T3:T3,T3z:T3z,T3g:T3g,T4:T4,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,dayW:dw,hourW:hw};
+  return {T1:T1,T2:T2,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,dayW:dw,hourW:hw};
 }
 function evalDay(dateStr, lon, light, only){
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
-  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time;}).join("-")].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wenguAlive?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time;}).join("-")].join("|");
   /* 本命盘：精算通道且填了出生日期才算；面试为求测人，入宅一般法为户主（复用同一套八字喜用模块）。
      出生地经度与办事地经度分开，不混用。放在缓存命中之前，保证结果页读 S._prof 时始终是最新命局。 */
   var prof = null;
@@ -764,7 +899,9 @@ function evalDay(dateStr, lon, light, only){
     prof = birthProfile(Date.UTC(by, bm-1, bd, bH - (S.tz==null?8:S.tz), bM), birthLon, S.tz==null?8:S.tz);
   }
   S._prof = prof;
-  S._gprof = isGeneral() ? prof : null;   /* 一般法家人匹配用的户主命局（light 通道不算，只按生肖） */
+  S._gprof = (S.scene==="house" && isGeneral()) ? prof : null;
+  /* 嫁娶一般法：双方命局（各自按出生地经度与时区校正），未填则 null，由 coupleScore 标注 */
+  S._cprof = isBridalGeneral() ? { bride:_birthProfileOf(S.brideBirth), groom:_birthProfileOf(S.groomBirth) } : null;   /* 一般法家人匹配用的户主命局（light 通道不算，只按生肖） */
   if (_dayCache[key]) return _dayCache[key].slice();
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
@@ -776,7 +913,7 @@ function evalDay(dateStr, lon, light, only){
   var list = SLOTS.filter(function(x){ return picked.indexOf(x.zhi) >= 0; });
   var iv = S.scene==="interview";
   var slotPersons = rulePersons();
-  var gDay = isGeneral() ? generalDayScore(dr) : null;
+  var gDay = isGeneral() ? (isBridalGeneral() ? brideDayScore(dr) : generalDayScore(dr)) : null;
   for (var i=0;i<list.length;i++){
     var s = list[i];
     /* 取该时辰（真太阳时）中点起盘：经度决定的真太阳时差已折回钟表时间，
@@ -1009,13 +1146,14 @@ var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,6
 /* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
 var TIER_CAL_SCENE = { house:[57,74], bridal:[58,75], grave:[59,76] };
 /* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v3 凶神分级直扣＋坐向含冲山＋奇门比例子分口径） */
-var TIER_CAL_GENERAL = { house:[47,63] };
+/* 嫁娶一般法独立标定（2026-12~2031-12 全量 22284 格，p50=45/p85=61） */
+var TIER_CAL_GENERAL = { house:[47,63], bridal:[47,61] };
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 47），取 45 */
 var HARD_CAP = 45;
 function setCut(){
   var c;
-  if (isGeneral()) { c = TIER_CAL_GENERAL.house; }
+  if (isGeneral()) { c = TIER_CAL_GENERAL[S.scene] || TIER_CAL_GENERAL.house; }
   else if (S.scene && S.scene !== "interview") { c = TIER_CAL_SCENE[S.scene] || TIER_CAL_SCENE.house; }
   else { c = TIER_CAL[S.role] || TIER_CAL.lead; }
   T_MID = c[0]; T_HI = c[1];
@@ -1282,11 +1420,17 @@ function deepBlock(r){
     var g = r.gDetail.day, dr = r.dayRule, parts = [];
     var _goodAll = dr.good.concat(g.byGood||[]);
     parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(_goodAll.length?"吉神："+_goodAll.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神/般移忌直扣 −"+g.F:"无明显凶煞")+"。"});
-    parts.push({k:"家人", v: g.PTxt+"（匹配 "+g.P+"/30）。"});
-    parts.push({k:"坐向", v: (S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（含三煞/岁破/冲山等忌）。" : "未填坐向，按中性 "+g.H+"/25。"});
-    parts.push({k:"时辰", v: (r.shen || "无特别时辰标注")+(r.gDetail.hour.wubu?"；五不遇时（时干克日干，避）":"")+(r.gDetail.hour.dayClash?"；日时相冲":"")+(r.gDetail.hour.slotClash?"；时冲家人":"")+"；日时关系 "+r.gDetail.hour.T3+"/30；家人时辰匹配 "+r.gDetail.hour.T4+"/25。"});
-    if (dr.blocked) parts.push({k:"动作", v:"当日带硬忌，能换日子就换；只能用则挑上午阳气时段进门，避开相冲时辰。"});
-    else parts.push({k:"动作", v: r.score>=T_HI ? "日课与时辰都顺，可优先定这一格正式进门。" : (r.score>=T_MID ? "日子可用，时辰中等；进门后先开火烧水，讨个开火吉。" : "整体偏弱，建议另选日期或时辰。")});
+    if (isBridalGeneral()){
+      parts.push({k:"双方", v: g.PTxt+"（适配 "+g.P+"/30）。"});
+      parts.push({k:"婚嫁", v: "婚嫁专用 "+g.M+"/25"+(g.zt?("；周堂值「"+g.zt.name+"」"):"")+"；行嫁月与不将见上。"});
+    } else {
+      parts.push({k:"家人", v: g.PTxt+"（匹配 "+g.P+"/30）。"});
+      parts.push({k:"坐向", v: (S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（含三煞/岁破/冲山等忌）。" : "未填坐向，按中性 "+g.H+"/25。"});
+    }
+    var _br = isBridalGeneral();
+    parts.push({k:"时辰", v: (r.shen || "无特别时辰标注")+(r.gDetail.hour.wubu?"；五不遇时（时干克日干，避）":"")+(r.gDetail.hour.dayClash?"；日时相冲":"")+(r.gDetail.hour.slotClash?"；时冲家人":"")+"；日时关系 "+r.gDetail.hour.T3+"/30；"+(_br?"双方时辰适配 ":"家人时辰匹配 ")+r.gDetail.hour.T4+"/25。"});
+    if (dr.blocked) parts.push({k:"动作", v:_br ? "当日带硬忌（月破/岁破/周堂值夫妇等），能换日子就换；若确实改不了，至少把仪式避开日破时辰并提前与长辈沟通。" : "当日带硬忌，能换日子就换；只能用则挑上午阳气时段进门，避开相冲时辰。"});
+    else parts.push({k:"动作", v: r.score>=T_HI ? (_br?"日课与时辰都顺，可优先定这一格办仪式。":"日课与时辰都顺，可优先定这一格正式进门。") : (r.score>=T_MID ? (_br?"日子可用，时辰中等；可把核心仪式放在该时段前段，留出迎亲缓冲。":"日子可用，时辰中等；进门后先开火烧水，讨个开火吉。") : "整体偏弱，建议另选日期或时辰。")});
     return parts.map(function(p){
       return '<div class="dp"><span class="dp-k">'+p.k+'</span><span class="dp-v">'+p.v+'</span></div>';
     }).join("");
@@ -1358,6 +1502,27 @@ function calcBlock(r){
   /* 一般择时法：展示通书五维＋时辰五维＋65/35合成，不套奇门分层 */
   if (r.gDetail){
     var g = r.gDetail.day, t = r.gDetail.hour, dr = r.dayRule, out = "";
+    if (isBridalGeneral()){
+      var _dw=Math.round((t.dayW!=null?t.dayW:0.65)*100), _hw=100-_dw;
+      out += '<div class="cf-h">一般择时法 · 嫁娶日课（占 '+_dw+'%）</div>';
+      out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 双方八字适配 '+g.P+'/30 ＋ 婚嫁专用 '+g.M+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
+      out += line('双方八字适配：'+g.PTxt+'。单人＝夫妻宫（日支）35%＋日主喜用 30%＋调候 15%＋原局年支/月支合冲 20%；双方各 50%。');
+      out += line('婚嫁专用（25）：基数 '+(g.M!==undefined && g.coupleKnown!==0?'21':'17.5')+'，周堂值堂/厨/灶/第 +2，日冲新人年支 −4；行嫁月与不将另计吉神项。');
+      out += line('周堂：本日值「'+(g.zt?g.zt.name:'—')+'」（'+(S.wenguAlive!==false?'翁姑在世，值翁/姑须回避':'翁姑不在，不忌')+'）；值夫/妇为硬忌。');
+      if (g.badDet && g.badDet.length) out += line('凶神逐条扣减：'+g.badDet.map(function(b){ return b.label+' −'+b.w; }).join('；')+'。');
+      if (g.byGood && g.byGood.length) out += line('嫁娶宜神命中：'+g.byGood.join('、')+'。');
+      out += line('建除：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5；平/收/闭列嫁娶忌（软扣）。吉神：天德/月德 +8、德合/天赦 +6、天愿/不将/天马 +5~8、天喜 +4，大利月 +6、小利月 +3，封顶 25。');
+      out += line('凶神直扣（不占正向分）：月破/岁破/冲新人本命 −10，十恶大败/红沙/四离四绝 −8，杨公忌 −7，其余硬忌 −8；劫煞/灾煞/月煞 −8，月刑/月厌/四废/五墓 −6，大时/天吏/往亡 −5，周堂值翁姑/八专/四忌/四穷/月害/厌对/亥日 −4~6。');
+      out += '<div class="cf-h">时辰评分（占 '+_hw+'%）</div>';
+      out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/30 ＋ 双方适配 '+t.T4+'/25 ＝ '+((t.T1+t.T2+t.T3+t.T4))+'/90 → 归一 <b>'+t.St+'</b>／100');
+      out += line('双方时辰适配：'+(t.T4txt||'—')+'；实用便利分 '+t.conv+'/10（单列，不计入术数分）。');
+      out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲新人/父母；':'')+(t.wubu?'五不遇时；':'')+(t.hourHard?'命中即封顶 45。':'无。'));
+      out += '<div class="cf-h">合成</div>';
+      out += line((t.dayW!=null?t.dayW:0.65)+' × '+g.total+' ＋ '+(t.hourW!=null?t.hourW:0.35)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.hourHard?'（时辰带冲忌/五不遇时，封顶 45）':'')+(dr.blocked?'（当日带硬忌，封顶 45）':''));
+      out += line('口径：《协纪辨方书》卷十一「嫁娶」宜忌＋建除十二神＋嫁娶周堂＋行嫁月（可关）＋双方八字适配＋黄道吉时；分值为工程权重，非吉凶概率。与奇门择时法分数不可跨算法比较。');
+      out += line('分档线：按嫁娶一般法五年全量分布独立标定（p50/p85），中档 ≥'+T_MID+'、高优先 ≥'+T_HI+'。');
+      return out;
+    }
     var _dwPct = Math.round((t.dayW!=null?t.dayW:0.65)*100), _hwPct = 100-_dwPct;
     out += '<div class="cf-h">一般择时法 · 日课评分（占 '+_dwPct+'%）</div>';
     out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 家人/八字匹配 '+g.P+'/30 ＋ 坐向 '+g.H+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
@@ -1562,9 +1727,25 @@ function vInput(){
       birthFields;
   } else if (S.scene==="bridal") {
     extraBody =
-      '<div class="field"><label class="field-lbl">新娘生肖（择月以新娘为主）</label><select class="input" id="f-bride">'+zhiOpts(S.brideZhi)+'</select></div>'+
-      '<div class="field"><label class="field-lbl">新郎生肖</label><select class="input" id="f-groom">'+zhiOpts(S.groomZhi)+'</select></div>'+
+      '<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
+        '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
+        '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
+      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》卷十一「嫁娶」宜忌为骨架——建除 20＋吉神 25（天德/月德/德合/天赦/天愿/不将/大利月）＋双方八字适配 30（夫妻宫/日主喜用/调候/原局合冲）＋婚嫁专用 25（不将、周堂、行嫁月、日与新人年支合冲）− 凶神直扣；时辰同五维（黄道/时神/日时关系/双方适配）另列实用便利分。奇门择时法：以时家奇门盘面为基底叠加日课宜忌。两套口径独立，分数不可跨算法比较。</p></div>'+
+      '<div class="field"><label class="field-lbl">新娘（择月以新娘为主）</label>'+
+        '<select class="input" id="f-bride" style="margin-bottom:8px;">'+zhiOpts(S.brideZhi)+'</select>'+
+        '<div style="display:flex;gap:8px;"><input class="input" type="date" id="f-bdate" value="'+(S.brideBirth.date||"")+'" style="flex:1;"><input class="input" type="time" id="f-btime" value="'+(S.brideBirth.time||"")+'" style="width:110px;"></div>'+
+        '<p class="hint">生肖用于行嫁月与冲避；生日用于排四柱，算夫妻宫（日支）、日主喜用与调候。只填生肖也能算，只是命理维度会标注「未计」。</p></div>'+
+      '<div class="field"><label class="field-lbl">新郎</label>'+
+        '<select class="input" id="f-groom" style="margin-bottom:8px;">'+zhiOpts(S.groomZhi)+'</select>'+
+        '<div style="display:flex;gap:8px;"><input class="input" type="date" id="f-gdate" value="'+(S.groomBirth.date||"")+'" style="flex:1;"><input class="input" type="time" id="f-gtime" value="'+(S.groomBirth.time||"")+'" style="width:110px;"></div></div>'+
       '<div class="field"><label class="field-lbl">双方父母生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.parentsZhi,"zp")+'</div></div>'+
+      '<div class="field"><label class="field-lbl">翁姑是否在世（嫁娶周堂值「翁」「姑」日须回避）</label><div class="seg">'+
+        '<div class="seg-item '+(S.wenguAlive!==false?"on":"")+'" data-wengu="1">在世（回避）</div>'+
+        '<div class="seg-item '+(S.wenguAlive===false?"on":"")+'" data-wengu="0">已不在（不忌）</div>'+
+      '</div></div>'+
+      '<div class="field"><label class="field-lbl">核心择时环节</label><div class="seg">'+
+        ["仪式","迎亲","出门","拜堂","登记"].map(function(a){ return '<div class="seg-item '+((S.mact||"仪式")===a?"on":"")+'" data-mact="'+a+'">'+a+'</div>'; }).join("")+
+      '</div><p class="hint">只影响「实用便利分」对时段的取舍（如登记多在办公时段、婚宴多在午晚），不改变术数分。</p></div>'+
       birthFields;
   } else if (S.scene==="grave") {
     var DEEDS = ["破土","安葬","迁坟","立碑","入殓"];
@@ -1587,7 +1768,7 @@ function vInput(){
   if(!advInterview){
     switchBody = '<div class="field"><label class="field-lbl">民俗避讳</label>'+
       '<div class="seg"><div class="seg-item '+(S.optFolk?'on':'')+'" data-folk="1">开启</div><div class="seg-item '+(S.optFolk?'':'on')+'" data-folk="0">关闭</div></div>'+
-      '<p class="hint">开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日；关闭后只按术数凶煞（冲煞、月破岁破、红沙、十恶大败、四离四绝等）筛选。</p></div>';
+      '<p class="hint">'+(isBridalGeneral()?'开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日（一般法下三娘煞/杨公忌/红沙/十恶大败只作提示不封顶）；关闭后按术数硬忌（月破、岁破、四离四绝、周堂值夫妇、日冲新人年支）筛选。':'开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日；关闭后只按术数凶煞（冲煞、月破岁破、红沙、十恶大败、四离四绝等）筛选。')+'</p></div>';
     if(S.scene==="bridal"){
       switchBody += '<div class="field"><label class="field-lbl">嫁娶大利月 / 妨月</label>'+
         '<div class="seg"><div class="seg-item '+(S.optLiyue?'on':'')+'" data-liyue="1">开启</div><div class="seg-item '+(S.optLiyue?'':'on')+'" data-liyue="0">关闭</div></div>'+
@@ -1639,7 +1820,7 @@ function vInput(){
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：${S.scene==="interview"?"面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。":"择日择时先由日课（冲煞、建星、行嫁月、合婚、三煞与吉神忌日）圈定日子，再由时家奇门盘给当天各时辰排序，把每一分是怎么来的展开可追溯。"}</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
-      <p style="margin:0 0 8px;"><b>评分原则</b>：${isGeneral()?"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收闭−4（软扣））；坐向含扶山/克山五行辅助（日干生扶坐山+2、克山−6）与三煞/岁破/日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25（四维90归一到100），实用便利分单列（不计入术数分），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日/时可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。":"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"}</p>
+      <p style="margin:0 0 8px;"><b>评分原则</b>：${isBridalGeneral()?"嫁娶·一般择时法：日课＝建除20＋吉神25（天德/月德/德合/天赦/天愿/不将日/天喜、大利月6·小利月3，封顶25）＋双方八字适配30（夫妻宫日支35%＋日主喜用30%＋调候15%＋原局年支月支合冲20%，男女各50%）＋婚嫁专用25（不将、嫁娶周堂八位、行嫁月、日与新人年支合冲）− 凶神直扣（月破/岁破/日冲新人年支/周堂值夫妇及月破岁破等不可用级、三娘煞·十恶大败·红沙·杨公忌等泛忌在一般法降为提示−6、月三煞−8、月刑月厌四废五墓−6、大时天吏往亡−5、八专四忌四穷月害厌对亥日−4~6、平收闭软扣−4）；时辰＝黄道20＋时神15＋日时干支关系30＋双方时辰适配25（四维90归一100），实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌封顶45，且日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，女命行嫁月属民间通书模块可关闭，分值为工程权重、非吉凶概率。":(isGeneral()?"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收闭−4（软扣））；坐向含扶山/克山五行辅助（日干生扶坐山+2、克山−6）与三煞/岁破/日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25（四维90归一到100），实用便利分单列（不计入术数分），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日/时可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。":"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。")}</p>
       <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
@@ -1677,7 +1858,7 @@ function vLight(){
   <div class="res-head">
     <div class="res-date">${lDate}</div>
     <h1 class="res-title">${given ? gTitle : (best && best.score >= T_MID ? best.slot.name+" "+best.slot.t+"<br>"+(best.score >= T_HI ? "这一格最值得守。" : "是相对最好的一格。") : "没有明显的好格子，能挪就挪。")}</h1>
-    <p class="res-sub">${isGeneral() ? "一般择时法 · 建除/神煞/黄道吉时（日/时按当前比例合成）" : (q.term ? q.term+q.yuan+" · "+q.yinYang+q.ju+"局" : "")}</p>
+    <p class="res-sub">${isGeneral() ? ("一般择时法 · "+(S.scene==="bridal"?"嫁娶宜忌/周堂/双方八字":"建除/神煞/黄道吉时")+"（日/时按当前比例合成）") : (q.term ? q.term+q.yuan+" · "+q.yinYang+q.ju+"局" : "")}</p>
     <p class="res-sub" style="color:var(--ink3);">${evalScope(rows)}</p>
     <p class="w-line">${lW}</p>
     ${ivL ? noteBlock() : ''}
@@ -1792,7 +1973,7 @@ function vResult(){
     : `${rangeLabel()} · ${S.city||"基准120°"} · ${SCENE_META[S.scene].title}${S.date < todayStr() ? " · 这一天已经过去" : ""}`;
   var headSub = iv
     ? `${q.term}${q.yuan} · ${q.yinYang}${q.ju}局 ｜ 对方取用神：${USE_TXT[S.role] || "开门"}`
-    : (isGeneral() ? "一般择时法 · 建除/神煞/黄道吉时（日/时按当前比例，《协纪辨方书》般移口径）" : `${q.term}${q.yuan} · ${q.yinYang}${q.ju}局（奇门择时法，盘面为基底，日课宜忌叠加）`);
+    : (isGeneral() ? ("一般择时法 · "+(S.scene==="bridal"?"嫁娶宜忌/周堂/双方八字（《协纪辨方书》卷十一·嫁娶）":"建除/神煞/黄道吉时（《协纪辨方书》般移口径）")) : `${q.term}${q.yuan} · ${q.yinYang}${q.ju}局（奇门择时法，盘面为基底，日课宜忌叠加）`);
   var headW = iv
     ? `权重 ${weightText()}<br>${FORM_TXT[S.form]}　·　${ROLE_WHY[S.role]}`
     : (bestDr ? dayRuleHtml(bestDr) : "");
@@ -1806,7 +1987,21 @@ function vResult(){
     <p class="w-line">${headW}</p>
     ${solarNote()}
     ${iv ? noteBlock() : ''}
-    ${S._prof ? '<p class="res-sub" style="margin-top:5px;">'+(S.scene==="house"?"户主命局":"本命")+' · 日主'+S._prof.me+'偏'+(S._prof.strong?"强":"弱")+' · 喜'+S._prof.xiyong+'（'+S._prof.basis+'）'+(S._prof.tiaoG.length?' · 调候取'+S._prof.tiaoG.join(''):'')+(S.birthTime===""?"（时间未定，按午时估）":"")+'</p>' : ''}
+    ${(()=>{
+      const _one=(p,tag)=>tag+' · 日主'+p.me+'偏'+(p.strong?"强":"弱")+' · 喜'+p.xiyong+'（'+p.basis+'）'+(p.tiaoG&&p.tiaoG.length?' · 调候取'+p.tiaoG.join(''):'');
+      if (isBridalGeneral()){
+        const br=S._cprof&&S._cprof.bride, gr=S._cprof&&S._cprof.groom;
+        if(!br && !gr) return '';
+        let seg=[];
+        seg.push(br?_one(br,"新娘"):"新娘 · 未填生辰（按生肖算行嫁月与冲避）");
+        seg.push(gr?_one(gr,"新郎"):"新郎 · 未填生辰（只按生肖算合冲）");
+        let extra=(br&&!S.brideBirth.time)||(gr&&!S.groomBirth.time)?"（有空缺时间，按午时估）":"";
+        return '<p class="res-sub" style="margin-top:5px;">'+seg.join('　｜　')+extra+'</p>';
+      }
+      if(!S._prof) return '';
+      const tag=S.scene==="house"?"户主命局":"本命";
+      return '<p class="res-sub" style="margin-top:5px;">'+_one(S._prof,tag)+(S.birthTime===""?"（时间未定，按午时估）":"")+'</p>';
+    })()}
   </div>
   ${cards}
   <div class="card" style="padding:16px;margin-top:4px;">
@@ -2096,7 +2291,12 @@ function bind(){
     el.onclick = function(){ S.timeMode = el.dataset.timemode; if (validDate(S.date)) S.candDate = S.date; _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-scene]").forEach(function(el){
-    el.onclick = function(){ S.scene = el.dataset.scene; S.cand = SCENE_META[S.scene].morning.slice(); S.cands = []; _dayCache = {}; render(true); };
+    el.onclick = function(){
+      S.scene = el.dataset.scene;
+      /* 入宅与嫁娶默认一般法，阴宅/面试沿用奇门 */
+      S.method = (S.scene==="house" || S.scene==="bridal") ? "general" : "qimen";
+      S.cand = SCENE_META[S.scene].morning.slice(); S.cands = []; _dayCache = {}; render(true);
+    };
   });
   document.querySelectorAll("[data-method]").forEach(function(el){
     el.onclick = function(){ S.method = el.dataset.method; _dayCache = {}; render(true); };
@@ -2137,6 +2337,16 @@ function bind(){
   if (fb) fb.onchange = function(e){ S.brideZhi = e.target.value; _dayCache = {}; render(true); };
   var fg = document.getElementById("f-groom");
   if (fg) fg.onchange = function(e){ S.groomZhi = e.target.value; _dayCache = {}; render(true); };
+  var fb1=document.getElementById("f-bdate"); if (fb1) fb1.onchange=function(e){ S.brideBirth.date=e.target.value; _dayCache={}; render(true); };
+  var fb2=document.getElementById("f-btime"); if (fb2) fb2.onchange=function(e){ S.brideBirth.time=e.target.value; _dayCache={}; render(true); };
+  var fg1=document.getElementById("f-gdate"); if (fg1) fg1.onchange=function(e){ S.groomBirth.date=e.target.value; _dayCache={}; render(true); };
+  var fg2=document.getElementById("f-gtime"); if (fg2) fg2.onchange=function(e){ S.groomBirth.time=e.target.value; _dayCache={}; render(true); };
+  document.querySelectorAll("[data-wengu]").forEach(function(el){
+    el.onclick=function(){ S.wenguAlive = el.dataset.wengu==="1"; _dayCache={}; render(true); };
+  });
+  document.querySelectorAll("[data-mact]").forEach(function(el){
+    el.onclick=function(){ S.mact = el.dataset.mact; _dayCache={}; render(true); };
+  });
   function toggleZhi(arr, z){ var i=arr.indexOf(z); if(i>=0) arr.splice(i,1); else arr.push(z); }
   document.querySelectorAll("[data-zf]").forEach(function(el){
     el.onclick = function(){ toggleZhi(S.familyZhi, +el.dataset.zf); _dayCache = {}; render(true); };
@@ -2248,6 +2458,9 @@ function saveRecord(){
     /* v6 口径与权重随记录留存，回填时口径一致，避免同名记录分数对不上 */
     childZhi: (S.childZhi||[]).slice(), members: JSON.parse(JSON.stringify(S.members||[])),
     houseAct: S.houseAct, yearMode: S.yearMode, tz: S.tz, sitWxMode: S.sitWxMode, optXiu: !!S.optXiu,
+    brideBirth: JSON.parse(JSON.stringify(S.brideBirth||{date:"",time:"",city:""})),
+    groomBirth: JSON.parse(JSON.stringify(S.groomBirth||{date:"",time:"",city:""})),
+    mact: S.mact, wenguAlive: S.wenguAlive !== false,
     dayW: S.dayW, hourW: S.hourW,
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
@@ -2293,6 +2506,9 @@ function restoreRecord(id){
   S.members = (r.members && r.members.length) ? JSON.parse(JSON.stringify(r.members)) : [{role:"spouse",zhi:"",date:"",time:""}];
   S.houseAct = r.houseAct || "入宅"; S.yearMode = r.yearMode || "lichun"; S.tz = (r.tz==null?8:r.tz);
   S.sitWxMode = r.sitWxMode || "zheng"; S.optXiu = !!r.optXiu;
+  S.brideBirth = r.brideBirth || {date:"",time:"",city:""};
+  S.groomBirth = r.groomBirth || {date:"",time:"",city:""};
+  S.mact = r.mact || "仪式"; S.wenguAlive = r.wenguAlive !== false;
   S.dayW = (r.dayW==null?65:r.dayW); S.hourW = (r.hourW==null?35:r.hourW);
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
