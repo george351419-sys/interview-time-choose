@@ -246,11 +246,13 @@ function clearCand(){ S.cand = []; _dayCache = {}; render(true); }
 function candCustom(){ var d = DEFAULT_CAND; if (S.cand.length !== d.length) return true; return S.cand.some(function(x,i){ return x !== d[i]; }); }
 function toggleCandOpen(){ S.candOpen = !S.candOpen; render(true); }
 function toggleAdv(el){ var b = el.parentElement.querySelector(".fold-body"); b.classList.toggle("on"); S.advOpen = b.classList.contains("on"); }
+function isDayMode(){ return S.scene !== "interview"; }
 function addCand(){
   var d = normDate(document.getElementById("c-date").value, S.date || todayStr());
-  var z = +document.getElementById("c-zhi").value;
   if (!validDate(d)) { toast("请先选日期"); return; }
-  if (S.cands.some(function(c){ return c.date === d && c.zhi === z; })) { toast("这个时段已添加"); return; }
+  var z = isDayMode() ? null : +document.getElementById("c-zhi").value;
+  if (z!=null && (S.cands.some(function(c){ return c.date === d && c.zhi === z; }))) { toast("这个时段已添加"); return; }
+  if (z==null && S.cands.some(function(c){ return c.date === d; })) { toast("这一天已添加"); return; }
   S.cands.push({ date: d, zhi: z });
   S.candDate = d;                  /* 记住这次用的日期，连续添加不会跳回今天 */
   _dayCache = {}; render(true);
@@ -471,6 +473,8 @@ function evalDay(dateStr, lon, light, only){
     rows.push({
       slot: { zhi: s.zhi, name: s.name, h: s.h, t: slotClock(s.zhi, dateStr) },
       score: finalScore,
+      rawScore: r.score,
+      hardCount: (dr && dr.hardCount) || 0,
       dayRule: dr,
       slotClash: slotClash,
       dayClash: dayClash,
@@ -506,7 +510,15 @@ function rangeTooLong(){
 }
 function collectItems(){
   var cands = (S.cand && S.cand.length) ? S.cand : DEFAULT_CAND;   /* 与 evalDay 的兜底一致，避免「算了一批却一条都不读」 */
-  if (S.timeMode === "fixed") return (S.cands||[]).filter(function(c){ return c && validDate(c.date) && c.zhi>=0 && c.zhi<=11; }).map(function(c){ return { date: c.date, zhi: c.zhi }; });
+  if (S.timeMode === "fixed") {
+    var fixedOut = [];
+    (S.cands||[]).forEach(function(c){
+      if(!c || !validDate(c.date)) return;
+      if(c.zhi==null || c.zhi<0){ cands.forEach(function(z){ fixedOut.push({ date: c.date, zhi: z }); }); }
+      else fixedOut.push({ date: c.date, zhi: c.zhi });
+    });
+    return fixedOut;
+  }
   var items = [];
   dateRangeDates().forEach(function(ds){
     SLOTS.forEach(function(s){ if (cands.indexOf(s.zhi) >= 0) items.push({ date: ds, zhi: s.zhi }); });
@@ -546,7 +558,7 @@ function validDate(s){
 function normDate(s, fb){ return validDate(s) ? s : (validDate(fb) ? fb : todayStr()); }
 
 function rangeLabel(){
-  if (S.timeMode === "fixed") return "固定候选 " + (S.cands||[]).length + " 个时段";
+  if (S.timeMode === "fixed") return "固定候选 " + (S.cands||[]).length + " " + (isDayMode() ? "个日期" : "个时段");
   var a = normDate(S.date, ""), b = (S.dateEnd && S.dateEnd > a) ? S.dateEnd : "";
   if (!validDate(b)) return fmtDate(a);
   var sameYear = a.slice(0,4) === b.slice(0,4);
@@ -661,6 +673,41 @@ function cautions(r){
   return out.slice(0, 2);
 }
 
+function birthParts(){
+  var y=1990, m=2, d=13, h=15;
+  if(validDate(S.birthDate)){ y=+S.birthDate.slice(0,4); m=+S.birthDate.slice(5,7); d=+S.birthDate.slice(8,10); }
+  if(S.birthTime){ var b=(S.birthTime||"").split(":"); h=+b[0]||0; }
+  return { y:y, m:m, d:d, h:h };
+}
+function daysInMonth(y,m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+function birthPickersHtml(){
+  var p=birthParts();
+  var dim=daysInMonth(p.y,p.m);
+  if(p.d>dim) p.d=dim;
+  function opts(n,cur){ var a=[]; for(var i=1;i<=n;i++) a.push('<option value="'+i+'"'+(i===cur?" selected":"")+'>'+i+'</option>'); return a.join(""); }
+  var yOpts=[]; for(var y=1940;y<=2010;y++) yOpts.push('<option value="'+y+'"'+(y===p.y?" selected":"")+'>'+y+'年</option>');
+  var hOpts=[]; for(var h=0;h<24;h++){ var sl=SLOTS[Math.floor(((h+1)%24)/2)]; hOpts.push('<option value="'+h+'"'+(h===p.h?" selected":"")+'>'+String(h).padStart(2,"0")+':00 '+sl.name+'</option>'); }
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
+    '<select class="input" id="p-year" style="flex:1;min-width:72px;">'+yOpts.join("")+'</select>'+
+    '<select class="input" id="p-month" style="flex:1;min-width:60px;">'+opts(12,p.m)+'</select>'+
+    '<select class="input" id="p-day" style="flex:1;min-width:60px;">'+opts(dim,p.d)+'</select>'+
+    '<select class="input" id="p-hour" style="flex:1;min-width:96px;">'+hOpts.join("")+'</select></div>';
+}
+function syncBirth(){
+  var ye=document.getElementById("p-year"), mo=document.getElementById("p-month"), da=document.getElementById("p-day"), ho=document.getElementById("p-hour");
+  if(!ye) return;
+  var y=+ye.value, m=+mo.value, d=+da.value, h=+ho.value;
+  var dim=daysInMonth(y,m); if(d>dim) d=dim;
+  S.birthDate=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+  S.birthTime=String(h).padStart(2,"0")+":00";
+  S.birthHour="";
+  _dayCache={}; render(true);
+}
+function pillarsText(r){
+  if(!r.pillars) return "";
+  var p=r.pillars;
+  return '<br><span style="color:var(--ink3);font-size:11px;letter-spacing:.02em;">'+p.year+'年 '+p.month+'月 '+p.day+'日 '+p.hour+'时</span>';
+}
 function givenBlock(arr){
   var items = arr.map(function(r){
     var dom = tierOf(r.score);
@@ -679,7 +726,7 @@ function givenBlock(arr){
     var noteTxt = ivG
       ? (cautions(r)[0] || "盘面无明显硬伤，按准备好的顺序讲即可。")
       : (r.dayRule ? r.dayRule.notes.join("；") : (cautions(r)[0] || "盘面无明显硬伤。"));
-    return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
+    return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag+dt+pillarsText(r)+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body"><div class="slot-say"><span>'+sceneHeadline(r)+'</span></div>'+
       tipHtml+
       '<div class="slot-tip note"><span>注意：'+noteTxt+'</span></div></div></div>';
@@ -994,15 +1041,15 @@ function vInput(){
       candField+'</div>';
 
   var fixedBody =
-    '<div class="field"><label class="field-lbl">固定候选时段（可跨不同天）</label>'+
+    '<div class="field"><label class="field-lbl">'+(isDayMode()?"固定候选日期（可跨不同天）":"固定候选时段（可跨不同天）")+'</label>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
         '<input class="input" type="date" id="c-date" value="'+(validDate(S.candDate)?S.candDate:(validDate(S.date)?S.date:todayStr()))+'" onchange="setCandDate(this.value)" style="flex:1;min-width:130px;">'+
-        '<select class="input" id="c-zhi" style="flex:1;min-width:110px;">'+slotOpts+'</select>'+
+        (isDayMode() ? '' : '<select class="input" id="c-zhi" style="flex:1;min-width:110px;">'+slotOpts+'</select>')+
         '<button class="btn ghost" type="button" onclick="addCand()">添加</button>'+
       '</div>'+
       (S.cands.length
-        ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+' '+(s?s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
-        : '<p class="hint">逐条添加指定的日期与时辰；只在这些候选里排序。</p>')+
+        ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=(c.zhi==null||c.zhi<0)?null:slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+(s?' '+s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
+        : '<p class="hint">'+(isDayMode()?"逐条添加指定日期；所选日期按上方勾选的时辰展开。":"逐条添加指定的日期与时辰；只在这些候选里排序。")+'</p>')+
     '</div>';
   var sceneSeg = [["interview","面试"],["house","入宅"],["bridal","嫁娶"],["grave","阴宅"]].map(function(x){
     return '<div class="seg-item '+(S.scene===x[0]?'on':'')+'" data-scene="'+x[0]+'">'+x[1]+'</div>';
@@ -1069,8 +1116,7 @@ function vInput(){
     <div class="field"><label class="field-lbl">岗位性质</label><div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一面主要谈什么</label><div class="seg">${TOPICS.map(function(t){return '<div class="seg-item '+(t.id===S.topic?'on':'')+'" data-topic="'+t.id+'">'+t.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一轮具体怎么安排？（可多选）</label><div class="chips">${noteChips}</div><p class="hint">勾选这一轮的实际安排，系统据此调整六个要素的权重。</p></div>
-    <div class="field"><label class="field-lbl" for="p-date">出生日期</label><input class="input" type="date" id="p-date" value="${S.birthDate}"></div>
-    <div class="field"><label class="field-lbl" for="p-time">出生时间（精确到分钟）</label><input class="input" type="time" id="p-time" value="${S.birthTime}"><p class="hint">填出生证明/病历上的钟表时间，配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
+    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时）</label>${birthPickersHtml()}<p class="hint">配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
     <div class="field"><label class="field-lbl" for="p-bcity">出生城市（按出生地经度定时辰，勿与办事地混用）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
     ` : ''}`;
   var meta = SCENE_META[S.scene];
@@ -1161,13 +1207,18 @@ function tierBlock(name, cls, arr){
       : '<div class="slot-say"><span>'+sceneHeadline(r)+'</span></div>'+
         (r.dayRule ? '<div class="slot-tip"><span>'+dayRuleHtml(r.dayRule)+'</span></div>' : '');
     var clashTag2 = r.slotClash ? '<span style="color:#A63A2B;font-size:11px;"> 冲主事</span>' : '';
-    return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag2+dt+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
+    return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag2+dt+pillarsText(r)+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body">'+sayHtml+'</div></div>';
   }).join("");
   return '<div class="card tier"><div class="tier-hd"><span class="dot '+dom+'"></span><span class="tier-name">'+name+'</span><span class="tier-n">'+arr.length+' 格</span></div><div class="slot-list">'+items+'</div></div>';
 }
 
-function byScore(a,b){ return b.score - a.score; }
+function byScore(a,b){
+  /* 同分（尤其都被硬忌封顶）时，硬忌项少的排前；再按原始盘面分高低 */
+  if (b.score !== a.score) return b.score - a.score;
+  if (b.hardCount !== a.hardCount) return a.hardCount - b.hardCount;
+  return (b.rawScore||0) - (a.rawScore||0);
+}
 
 var WEEK = ["日","一","二","三","四","五","六"];
 function weekDay(s){ if (!s) return ""; var d = new Date(s+"T00:00:00Z"); var i = d.getUTCDay(); return isNaN(i) ? "" : "周"+WEEK[i]; }
@@ -1184,8 +1235,7 @@ function vPro(){
   <span class="back" onclick="go('#/input')">← 返回</span>
   <h2 class="sect-title">再补几件事</h2>
   <p class="sect-sub">补完可以叠加命局喜忌</p>
-  <div class="field"><label class="field-lbl">出生日期</label><input class="input" type="date" id="p-date" value="${S.birthDate}"></div>
-  <div class="field"><label class="field-lbl">出生时间（精确到分钟）</label><input class="input" type="time" id="p-time" value="${S.birthTime}"></div>
+  <div class="field"><label class="field-lbl">出生日期与时辰（年月日时）</label>${birthPickersHtml()}</div>
   <div class="field"><label class="field-lbl">出生城市（出生地经度，与面试地分开）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
   <p class="hint">填出生证明上的钟表时间，配合出生城市经度换算真太阳时；23 点后出生日期填当天。这一步只算喜用与旺衰，不需要性别。</p>
   <div class="field"><label class="field-lbl">岗位性质</label>
@@ -1513,10 +1563,10 @@ function bind(){
   };
   var c = document.getElementById("f-city");
   if (c) c.onchange = function(e){ S.city = e.target.value; S.lon = cityLon(S.city); _dayCache = {}; render(true); };
-  var pd = document.getElementById("p-date");
-  if (pd) pd.onchange = function(e){ S.birthDate = e.target.value; };
-  var pt = document.getElementById("p-time");
-  if (pt) pt.onchange = function(e){ S.birthTime = e.target.value; _dayCache = {}; render(true); };
+  ["p-year","p-month","p-day","p-hour"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el) el.onchange = syncBirth;
+  });
   var pbc = document.getElementById("p-bcity");
   if (pbc) pbc.onchange = function(e){ S.birthCity = e.target.value; _dayCache = {}; render(true); };
 
@@ -1614,10 +1664,6 @@ function submitPro(){
   if (d && d.value) S.date = d.value;
   var dEnd = document.getElementById("f-dateEnd");
   if (dEnd) S.dateEnd = dEnd.value;
-  var pd = document.getElementById("p-date");
-  if (pd && pd.value) S.birthDate = pd.value;
-  var pt = document.getElementById("p-time");
-  if (pt) S.birthTime = pt.value;
   var pbc = document.getElementById("p-bcity");
   if (pbc) S.birthCity = pbc.value;
   if (!validDate(S.date)) S.date = todayStr();

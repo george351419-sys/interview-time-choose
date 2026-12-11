@@ -1448,8 +1448,8 @@ function dayRules(scene, dateStr, lon, opts){
   }
 
   var bad=[], good=[], notes=[];
-  var adj=0, blocked=false;
-  function hard(label){ bad.push(label); blocked=true; adj-=14; notes.push("忌："+label); }
+  var adj=0, blocked=false, hardCount=0;
+  function hard(label){ bad.push(label); blocked=true; hardCount++; adj-=14; notes.push("忌："+label); }
   function soft(label){ bad.push(label); adj-=6; notes.push("慎："+label); }
   function good_(label){ good.push(label); adj+=6; notes.push("吉："+label); }
 
@@ -1605,7 +1605,7 @@ function dayRules(scene, dateStr, lon, opts){
   return {
     scene:scene, lunar:lunar, effMonth:effMonth, jian:jian,
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
-    bad:bad, good:good, notes:notes, adj:adj, blocked:blocked,
+    bad:bad, good:good, notes:notes, adj:adj, blocked:blocked, hardCount:hardCount,
     bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
     clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
