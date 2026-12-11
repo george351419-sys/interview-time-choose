@@ -1620,6 +1620,9 @@ function dayRules(scene, dateStr, lon, opts){
       else if((fz.wenggu||[]).indexOf(effMonth)>=0) soft("妨翁姑月，迎送时翁姑回避可解");
       else if((fz.fumu||[]).indexOf(effMonth)>=0) soft("妨父母月，女方父母不送亲可解");
     }
+    /* 协纪卷十一嫁娶「宜」列三合、六合，指日辰与月建相合（非仅新人互合） */
+    if(LIUHE[monthZ]===dayZ) good_("日与月建六合");
+    else if(dayZ!==monthZ && _sanhe(monthZ, dayZ)) good_("日与月建三合");
     if(bride!=null && !isNaN(bride) && CHONG_ZHI[monthZ]===bride) soft("月令冲新娘本命，宜另择月份");
     if(bride!=null && groom!=null && !isNaN(bride) && !isNaN(groom)){
       if(LIUHE[bride]===groom) good_("新人年支六合");

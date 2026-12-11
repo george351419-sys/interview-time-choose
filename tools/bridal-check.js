@@ -105,6 +105,18 @@ chk(dump.indexOf("1993-03-05")>=0, "记录留存含新郎生辰");
 chk(dump.indexOf("拜堂")>=0, "记录留存含核心环节");
 chk(/wenguAlive\\\\?":false/.test(dump), "记录留存含翁姑状态");
 
+/* 7b) 日与月建三合/六合计为宜神（协纪嫁娶「宜」列三合、六合） */
+{
+  let hit=null;
+  for(let i=0;i<60&&!hit;i++){
+    const t="2027-04-"+String(1+i%28).padStart(2,"0");
+    setup({});
+    const dr=dayRule(t,{});
+    if(dr.good.some(g=>/日与月建(三合|六合)/.test(g))) hit=t;
+  }
+  chk(!!hit, "日与月建三合/六合计为宜神");
+}
+
 /* 8) 表单：时区/权重/双方出生城市均在嫁娶页可用，且 id 唯一 */
 {
   S.scene="bridal"; S.method="general"; S.advOpen=true; S.scene="bridal";

@@ -1799,6 +1799,9 @@ function dayRules(scene, dateStr, lon, opts){
       else if((fz.wenggu||[]).indexOf(effMonth)>=0) soft("妨翁姑月，迎送时翁姑回避可解");
       else if((fz.fumu||[]).indexOf(effMonth)>=0) soft("妨父母月，女方父母不送亲可解");
     }
+    /* 协纪卷十一嫁娶「宜」列三合、六合，指日辰与月建相合（非仅新人互合） */
+    if(LIUHE[monthZ]===dayZ) good_("日与月建六合");
+    else if(dayZ!==monthZ && _sanhe(monthZ, dayZ)) good_("日与月建三合");
     if(bride!=null && !isNaN(bride) && CHONG_ZHI[monthZ]===bride) soft("月令冲新娘本命，宜另择月份");
     if(bride!=null && groom!=null && !isNaN(bride) && !isNaN(groom)){
       if(LIUHE[bride]===groom) good_("新人年支六合");
@@ -3837,7 +3840,7 @@ function singleAdvice(r){
   if(S.scene!=="interview"){
     var dr=r.dayRule;
     if(dr&&dr.blocked) return "这天带硬忌（"+dr.bad.join("、")+"），建议另择日子；若档期只能用这一天，尽量安排在上午阳气上升时段，避开被冲生肖相关的人在场。";
-    if(r.score>=T_HI) return "这一格时辰结构顺，"+r.slot.t.split("–")[0]+"前后进门或行礼为宜，提前到场安顿，把正事放在上午办。";
+    if(r.score>=T_HI) return "这一格时辰结构顺，"+r.slot.t.split("–")[0]+"前后"+(S.scene==="bridal"?"行礼为宜，把仪式放在该时段前段，迎亲与宾客留出缓冲。":"进门或行礼为宜，提前到场安顿，把正事放在上午办。");
     if(r.score>=T_MID) return "时辰中等，靠日子本身的宜忌托底；挑这一格前半段办正事，午后从简。";
     return "盘面偏紧，能挪就往前或往后挪半个时辰；若只能这天，选上午时段，避开夜间。";
   }

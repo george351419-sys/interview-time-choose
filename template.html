@@ -2076,7 +2076,7 @@ function singleAdvice(r){
   if(S.scene!=="interview"){
     var dr=r.dayRule;
     if(dr&&dr.blocked) return "这天带硬忌（"+dr.bad.join("、")+"），建议另择日子；若档期只能用这一天，尽量安排在上午阳气上升时段，避开被冲生肖相关的人在场。";
-    if(r.score>=T_HI) return "这一格时辰结构顺，"+r.slot.t.split("–")[0]+"前后进门或行礼为宜，提前到场安顿，把正事放在上午办。";
+    if(r.score>=T_HI) return "这一格时辰结构顺，"+r.slot.t.split("–")[0]+"前后"+(S.scene==="bridal"?"行礼为宜，把仪式放在该时段前段，迎亲与宾客留出缓冲。":"进门或行礼为宜，提前到场安顿，把正事放在上午办。");
     if(r.score>=T_MID) return "时辰中等，靠日子本身的宜忌托底；挑这一格前半段办正事，午后从简。";
     return "盘面偏紧，能挪就往前或往后挪半个时辰；若只能这天，选上午时段，避开夜间。";
   }
