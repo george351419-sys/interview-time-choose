@@ -1953,6 +1953,13 @@ var CITIES = [
   { n:"石家庄", lon:114.51 }, { n:"南昌", lon:115.89 }, { n:"贵阳", lon:106.63 },
   { n:"南宁", lon:108.37 }, { n:"呼和浩特", lon:111.75 }, { n:"乌鲁木齐", lon:87.62 },
   { n:"拉萨", lon:91.11 }, { n:"海口", lon:110.35 }, { n:"张掖", lon:100.45 }, { n:"银川", lon:106.23 },
+  /* 海外常用（经度可为负；须配合高级设置里的时区一起用） */
+  { n:"东京", lon:139.69 }, { n:"大阪", lon:135.50 }, { n:"京都", lon:135.77 }, { n:"札幌", lon:141.35 },
+  { n:"首尔", lon:126.98 }, { n:"新加坡", lon:103.85 }, { n:"曼谷", lon:100.50 }, { n:"吉隆坡", lon:101.69 },
+  { n:"迪拜", lon:55.27 }, { n:"悉尼", lon:151.21 }, { n:"墨尔本", lon:144.96 },
+  { n:"伦敦", lon:-0.13 }, { n:"巴黎", lon:2.35 }, { n:"法兰克福", lon:8.68 },
+  { n:"纽约", lon:-74.01 }, { n:"洛杉矶", lon:-118.24 }, { n:"旧金山", lon:-122.42 },
+  { n:"温哥华", lon:-123.12 }, { n:"多伦多", lon:-79.38 },
   { n:"其他城市", lon:120.00 }
 ];
 
@@ -3477,14 +3484,6 @@ function vInput(){
         '<div class="seg-item '+(S.yearMode!=="dongzhi"?"on":"")+'" data-ymode="lichun">立春（八字派）</div>'+
         '<div class="seg-item '+(S.yearMode==="dongzhi"?"on":"")+'" data-ymode="dongzhi">冬至（择日派）</div>'+
       '</div><p class="hint">八字年柱恒以立春换年；此开关只决定太岁/三煞/岁破/五黄用哪一年，两者在立春前与冬至后各差一岁，可对照取用。</p></div>'+
-      '<div class="field"><label class="field-lbl">时区（真太阳时基准经线）</label><select class="input" id="f-tz">'+
-        [[8,"东八区 UTC+8（中国大陆）"],[9,"东九区 UTC+9（日本/韩国）"],[7,"东七区 UTC+7（泰国/越南）"],[0,"UTC 零时区（英国冬令）"],[10,"东十区 UTC+10"]].map(function(t){
-          return '<option value="'+t[0]+'" '+((S.tz==null?8:S.tz)===t[0]?"selected":"")+'>'+t[1]+'</option>'; }).join("")+
-      '</select><p class="hint">真太阳时＝当地标准时＋（当地经度−时区基准经线）×4 分钟＋均时差。基准经线＝时区×15°，与城市经度共同决定时差。</p></div>'+
-      '<div class="field"><label class="field-lbl">日课 / 时辰合成比例</label><div class="seg">'+
-        [[65,35,"传统 65/35"],[70,30,"重日课 70/30"],[60,40,"重时辰 60/40"]].map(function(w){
-          return '<div class="seg-item '+((S.dayW===w[0])?"on":"")+'" data-wh="'+w[0]+'">'+w[2]+'</div>'; }).join("")+
-      '</div><p class="hint">仅切换合成权重，不改各维满分；比重只影响「日课好、时辰一般」这类分歧场景，可用于检验结论是否稳健。</p></div>'+
       '<div class="field"><label class="field-lbl">二十八宿值日（民俗参考，默认关）</label><div class="seg">'+
         '<div class="seg-item '+(S.optXiu?"on":"")+'" data-xiu="1">开启</div>'+
         '<div class="seg-item '+(S.optXiu?"":"on")+'" data-xiu="0">关闭</div>'+
@@ -3499,10 +3498,12 @@ function vInput(){
       '<div class="field"><label class="field-lbl">新娘（择月以新娘为主）</label>'+
         '<select class="input" id="f-bride" style="margin-bottom:8px;">'+zhiOpts(S.brideZhi)+'</select>'+
         '<div style="display:flex;gap:8px;"><input class="input" type="date" id="f-bdate" value="'+(S.brideBirth.date||"")+'" style="flex:1;"><input class="input" type="time" id="f-btime" value="'+(S.brideBirth.time||"")+'" style="width:110px;"></div>'+
-        '<p class="hint">生肖用于行嫁月与冲避；生日用于排四柱，算夫妻宫（日支）、日主喜用与调候。只填生肖也能算，只是命理维度会标注「未计」。</p></div>'+
+        '<select class="input" id="f-bcity" style="margin-top:8px;">'+cityOptsHtml(S.brideBirth.city||"")+'</select>'+
+        '<p class="hint">生肖用于行嫁月与冲避；生日＋出生城市用于排四柱（出生地经度校真太阳时），算夫妻宫（日支）、日主喜用与调候。只填生肖也能算，只是命理维度会标注「未计」。</p></div>'+
       '<div class="field"><label class="field-lbl">新郎</label>'+
         '<select class="input" id="f-groom" style="margin-bottom:8px;">'+zhiOpts(S.groomZhi)+'</select>'+
-        '<div style="display:flex;gap:8px;"><input class="input" type="date" id="f-gdate" value="'+(S.groomBirth.date||"")+'" style="flex:1;"><input class="input" type="time" id="f-gtime" value="'+(S.groomBirth.time||"")+'" style="width:110px;"></div></div>'+
+        '<div style="display:flex;gap:8px;"><input class="input" type="date" id="f-gdate" value="'+(S.groomBirth.date||"")+'" style="flex:1;"><input class="input" type="time" id="f-gtime" value="'+(S.groomBirth.time||"")+'" style="width:110px;"></div>'+
+        '<select class="input" id="f-gcity" style="margin-top:8px;">'+cityOptsHtml(S.groomBirth.city||"")+'</select></div>'+
       '<div class="field"><label class="field-lbl">双方父母生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.parentsZhi,"zp")+'</div></div>'+
       '<div class="field"><label class="field-lbl">翁姑是否在世（嫁娶周堂值「翁」「姑」日须回避）</label><div class="seg">'+
         '<div class="seg-item '+(S.wenguAlive!==false?"on":"")+'" data-wengu="1">在世（回避）</div>'+
@@ -3533,17 +3534,25 @@ function vInput(){
   if(!advInterview){
     switchBody = '<div class="field"><label class="field-lbl">民俗避讳</label>'+
       '<div class="seg"><div class="seg-item '+(S.optFolk?'on':'')+'" data-folk="1">开启</div><div class="seg-item '+(S.optFolk?'':'on')+'" data-folk="0">关闭</div></div>'+
-      '<p class="hint">'+(isBridalGeneral()?'开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日（一般法下三娘煞/杨公忌/红沙/十恶大败只作提示不封顶）；关闭后按术数硬忌（月破、岁破、四离四绝、周堂值夫妇、日冲新人年支）筛选。':'开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日；关闭后只按术数凶煞（冲煞、月破岁破、红沙、十恶大败、四离四绝等）筛选。')+'</p></div>';
+      '<p class="hint">'+(isBridalGeneral()?'开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日（一般法下三娘煞/杨公忌/红沙/十恶大败只作提示不封顶）；关闭后按术数硬忌（月破、岁破、四离四绝、周堂值夫妇）筛选，日冲新人年支只作提示。':'开启计入三娘煞、杨公忌、鬼月、朔望等民俗忌日；关闭后只按术数凶煞（冲煞、月破岁破、红沙、十恶大败、四离四绝等）筛选。')+'</p></div>';
     if(S.scene==="bridal"){
       switchBody += '<div class="field"><label class="field-lbl">嫁娶大利月 / 妨月</label>'+
         '<div class="seg"><div class="seg-item '+(S.optLiyue?'on':'')+'" data-liyue="1">开启</div><div class="seg-item '+(S.optLiyue?'':'on')+'" data-liyue="0">关闭</div></div>'+
         '<p class="hint">行嫁大利月、妨翁姑父母夫主女身为古法通书口径；关闭后不按新娘生肖限行嫁月份，只看合婚、不将与盘面。</p></div>';
     }
   }
+  var tzWxHtml = `
+    <div class="field"><label class="field-lbl" for="f-tz">时区（真太阳时基准经线）</label>
+      <select class="input" id="f-tz">${[[8,"东八区 UTC+8（中国大陆）"],[9,"东九区 UTC+9（日本/韩国）"],[7,"东七区 UTC+7（泰国/越南）"],[0,"UTC 零时区（英国冬令）"],[10,"东十区 UTC+10"]].map(function(t){ return '<option value="'+t[0]+'" '+((S.tz==null?8:S.tz)===t[0]?"selected":"")+'>'+t[1]+'</option>'; }).join("")}</select>
+      <p class="hint">婚礼/办事地时区。真太阳时＝当地标准时＋（当地经度−时区基准经线）×4 分钟＋均时差。择日以真太阳时定四柱，所以这里影响两处：①每个时辰旁标注的钟表时间；②双方生辰（尤其 23 点前后出生）换算出的时柱/日柱。在海外（如日本 UTC+9）请切到当地时区并把城市选对，否则钟表时间与生辰时柱会差一小时。</p></div>
+    <div class="field"><label class="field-lbl">日课 / 时辰合成比例</label>
+      <div class="seg">${[[65,35,"传统 65/35"],[70,30,"重日课 70/30"],[60,40,"重时辰 60/40"]].map(function(w){ return '<div class="seg-item '+((S.dayW===w[0])?"on":"")+'" data-wh="'+w[0]+'">'+w[2]+'</div>'; }).join("")}</div>
+      <p class="hint">仅切换合成权重，不改各维满分；比重只影响「日课好、时辰一般」这类分歧场景，可用于检验结论是否稳健。</p></div>`;
   var advBody = `
     <div class="field"><label class="field-lbl" for="f-city">所在城市（一般留空即可）</label>
       <select class="input" id="f-city">${cityOpts}</select>
       <p class="hint">仅用于按经度校准时辰交界（影响时柱与起局时辰）；白天办事、不贴着时辰边界时，留空按基准东经 120° 即可。</p></div>
+    ${(S.scene==="house"||S.scene==="bridal") ? tzWxHtml : ""}
     ${advInterview ? `
     <div class="field"><label class="field-lbl">${S.role==="pay"?"谈薪怎么谈":"面试形式"}</label>
       <div class="seg"><div class="seg-item ${S.form==='remote'?'on':''}" data-form="remote">${S.role==="pay"?"电话 / 线上":"远程视频"}</div><div class="seg-item ${S.form==='onsite'?'on':''}" data-form="onsite">${S.role==="pay"?"面对面坐谈":"面对面"}</div></div>
@@ -3572,7 +3581,7 @@ function vInput(){
     ${switchBody}
   </div>
   <div class="fold adv-fold ${S.advOpen?'on':''}">
-    <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置<span style="font-weight:400;color:#6B8AA6;font-size:11px;">　城市${advInterview?' · 形式 · 岗位 · 议题 · 安排 · 生辰':''}</span></span><span class="adv-tag">${S.advOpen?'收起 ▴':'展开 ▾'}</span></div>
+    <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置<span style="font-weight:400;color:#6B8AA6;font-size:11px;">　城市${(S.scene==="house"||S.scene==="bridal")?' · 时区 · 权重':(advInterview?' · 形式 · 岗位 · 议题 · 安排 · 生辰':'')}</span></span><span class="adv-tag">${S.advOpen?'收起 ▴':'展开 ▾'}</span></div>
     <div class="fold-body">
       <div class="form-card" style="margin-top:12px;">
         ${advBody}
@@ -4086,6 +4095,10 @@ function bind(){
   });
   var ftz = document.getElementById("f-tz");
   if (ftz) ftz.onchange = function(e){ S.tz = +e.target.value; _dayCache = {}; render(true); };
+  var fbc = document.getElementById("f-bcity");
+  if (fbc) fbc.onchange = function(e){ S.brideBirth.city = e.target.value; _dayCache = {}; render(true); };
+  var fgc = document.getElementById("f-gcity");
+  if (fgc) fgc.onchange = function(e){ S.groomBirth.city = e.target.value; _dayCache = {}; render(true); };
   var fsp = document.getElementById("f-sp-zhi");
   if (fsp) fsp.onchange = function(e){ if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""}; S.members[0].zhi = e.target.value; _dayCache = {}; render(true); };
   var fspd = document.getElementById("f-sp-date");

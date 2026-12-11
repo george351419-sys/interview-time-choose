@@ -105,7 +105,21 @@ chk(dump.indexOf("1993-03-05")>=0, "记录留存含新郎生辰");
 chk(dump.indexOf("拜堂")>=0, "记录留存含核心环节");
 chk(/wenguAlive\\\\?":false/.test(dump), "记录留存含翁姑状态");
 
-/* 8) 分档线：一般法 47/60，奇门 58/75 */
+/* 8) 表单：时区/权重/双方出生城市均在嫁娶页可用，且 id 唯一 */
+{
+  S.scene="bridal"; S.method="general"; S.advOpen=true; S.scene="bridal";
+  sb.location.hash="#/form"; VIEW.innerHTML=""; sb.render();
+  const h=VIEW.innerHTML;
+  chk((h.match(/id="f-tz"/g)||[]).length===1, "嫁娶页有唯一时区选择");
+  chk((h.match(/id="f-bcity"/g)||[]).length===1 && (h.match(/id="f-gcity"/g)||[]).length===1, "新娘/新郎各有出生城市");
+  chk(/data-wh="65"/.test(h) && /data-wh="70"/.test(h), "嫁娶页可切日/时权重");
+  chk(/时区 · 权重/.test(h), "高级设置标签标注时区与权重");
+  S.advOpen=false;
+  S.scene="house"; sb.render();
+  chk((VIEW.innerHTML.match(/id="f-tz"/g)||[]).length===1, "入宅页时区未被移除且不重复");
+}
+
+/* 9) 分档线：一般法 47/60，奇门 58/75 */
 S.scene="bridal"; S.method="general"; sb.setCut();
 chk(sb.T_MID===47&&sb.T_HI===60, "嫁娶一般法分档 47/60");
 S.method="qimen"; sb.setCut();
