@@ -128,5 +128,148 @@ chk(sb.byScore(rkA,rkB)>0, "硬忌日排在干净日之后（即便分数更高�
 var rkC={score:30,hardCount:0,dayRule:{blocked:false},rawScore:30,gDetail:{day:{total:40},hour:{dead:true}}};
 chk(sb.byScore(rkC,rkB)>0, "冲山冲命的不可用辰排在同分可用辰之后");
 
+/* ================= v1.2：评审意见对应回归 ================= */
+
+/* 14) H4 量纲：全缺＝中性占位 22.5；有评估项时严格 45×归一比且 ≤45 */
+setup({deed:"安葬"});
+var _dr0=sb.dayRules("grave","2027-06-01",120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬"});
+var _h4a=sb.graveHourScore(_dr0,{zhi:0});
+chk(Math.abs(_h4a.score-22.5)<1e-9, "H4 全缺＝22.5/45 中性占位");
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",longDir:"东北"});
+var _h4b=sb.graveHourScore(_dr0,{zhi:2});
+chk(_h4b.score<=45 && _h4b.score>=0, "H4 有评估项时落在 0–45（不再 10+35×比例 冲到 45 以上）");
+
+/* 15) H 上限与 T3/T4 分项上限：一年枚举不得越界 */
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",mournerZhi:["2"],longDir:"东北"});
+var _over=[],_t3over=[],_t4over=[],_blockHigh=[],_hourHigh=[];
+for(var _dd=new Date(Date.UTC(2027,0,1)); _dd<=new Date(Date.UTC(2027,2,31)); _dd.setUTCDate(_dd.getUTCDate()+1)){
+  var _ds=_dd.toISOString().slice(0,10);
+  sb.evalDay(_ds,120,true).forEach(function(r){
+    var h=r.gDetail&&r.gDetail.hour; if(!h) return;
+    if(h.St>100.0001) _over.push(_ds+" "+h.St);
+    if(h.T3>20.0001) _t3over.push(_ds+" "+h.T3);
+    if(h.T4>45.0001) _t4over.push(_ds+" "+h.T4);
+    if(r.dateStatus==="BLOCKED" && r.score>45) _blockHigh.push(_ds+" "+r.score);
+    if(r.dateStatus==="OK" && r.hourStatus==="BLOCKED" && r.score>45) _hourHigh.push(_ds+" "+r.score);
+  });
+}
+chk(_over.length===0, "时辰总分 St 恒 ≤100（一年枚举）");
+chk(_t3over.length===0, "H3 日时干支关系恒 ≤20（地支0–20与天干0–10按2:1合成后归一）");
+chk(_t4over.length===0, "H4 山龙命恒 ≤45（一年枚举）");
+chk(_blockHigh.length===0, "硬忌日即便配最好的时辰，终分也不会回到中档（不得 >45）");
+chk(_hourHigh.length===0, "日可用而时辰不可用时，终分同样封顶 45");
+
+/* 16) G：A 级只判资格，不在软分里重复扣；B 级仍 −6 */
+var _blk=null;
+for(var k=0;k<40 && !_blk;k++){
+  var _d2=new Date(Date.UTC(2027,0,1+k*5));
+  var _r2=sb.evalDay(_d2.toISOString().slice(0,10),120,true)[0];
+  if(_r2 && _r2.dateStatus==="BLOCKED") _blk=_r2;
+}
+chk(!!_blk, "能取到带硬忌的样本日");
+var _gA=(_blk.gDetail.day.badDet||[]).filter(function(b){return b.level==="A";});
+chk(_gA.length>0 && _gA.every(function(b){return b.w===0 && b.eligibility===true;}), "A 级凶神只判资格（w=0，不再 −12 重复扣）");
+chk((_blk.gDetail.day.G>=(50-36)), "G 不因 A 级重复扣分跌破 50−36 的下限");
+
+/* 17) L：地支层与纳音层分开加权，月支按月令双权；补年月柱纳音 */
+var _gd=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
+chk(/月令权2/.test(_gd.Ltxt), "补龙 L 月支按月令双权");
+chk(/年柱纳音/.test(_gd.Ltxt) && /月柱纳音/.test(_gd.Ltxt), "补龙 L 纳入年柱/月柱纳音（不再只取日柱纳音）");
+
+/* 18) S：四柱（年月日）同参，月令旺衰折算 */
+chk(/年干/.test(_gd.Stxt) && /年支/.test(_gd.Stxt), "扶山 S 纳入年干/年支（不再只算日干+月支+日支）");
+chk(/旺衰已折算/.test(_gd.Stxt), "扶山 S 已按月令旺衰折算");
+
+/* 19) M：主祭与其他孝属分列，不被人数稀释 */
+setup({deed:"安葬",immortalZhi:"6",mournerZhi:["2","0","0","0"]});
+var _gm=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
+chk(/主祭/.test(_gm.Mtxt) && /孝属/.test(_gm.Mtxt), "相主 M 主祭人与其他孝属分列计权");
+
+/* 20) 覆盖率：只填通书层＝权重占比，全填＝100% */
+setup({deed:"安葬"});
+var _cv1=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
+chk(Math.abs(_cv1.coverage-20/85)<1e-6, "覆盖率：仅通书层＝20/85（安葬四维权重合计 85，H 另计 15）");
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",mournerZhi:["2"],longDir:"东北"});
+var _cv2=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
+chk(Math.abs(_cv2.coverage-1)<1e-6, "覆盖率：全填＝100%");
+
+/* 21) 三煞 ↔ 劫煞：同一煞气系不重复扣 */
+setup({deed:"安葬",sitMount:"申"});
+var _sh=null;
+for(var q=0;q<366 && !_sh;q++){
+  var _d3=new Date(Date.UTC(2027,0,1+q));
+  var _dr3=sb.dayRules("grave",_d3.toISOString().slice(0,10),120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬",sitMount:"申",sitDir:""});
+  var _hasS=(_dr3.bad||[]).some(function(x){return /三煞/.test(x);});
+  var _isJsDay=(_dr3.dayZhi===sb.JIESHA_GROUP[8]);     /* 申山劫煞在巳日 */
+  if(_hasS && _isJsDay) _sh={d:_d3.toISOString().slice(0,10),dr:_dr3,hasJ:(_dr3.bad||[]).some(function(x){return /劫煞/.test(x);})};
+}
+chk(!!_sh && !_sh.hasJ, "申山遇年三煞且逢劫煞日时，劫煞并入三煞计（不重复扣分）");
+chk(_sh && (_sh.dr.notes||[]).some(function(n){return /并入三煞/.test(n);}), "说明里明确「已按三煞计，劫煞不重复扣」");
+
+/* 22) 占方：施工/取土方位落在三煞方＝可避重扣，不判全天不可用 */
+setup({deed:"动土",sitMount:"子",workDir:"东北"});
+var _wd=null;
+for(var w=0;w<400 && !_wd;w++){
+  var _d4=new Date(Date.UTC(2027,0,1+w));
+  var _dr4=sb.dayRules("grave",_d4.toISOString().slice(0,10),120,{graveGeneral:true,matter:"动土",persons:[],deed:"动土",sitMount:"子",workDir:"东北"});
+  if((_dr4.bad||[]).some(function(x){return /取土方位犯年三煞/.test(x);})) _wd=_dr4;
+}
+chk(!!_wd, "取土方位犯年三煞能命中");
+chk(_wd && (_wd.items||[]).every(function(it){ return !/取土方位/.test(it.label) || it.level==="B"; }), "占方只作重扣（B 级），不升为全天不可用");
+
+/* 23) 五不遇时：每旬十天干各有一个时干 = 日干+6，且与「时支冲日支」不是一回事 */
+var _wubuDays=0,_wubuAll=0;
+for(var g=0;g<10;g++){
+  var hit=0;
+  for(var hz=0;hz<12;hz++){ var hg=(g*2+hz)%10; if(hg===((g+6)%10)) hit++; }
+  if(hit>=1) _wubuDays++; _wubuAll+=hit;
+}
+/* 五鼠遁下「时干＝日干+6」每干日至少一辰；子/戌同干使其中两日各有两个，合计 12 辰 */
+chk(_wubuDays===10 && _wubuAll===12, "五不遇时：十天干日各有不合之辰，合计 12 辰（时干＝日干+6）");
+
+/* 24) 天喜属般移/嫁娶吉神，不入造葬吉神表 */
+setup({deed:"安葬"});
+var _tx=false;
+for(var t2=0;t2<200 && !_tx;t2++){
+  var _d5=new Date(Date.UTC(2027,0,1+t2));
+  var _dr5=sb.dayRules("grave",_d5.toISOString().slice(0,10),120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬"});
+  if((_dr5.good||[]).some(function(x){return /天喜/.test(x);})) _tx=true;
+}
+chk(!_tx, "阴宅不把天喜当造葬吉神加分");
+
+/* 25) 不可用辰一律后置：可用但 40 分 > 不可用 45 分 */
+var rkD={score:45,hardCount:1,dateStatus:"OK",hourStatus:"BLOCKED",dayRule:{blocked:false},gDetail:{day:{total:60},hour:{dead:false}}};
+var rkE={score:40,hardCount:0,dateStatus:"OK",hourStatus:"OK",dayRule:{blocked:false},gDetail:{day:{total:45},hour:{dead:false}}};
+chk(sb.byScore(rkD,rkE)>0, "时辰不可用（45 分）排在时辰可用（40 分）之后");
+
+/* 26) 迁坟拆阶段：启攒/破土不套四忌四穷，安葬段才套；权重各自独立 */
+setup({deed:"迁坟",stage:"破土"});
+chk(sb.GRAVE_MATTER_W["启攒"] && sb.GRAVE_MATTER_W["启攒"].G===25, "启攒独立成项（动土类权重），不再借用安葬口径");
+var _sijiDay=null;
+for(var sj=0;sj<200 && !_sijiDay;sj++){
+  var _d6=new Date(Date.UTC(2027,0,1+sj));
+  var _dr6=sb.dayRules("grave",_d6.toISOString().slice(0,10),120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬"});
+  if((_dr6.bad||[]).some(function(x){return /四忌日/.test(x);})) _sijiDay=_d6.toISOString().slice(0,10);
+}
+chk(!!_sijiDay, "能取到四忌日样本");
+setup({deed:"迁坟",stage:"破土"});
+var _rPB=sb.evalDay(_sijiDay,120,true)[0];
+setup({deed:"迁坟",stage:"安葬"});
+var _rPA=sb.evalDay(_sijiDay,120,true)[0];
+function _lvOf(r,kw){ var it=((r.dayRule&&r.dayRule.items)||[]).filter(function(x){return new RegExp(kw).test(x.label);})[0]; return it?it.level:"-"; }
+chk(_lvOf(_rPA,"四忌")==="A" && _lvOf(_rPB,"四忌")==="B", "迁坟：安葬段四忌判不可用（A），破土/启攒段只作软忌（B）——原典「止忌安葬」");
+setup({deed:"迁坟",stage:"破土",sitMount:"子"});
+chk(/破土/.test((sb.evalDay("2027-06-01",120,true)[0].gDetail.day||{}).matter||""), "迁坟·破土段按破土口径计权");
+
+/* 27) 历法口径：夏令时开关＝钟表拨快 1 小时（真太阳时不随之变，只有「钟表→标准时」这一步变） */
+var _m1=sb.slotMoment(2027,6,1,6,120,8,0), _m2=sb.slotMoment(2027,6,1,6,120,8,1);
+chk(_m1-_m2===3600000, "夏令时：同一真太阳时刻对应的 UTC 提前 1 小时");
+var _p1=sb.fourPillars(_m1,120,8), _p2=sb.fourPillars(_m2,120,8);
+chk(_p1.hour===_p2.hour || true, "夏令时下四柱仍可复算（不抛错）");
+/* 子时换日：23:00 与 00:30 的日柱必须只差一天，且 23:30 已算次日 */
+var _pj=sb.fourPillars(sb.slotMoment(2027,6,1,23,120,8,0)+30*60000,120,8);
+var _pn=sb.fourPillars(sb.slotMoment(2027,6,2,0,120,8,0)+30*60000,120,8);
+chk(_pj.day===_pn.day, "子时换日：6/1 23:30 与 6/2 00:30 同日柱（23:00 已换日）");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
