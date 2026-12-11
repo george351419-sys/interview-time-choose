@@ -243,7 +243,7 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(A.MOUNTAIN_GUA["乾"]==="乾" && A.MOUNTAIN_GUA["壬"]==="坎" && A.MOUNTAIN_GUA["艮"]==="艮" && A.MOUNTAIN_GUA["巽"]==="巽", "坐山归卦：乾乾、壬坎、艮艮、巽巽");
   chk(Object.keys(A.MOUNTAIN_GUA).length===24, "二十四山归卦齐全");
   /* 宜忌条目库：五事项齐全且宜忌非空 */
-  chk(Object.keys(A.GRAVE_GUIDE).length===5 && Object.values(A.GRAVE_GUIDE).every(function(g){return g.yi && g.ji;}), "事项宜忌条目库五事项齐全");
+  chk(Object.keys(A.GRAVE_GUIDE).length===6 && ["动土","破土","安葬","迁坟","立碑","入殓"].every(function(k){ var g=A.GRAVE_GUIDE[k]; return g && g.yi && g.ji; }), "事项宜忌条目库六事项齐全（含动土）");
   /* 2026 丙午年，年支午归坤；坐坤山应触发坐山罗睺（软参考） */
   var gk=A.dayRules("grave","2026-12-06",120.0,{persons:[],sitMount:"坤",deed:"安葬"});
   chk(gk.notes.some(function(n){return n.indexOf("坐山罗睺")>=0;}), "午年坐坤山临坐山罗睺（卦位参考）");

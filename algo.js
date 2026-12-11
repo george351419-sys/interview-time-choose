@@ -1369,6 +1369,7 @@ var RUINIAN_TIME = {
 };
 /* 阴宅事项宜忌条目（规则派生的静态参考，非逐日通书；宜/忌汇总已编码规则） */
 var GRAVE_GUIDE = {
+  "动土": { yi:"宜鸣吠对日、天德月德、黄道吉时；先避太岁三煞方，再择日", ji:"忌月破岁破、坐山犯三煞、重丧三丧；午后夜间不宜动土" },
   "破土": { yi:"宜鸣吠对日、天德月德、黄道吉时；避重丧三丧复日重日、日时相冲", ji:"忌月破岁破、三煞八煞劫煞，午后夜间不宜动土" },
   "安葬": { yi:"宜鸣吠日、天德月德、贵人/日禄/帝旺时；避冲仙命", ji:"忌重丧三丧复日、三煞八煞、日时相冲，夜间不宜下葬" },
   "迁坟": { yi:"宜鸣吠对日、三合六合时；避冲仙命", ji:"忌重日重丧、三煞，夜间不宜迁坟" },
@@ -1671,9 +1672,13 @@ function dayRules(scene, dateStr, lon, opts){
 
   /* 6) 坐山扶山：入宅 / 阴宅共用三煞 / 太岁 / 岁破 / 五黄 */
   if(scene==="house" || scene==="grave"){
+    /* 入殓属丧仪、不涉墓地方位：即使表单里残留坐山值，也不进入方位类忌（否则会误判三煞/岁破/冲山） */
+    var noGeom = (scene==="grave" && opts.graveGeneral && opts.matter==="入殓");
     var sitZ=[];
-    if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
-    else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
+    if(!noGeom){
+      if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
+      else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
+    }
     var forbid=SISHA_ZHI[yearZ]||[];
     var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
     /* 事项分级：修造＝真动土，三煞/岁破为硬忌；入宅/安床＝迁入布置，非破土，降为民俗提示。
@@ -1702,8 +1707,9 @@ function dayRules(scene, dateStr, lon, opts){
 
     /* 阴宅坐山专项：八煞、劫煞 */
     if(scene==="grave"){
-      /* 八煞 / 劫煞：山家重忌，但非《协纪》绝对不可用条；一般法按 P2 重扣（B 级），奇门口径维持硬忌 */
-      if(opts.sitMount && BASHA_ZHI[opts.sitMount]!=null && dayZ===BASHA_ZHI[opts.sitMount]){
+      /* 八煞 / 劫煞：山家重忌，但非《协纪》绝对不可用条；一般法按 P2 重扣（B 级），奇门口径维持硬忌
+         入殓不涉坐山（noGeom），不判山家忌 */
+      if(!noGeom && opts.sitMount && BASHA_ZHI[opts.sitMount]!=null && dayZ===BASHA_ZHI[opts.sitMount]){
         if(opts.graveGeneral) soft("坐山犯八煞（"+opts.sitMount+"山忌"+ZHI[BASHA_ZHI[opts.sitMount]]+"日，重忌）","basha");
         else hard("坐山犯八煞（"+opts.sitMount+"山忌"+ZHI[BASHA_ZHI[opts.sitMount]]+"日）");
       }
@@ -1734,24 +1740,24 @@ function dayRules(scene, dateStr, lon, opts){
         if(dayZ===monthZ) soft("建日动土（月建当值，宜慎）","tufu_jian");
       }
       /* 阴府太岁：坐山所忌合化对，年/月/日三干同见两干为犯化气全（单干有制，作软提示） */
-      if(opts.sitMount && YINFU_PAIR[opts.sitMount]){
+      if(!noGeom && opts.sitMount && YINFU_PAIR[opts.sitMount]){
         var pr=YINFU_PAIR[opts.sitMount], stems=[yearGan,p.mGan,dayGan];
         if(stems.indexOf(pr[0])>=0 && stems.indexOf(pr[1])>=0)
           soft("坐山犯阴府化气全（"+opts.sitMount+"山忌"+GAN[pr[0]]+GAN[pr[1]]+"两干同见，单干有制）");
       }
       /* 方位金神：坐山临金神方（参考，主忌修方动土） */
-      if(sitZ.length && (JINSHEN_ZHI[yearGan]||[]).some(function(z){ return sitZ.indexOf(z)>=0; }))
+      if(!noGeom && sitZ.length && (JINSHEN_ZHI[yearGan]||[]).some(function(z){ return sitZ.indexOf(z)>=0; }))
         soft("坐山临金神方（参考，主忌修方动土）");
       /* 巡山罗睺（岁前一位，忌立向；开山从轻）/ 穿山罗睺（参考，年干遁甲所临） */
       var xlName=XUNLUO_MOUNTAIN[yearZ];
-      if(opts.sitMount===xlName) soft("坐山临巡山罗睺（岁前一位，忌立向，开山宜慎）");
+      if(!noGeom && opts.sitMount===xlName) soft("坐山临巡山罗睺（岁前一位，忌立向，开山宜慎）");
       var cl=CHUANLUO_MOUNTAIN[yearGan]||[];
-      if(opts.sitMount && cl.indexOf(opts.sitMount)>=0) soft("坐山临穿山罗睺（参考，年干遁甲所临之山）");
+      if(!noGeom && opts.sitMount && cl.indexOf(opts.sitMount)>=0) soft("坐山临穿山罗睺（参考，年干遁甲所临之山）");
       /* 坐山罗睺（卦位，参考）：年支卦与坐山卦同宫 */
-      if(opts.sitMount && MOUNTAIN_GUA[opts.sitMount] && LUOSHA_GUA_ZHI[yearZ]===MOUNTAIN_GUA[opts.sitMount])
+      if(!noGeom && opts.sitMount && MOUNTAIN_GUA[opts.sitMount] && LUOSHA_GUA_ZHI[yearZ]===MOUNTAIN_GUA[opts.sitMount])
         soft("坐山临坐山罗睺（卦位，参考；年支与坐山同卦）");
       /* 补龙扶泄：年/月/日地支 + 年柱/日柱/分金纳音同参；时支扶泄在时辰层叠加 */
-      if(opts.longWuxing){
+      if(!noGeom && opts.longWuxing){
         var rels=[yearZ,monthZ,dayZ].map(function(z){ return longRel(opts.longWuxing,z); });
         rels.push(longRelWx(opts.longWuxing, nayinWx(p.yIdx)));
         rels.push(longRelWx(opts.longWuxing, nayinWx(p.dIdx)));

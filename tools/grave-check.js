@@ -94,5 +94,39 @@ setup({deed:"安葬",immortalZhi:"6",sitMount:"子",longDir:"东北"});
 sb.location.hash="#/result"; VIEW.innerHTML=""; sb.render();
 chk(/一般择时法 · 阴宅/.test(VIEW.innerHTML), "结果页标注阴宅一般择时法");
 
+/* 10) 入殓不涉墓地方位：填了坐山/来龙也不得产生方位忌、不得因时支冲山废辰、表单不出现山龙输入 */
+setup({deed:"入殓",immortalZhi:"6",sitMount:"子",longDir:"东北"});
+var drL=sb.sceneRuleDay("2027-06-04",120);
+chk(!drL.items.some(function(x){ return /三煞|岁破|五黄|冲坐山|八煞|劫煞|克龙|太岁/.test(x.label); }), "入殓不产生坐山/来龙类忌项");
+chk(!drL.blocked, "入殓填了坐山也不因方位判硬忌");
+var rL=sb.evalDay("2027-09-03",120,false,[6])[0];
+chk(!(rL.gDetail.hour.ghost && rL.gDetail.hour.ghost.hard), "入殓时支冲坐山不判不可用");
+chk(!(rL.gDetail.hour.ghost && rL.gDetail.hour.ghost.hitShan), "入殓不判时支冲山");
+setup({deed:"入殓"});
+sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
+chk(!/f-longdir/.test(VIEW.innerHTML) && !/f-mount/.test(VIEW.innerHTML), "入殓表单不出现来龙/坐山输入");
+
+/* 11) 时支冲山：判不可用、分数落在地板 30、并带 dead 标记 */
+setup({deed:"安葬",sitMount:"子",immortalZhi:""});
+var rD0=sb.evalDay("2027-09-03",120,false,[6])[0];
+chk(rD0.gDetail.hour.dead===true && rD0.score===30, "时支冲坐山：dead 标记且压到 30");
+
+/* 12) 展示层：不得出现「建除 undefined」、deepBlock 时辰行不得重复两套口径 */
+setup({deed:"安葬",immortalZhi:"6",mournerZhi:["2"],sitMount:"子",longDir:"东北"});
+sb.location.hash="#/result"; VIEW.innerHTML=""; sb.render();
+var _h=VIEW.innerHTML;
+chk(!/undefined/.test(_h), "结果页无 undefined");
+var _row=rows()[0], _blk=sb.deepBlock(_row)||"";
+var _dp=_blk.match(/<span class="dp-k">时辰<\/span>/g)||[];
+chk(_dp.length===1, "单格解释里只有一个「时辰」行（不重复 /30、/25 口径）");
+chk(/日时关系 \d+(\.\d+)?\/20/.test(_blk) && !/家人时辰匹配|双方时辰适配/.test(_blk), "阴宅时辰行按 /20＋/45 口径，不套嫁娶/入宅文案");
+
+/* 13) 排序：带日课硬忌的格子不得排在不犯忌的格子之前 */
+var rkA={score:45,hardCount:1,dayRule:{blocked:true},rawScore:60,gDetail:{day:{total:40},hour:{dead:false}}};
+var rkB={score:38,hardCount:0,dayRule:{blocked:false},rawScore:38,gDetail:{day:{total:38},hour:{dead:false}}};
+chk(sb.byScore(rkA,rkB)>0, "硬忌日排在干净日之后（即便分数更高）");
+var rkC={score:30,hardCount:0,dayRule:{blocked:false},rawScore:30,gDetail:{day:{total:40},hour:{dead:true}}};
+chk(sb.byScore(rkC,rkB)>0, "冲山冲命的不可用辰排在同分可用辰之后");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
