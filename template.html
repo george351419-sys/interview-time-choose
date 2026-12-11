@@ -59,6 +59,12 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .res-head{padding:10px 0 20px;}
 .w-line{font-size:11px;color:var(--ink3);line-height:1.6;margin-top:6px;max-width:420px;}
 .hint{font-size:11px;color:var(--ink3);line-height:1.6;margin-top:8px;}
+.wheel-row{display:flex;gap:8px;}
+.wheel{flex:1;height:150px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper2);scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.wheel::-webkit-scrollbar{display:none;}
+.wheel-pad{height:60px;}
+.wheel-item{height:30px;line-height:30px;text-align:center;font-size:13px;color:var(--ink3);cursor:pointer;white-space:nowrap;}
+.wheel-item.on{color:var(--ink);font-weight:600;background:#FBF0EC;}
 .res-date{font-size:12px;letter-spacing:.14em;color:var(--ink3);margin-bottom:8px;}
 .res-title{font-size:25px;margin:0 0 8px;line-height:1.4;}
 .res-sub{font-size:12.5px;color:var(--ink2);margin:0;}
@@ -259,6 +265,25 @@ function addCand(){
 }
 function setCandDate(v){ if (validDate(v)) S.candDate = v; }
 function delCand(i){ S.cands.splice(i, 1); _dayCache = {}; render(true); }
+/* 固定候选可选日期：按起止区间；未设结束日时默认铺 14 天供点选 */
+function fixedDayList(){
+  var a = normDate(S.date, ""), b = validDate(S.dateEnd) ? S.dateEnd : a;
+  if (b < a) b = a;
+  var out = [], cur = new Date(a + "T00:00:00Z"), end = new Date(b + "T00:00:00Z"), guard = 0;
+  while (cur <= end && guard < 60) { out.push(cur.toISOString().slice(0,10)); cur.setUTCDate(cur.getUTCDate()+1); guard++; }
+  if (out.length === 1 && !validDate(S.dateEnd)){
+    var c = new Date(a + "T00:00:00Z");
+    for (var i = 1; i < 14; i++){ c.setUTCDate(c.getUTCDate()+1); out.push(c.toISOString().slice(0,10)); }
+  }
+  return out;
+}
+function candDayOn(d){ return S.cands.some(function(c){ return c.date === d && (c.zhi == null || c.zhi < 0); }); }
+function toggleCandDay(d){
+  var idx = -1;
+  S.cands.forEach(function(c, i){ if (c.date === d && (c.zhi == null || c.zhi < 0)) idx = i; });
+  if (idx >= 0) S.cands.splice(idx, 1); else S.cands.push({ date: d, zhi: null });
+  _dayCache = {}; render(true);
+}
 function roleBias(id, h){
   if (id==="hr")   return h<12 ? 4 : -2;
   if (id==="lead") return h<12 ? -1 : 3;
@@ -684,28 +709,34 @@ function birthParts(){
   return { y:y, m:m, d:d, h:h };
 }
 function daysInMonth(y,m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
-function birthPickersHtml(){
-  var p=birthParts();
-  var dim=daysInMonth(p.y,p.m);
-  if(p.d>dim) p.d=dim;
-  function opts(n,cur){ var a=[]; for(var i=1;i<=n;i++) a.push('<option value="'+i+'"'+(i===cur?" selected":"")+'>'+i+'</option>'); return a.join(""); }
-  var yOpts=[]; for(var y=1940;y<=2010;y++) yOpts.push('<option value="'+y+'"'+(y===p.y?" selected":"")+'>'+y+'年</option>');
-  var hOpts=[]; for(var h=0;h<24;h++){ var sl=SLOTS[Math.floor(((h+1)%24)/2)]; hOpts.push('<option value="'+h+'"'+(h===p.h?" selected":"")+'>'+String(h).padStart(2,"0")+':00 '+sl.name+'</option>'); }
-  return '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
-    '<select class="input" id="p-year" style="flex:1;min-width:72px;">'+yOpts.join("")+'</select>'+
-    '<select class="input" id="p-month" style="flex:1;min-width:60px;">'+opts(12,p.m)+'</select>'+
-    '<select class="input" id="p-day" style="flex:1;min-width:60px;">'+opts(dim,p.d)+'</select>'+
-    '<select class="input" id="p-hour" style="flex:1;min-width:96px;">'+hOpts.join("")+'</select></div>';
-}
-function syncBirth(){
-  var ye=document.getElementById("p-year"), mo=document.getElementById("p-month"), da=document.getElementById("p-day"), ho=document.getElementById("p-hour");
-  if(!ye) return;
-  var y=+ye.value, m=+mo.value, d=+da.value, h=+ho.value;
+function writeBirth(y,m,d,h){
   var dim=daysInMonth(y,m); if(d>dim) d=dim;
   S.birthDate=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
   S.birthTime=String(h).padStart(2,"0")+":00";
   S.birthHour="";
   _dayCache={}; render(true);
+}
+function wheelCol(col, cur, list, fmt){
+  var items=list.map(function(v){ return '<div class="wheel-item'+(v===cur?" on":"")+'" data-col="'+col+'" data-v="'+v+'">'+fmt(v)+'</div>'; }).join("");
+  return '<div class="wheel" data-birth="'+col+'"><div class="wheel-pad"></div>'+items+'<div class="wheel-pad"></div></div>';
+}
+function birthPickersHtml(){
+  var p=birthParts(); var dim=daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
+  var ys=[],ms=[],ds=[],hs=[];
+  for(var y=1940;y<=2010;y++) ys.push(y);
+  for(var m=1;m<=12;m++) ms.push(m);
+  for(var d=1;d<=dim;d++) ds.push(d);
+  for(var h=0;h<24;h++) hs.push(h);
+  var hf=function(h){ var sl=SLOTS[Math.floor(((h+1)%24)/2)]; return String(h).padStart(2,"0")+":00 "+sl.name; };
+  return '<div class="wheel-row">'+
+    wheelCol("year",p.y,ys,function(v){return v+"年";})+
+    wheelCol("month",p.m,ms,function(v){return v+"月";})+
+    wheelCol("day",p.d,ds,function(v){return v+"日";})+
+    wheelCol("hour",p.h,hs,hf)+
+  '</div>';
+}
+function syncBirth(){
+  var p=birthParts(); writeBirth(p.y,p.m,p.d,p.h);
 }
 function pillarsText(r){
   if(!r.pillars) return "";
@@ -1044,17 +1075,20 @@ function vInput(){
     '<div class="field"><label class="field-lbl">每天参与排序的时辰</label>'+
       candField+'</div>';
 
-  var fixedBody =
-    '<div class="field"><label class="field-lbl">'+(isDayMode()?"固定候选日期（可跨不同天）":"固定候选时段（可跨不同天）")+'</label>'+
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
-        '<input class="input" type="date" id="c-date" value="'+(validDate(S.candDate)?S.candDate:(validDate(S.date)?S.date:todayStr()))+'" onchange="setCandDate(this.value)" style="flex:1;min-width:130px;">'+
-        (isDayMode() ? '' : '<select class="input" id="c-zhi" style="flex:1;min-width:110px;">'+slotOpts+'</select>')+
-        '<button class="btn ghost" type="button" onclick="addCand()">添加</button>'+
-      '</div>'+
-      (S.cands.length
-        ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=(c.zhi==null||c.zhi<0)?null:slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+(s?' '+s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
-        : '<p class="hint">'+(isDayMode()?"逐条添加指定日期；所选日期按上方勾选的时辰展开。":"逐条添加指定的日期与时辰；只在这些候选里排序。")+'</p>')+
-    '</div>';
+  var fixedBody = (isDayMode()
+    ? '<div class="field"><label class="field-lbl">固定候选日期（点选多选，可跨不同天）</label>'+
+        '<div class="chips" style="margin-top:10px;">'+fixedDayList().map(function(d){ return '<div class="chip '+(candDayOn(d)?'on':'')+'" onclick="toggleCandDay(\''+d+'\')">'+shortDate(d)+'</div>'; }).join('')+'</div>'+
+        '<p class="hint">点选即加入、再点取消；所选日期按上方勾选的时辰展开。</p></div>'
+    : '<div class="field"><label class="field-lbl">固定候选时段（可跨不同天）</label>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
+          '<input class="input" type="date" id="c-date" value="'+(validDate(S.candDate)?S.candDate:(validDate(S.date)?S.date:todayStr()))+'" onchange="setCandDate(this.value)" style="flex:1;min-width:130px;">'+
+          '<select class="input" id="c-zhi" style="flex:1;min-width:110px;">'+slotOpts+'</select>'+
+          '<button class="btn ghost" type="button" onclick="addCand()">添加</button>'+
+        '</div>'+
+        (S.cands.length
+          ? '<div class="chips" style="margin-top:10px;">'+S.cands.map(function(c,i){ var s=(c.zhi==null||c.zhi<0)?null:slotByZhi(c.zhi); return '<div class="chip on">'+shortDate(c.date)+(s?' '+s.name:'')+' <span style="cursor:pointer;color:var(--red);" onclick="delCand('+i+')">✕</span></div>'; }).join('')+'</div>'
+          : '<p class="hint">逐条添加指定的日期与时辰；只在这些候选里排序。</p>')+
+      '</div>');
   var sceneSeg = [["interview","面试"],["house","入宅"],["bridal","嫁娶"],["grave","阴宅"]].map(function(x){
     return '<div class="seg-item '+(S.scene===x[0]?'on':'')+'" data-scene="'+x[0]+'">'+x[1]+'</div>';
   }).join("");
@@ -1566,9 +1600,34 @@ function bind(){
   };
   var c = document.getElementById("f-city");
   if (c) c.onchange = function(e){ S.city = e.target.value; S.lon = cityLon(S.city); _dayCache = {}; render(true); };
-  ["p-year","p-month","p-day","p-hour"].forEach(function(id){
-    var el=document.getElementById(id);
-    if(el) el.onchange = syncBirth;
+  document.querySelectorAll(".wheel").forEach(function(w){
+    var col=w.dataset.birth;
+    var on=w.querySelector(".wheel-item.on");
+    if(on) on.scrollIntoView({block:"center"});
+    w.querySelectorAll(".wheel-item").forEach(function(it){
+      it.onclick=function(){
+        var p=birthParts(), v=+it.dataset.v;
+        if(col==="year") writeBirth(v,p.m,p.d,p.h);
+        else if(col==="month") writeBirth(p.y,v,p.d,p.h);
+        else if(col==="day") writeBirth(p.y,p.m,v,p.h);
+        else writeBirth(p.y,p.m,p.d,v);
+      };
+    });
+    var wt=null;
+    w.onscroll=function(){
+      clearTimeout(wt);
+      wt=setTimeout(function(){
+        var items=w.querySelectorAll(".wheel-item");
+        var idx=Math.max(0,Math.round(w.scrollTop/30));
+        if(items[idx]){
+          var v=+items[idx].dataset.v, p=birthParts();
+          if(col==="year"&&v!==p.y) writeBirth(v,p.m,p.d,p.h);
+          else if(col==="month"&&v!==p.m) writeBirth(p.y,v,p.d,p.h);
+          else if(col==="day"&&v!==p.d) writeBirth(p.y,p.m,v,p.h);
+          else if(col==="hour"&&v!==p.h) writeBirth(p.y,p.m,p.d,v);
+        }
+      },120);
+    };
   });
   var pbc = document.getElementById("p-bcity");
   if (pbc) pbc.onchange = function(e){ S.birthCity = e.target.value; _dayCache = {}; render(true); };
