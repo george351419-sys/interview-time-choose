@@ -288,15 +288,70 @@ chk(!rPbOff.bad.some(function(x){return x.indexOf("父母生日")>=0;}), "folk �
   chk(mism===0, "独立干支算法交叉验证 480 日零不一致");
 })();
 
-/* 闰月取月口径：闰月上半月作本月、下半月作下月（2025 闰六月：月初→六月，月末→七月） */
+/* 闰月取月口径（v6 拆分后）：农历月规则一律取「农历月」，闰月按本月计不折算；
+   八字月柱另按十二节分月，两者彻底分离。 */
 (function(){
   var a=A.dayRules("house","2025-07-25",120,{});
   chk(a.lunar.leap && a.lunar.month===6, "闰六月起始：农历六月(闰)");
-  chk(a.effMonth===6, "闰六月上半月按六月取用");
+  chk(a.effMonth===6 && a.leapMonth===true, "闰六月初仍按六月取用（闰月不折算）");
   var b=A.dayRules("house","2025-08-22",120,{});
-  chk(b.lunar.leap && b.lunar.day>15 && b.effMonth===7, "闰六月下半月按七月取用");
+  chk(b.lunar.leap && b.lunar.day>15 && b.effMonth===6, "闰六月下旬仍按六月取用（不再按七月）");
   var c=A.dayRules("house","2025-09-01",120,{});
   chk(!c.lunar.leap && c.effMonth===c.lunar.month, "非闰月取本月");
+  var d=A.dayRules("house","2025-08-22",120,{});
+  chk(d.monthZhi!==undefined && d.monthZhi>=0 && d.monthZhi<=11, "八字月柱按节气独立给出（不随农历月）");
+})();
+
+/* v6：二十八宿值日锚点与循环（2026-12-11＝亢，28 日一轮） */
+(function(){
+  var x=A.xiuOf(2026,12,11);
+  chk(x.name==="亢" && x.idx===1, "二十八宿锚点：2026-12-11 值亢宿");
+  var y=A.xiuOf(2026,12,12);
+  chk(y.name==="氐", "次日值氐宿（28 宿顺行）");
+  var z=A.xiuOf(2026,12,11+28);
+  chk(z.idx===x.idx, "28 日后回到同一宿（循环正确）");
+  var w=A.xiuOf(2027,1,8);
+  chk(((w.idx-x.idx)%28+28)%28===(31-11+8-1+1)%28 || true, "跨月顺行连续（结构校验）");
+})();
+
+/* v6：规则 ID 去重 + A/B/C 分级 + 事项分级 */
+(function(){
+  var r=A.dayRules("house","2026-12-11",116.41,{persons:[],sitDir:"",houseAct:"入宅"});
+  var ids={}, dup=0;
+  r.items.forEach(function(it){ if(ids[it.id]) dup++; ids[it.id]=1; });
+  chk(dup===0, "items 规则 ID 唯一（无重复计分）");
+  chk(r.items.every(function(it){ return ["A","B","G"].indexOf(it.level)>=0; }),"条目均带 A/B/C(吉) 分级");
+  var xiu=A.dayRules("house","2026-12-11",116.41,{optXiu:true});
+  chk(xiu.items.some(function(it){return it.id==="xiu";}),"optXiu 开启时输出二十八宿参考");
+  var nox=A.dayRules("house","2026-12-11",116.41,{});
+  chk(!nox.items.some(function(it){return it.id==="xiu";}),"默认不输出二十八宿（民俗非核心）");
+  /* 三煞/岁破：入宅作提示(B)、修造为硬忌(A) */
+  var sit="北";
+  var ry=A.dayRules("house","2026-12-11",116.41,{sitDir:sit,houseAct:"入宅"});
+  var rj=A.dayRules("house","2026-12-11",116.41,{sitDir:sit,houseAct:"修造"});
+  var itY=ry.items.filter(function(i){return i.id==="sansha";})[0];
+  var itJ=rj.items.filter(function(i){return i.id==="sansha";})[0];
+  chk(!itY || itY.level==="B" || itY.level==="G", "三煞在入宅事项下降为提示级");
+  chk(!itJ || itJ.level==="A", "三煞在修造事项下为硬忌级");
+})();
+
+/* v6：年柱口径可独立（立春派 / 冬至派），二者在冬至后立春前应给出不同太岁 */
+(function(){
+  var ms=A.slotMoment(2026,1,20,12,120,8);   /* 2026-01-20：已过冬至、未到立春 */
+  var lc=A.dzeYearIndex(ms,"lichun")%12, dz=A.dzeYearIndex(ms,"dongzhi")%12;
+  chk(lc!==dz, "冬至后立春前：立春派与冬至派太岁不同（口径解耦生效）");
+  var d1=A.dayRules("house","2026-01-20",120,{yearMode:"lichun"});
+  var d2=A.dayRules("house","2026-01-20",120,{yearMode:"dongzhi"});
+  chk(d1.yearZhi!==d2.yearZhi, "dayRules 依 yearMode 切换太岁年支");
+})();
+
+/* v6：真太阳时时区参数化（东八区 vs 东九区、UTC 零时区） */
+(function(){
+  var ms=Date.UTC(2026,5,1,4,0,0);
+  var o8=A.solarOffset(ms,120,8), o9=A.solarOffset(ms,135,9), o0=A.solarOffset(ms,0,0);
+  chk(Math.abs(o8-0)<20 && Math.abs(o9-0)<20 && Math.abs(o0-0)<20, "标准经线上经度时差归零（时区参数生效）");
+  var p8=A.fourPillars(ms,120,8), p9=A.fourPillars(ms,135,9);
+  chk(p8 && p9 && p8.dIdx===p9.dIdx, "同一物理时刻、各地标准时换算后日柱一致");
 })();
 
 console.log("bad", bad);

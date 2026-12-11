@@ -121,29 +121,67 @@ function equationOfTime(ms) {
   return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
 }
 
-/* 世界时毫秒 → 真太阳时毫秒（先换算到北京时间，再叠加经度时差与均时差） */
-function toTrueSolar(ms, lon) {
-  var bj = ms + 8 * 3600 * 1000;            // 北京时间
-  var lonFixMin = (lon - 120) * 4;          // 经度时差：每度 4 分钟
+/* 世界时毫秒 → 真太阳时毫秒（先换算到当地标准时，再叠加经度时差与均时差）
+   tz：当地标准时区偏移（小时，东八区=8）；基准经线 = tz×15° */
+function toTrueSolar(ms, lon, tz) {
+  tz = (tz == null ? 8 : tz);
+  var std = ms + tz * 3600 * 1000;          // 当地标准时
+  var lonFixMin = (lon - tz * 15) * 4;      // 经度时差：每度 4 分钟
   var eot = equationOfTime(ms);             // 均时差
-  return bj + (lonFixMin + eot) * 60 * 1000;
+  return std + (lonFixMin + eot) * 60 * 1000;
 }
 
-/* 真太阳时相对北京时间的偏移（分钟）：经度时差 + 均时差 */
-function solarOffset(ms, lon) { return (lon - 120) * 4 + equationOfTime(ms); }
+/* 真太阳时相对当地标准时的偏移（分钟）：经度时差 + 均时差 */
+function solarOffset(ms, lon, tz) { tz = (tz == null ? 8 : tz); return (lon - tz * 15) * 4 + equationOfTime(ms); }
 
 /* 某日某时辰「中点」对应的物理时刻（UTC ms）：
-   时辰以真太阳时为准，钟表时间 = 目标真太阳时 − 经度时差 − 均时差。
+   时辰以真太阳时为准，标准时 = 目标真太阳时 − 经度时差 − 均时差。
    迭代三次求均时差（均时差本身随时刻微变），保证结果的真太阳时正好落在该时辰中点。 */
-function slotMoment(y, m, d, midHour, lon) {
-  var base = Date.UTC(y, m - 1, d, 0, 0, 0) - 8 * 3600 * 1000;   /* 北京当天 0 点对应的 UTC 毫秒 */
+function slotMoment(y, m, d, midHour, lon, tz) {
+  tz = (tz == null ? 8 : tz);
+  var base = Date.UTC(y, m - 1, d, 0, 0, 0) - tz * 3600 * 1000;   /* 当地当天 0 点对应的 UTC 毫秒 */
   var target = midHour * 60;                     // 目标真太阳时刻（分钟）
   var ms = base + target * 60000;
   for (var i = 0; i < 3; i++) {
-    var shift = solarOffset(ms, lon);
+    var shift = solarOffset(ms, lon, tz);
     ms = base + (target - shift) * 60000;
   }
   return ms;
+}
+
+/* 择日年支（太岁/三煞/五黄/岁破用）：可独立于八字年柱。
+   mode="lichun"（八字派，立春换年）| "dongzhi"（择日派，冬至换年） */
+function dzeYearIndex(ms, mode) {
+  var jdNow = ms / 86400000 + 2440587.5;
+  var d = new Date(ms + 8 * 3600 * 1000);
+  var Y = d.getUTCFullYear();
+  if (mode === "dongzhi") {
+    var dz = findTermJD(Y, 270);                 /* 当年冬至（在年末） */
+    var yDZ = (jdNow >= dz) ? Y + 1 : Y;         /* 冬至起为下一岁首 → 年份加一 */
+    return ((yDZ - 4) % 60 + 60) % 60;
+  }
+  var lc = findTermJD(Y, 315);
+  var yForGZ2 = (jdNow < lc) ? Y - 1 : Y;
+  return ((yForGZ2 - 4) % 60 + 60) % 60;
+}
+
+/* ---------- 二十八宿值日（民俗参考，通书歌诀口径） ----------
+   值日按 28 日一轮，锚点经多源核对：2026-12-11（星期五）＝亢宿；
+   亢属金恰应星期五，28 日恰为 4 周，七曜与星期长期自洽，互为交叉验证。
+   luck：+1 吉／0 平（歌诀两说并存，不妄断）／−1 凶。仅作 opt-in 软参考，不入核心分档。 */
+var XIU_NAME = ["角","亢","氐","房","心","尾","箕","斗","牛","女","虚","危","室","壁","奎","娄","胃","昴","毕","觜","参","井","鬼","柳","星","张","翼","轸"];
+var XIU_SEVEN = ["木","金","土","日","月","火","水"];
+var XIU_ANIMAL = ["蛟","龙","貉","兔","狐","虎","豹","獬","牛","蝠","鼠","燕","猪","貐","狼","狗","雉","鸡","乌","猴","猿","犴","羊","獐","马","鹿","蛇","蚓"];
+var XIU_LUCK = [ -1,-1, 1,-1,-1,-1,-1, -1,-1, 1, 1,-1, 1, 1, 1, 1, 1, 0, 1, 1, 1, -1, 1, 1, -1, 1, 1,-1 ]; /* 角…轸 */
+var _XIU_ANCHOR = null;
+function xiuIndex(y, m, d) {
+  if (_XIU_ANCHOR == null) _XIU_ANCHOR = Math.floor(toJD(2026, 12, 11, 12));
+  var jdn = Math.floor(toJD(y, m, d, 12));
+  return ((jdn - _XIU_ANCHOR + 1) % 28 + 28) % 28;
+}
+function xiuOf(y, m, d) {
+  var i = xiuIndex(y, m, d);
+  return { idx: i, name: XIU_NAME[i], full: XIU_NAME[i] + XIU_SEVEN[i % 7] + XIU_ANIMAL[i], luck: XIU_LUCK[i] };
 }
 
 /* ---------- 2. 四柱 ---------- */
@@ -158,8 +196,8 @@ function gzIndex(name){ if(!name) return -1; var g=GAN.indexOf(name[0]), z=ZHI.i
 function dayGZ(jdn) { return ((jdn + 49) % 60 + 60) % 60; }
 
 /* 取真太阳时对应的「年/月/日/时」四柱 */
-function fourPillars(ms, lon) {
-  var tms = toTrueSolar(ms, lon);
+function fourPillars(ms, lon, tz) {
+  var tms = toTrueSolar(ms, lon, tz);
   var d = new Date(tms);
   var Y = d.getUTCFullYear(), M = d.getUTCMonth() + 1, D = d.getUTCDate();
   var HH = d.getUTCHours(), MM = d.getUTCMinutes();
@@ -483,8 +521,8 @@ function shengWo(wx) {
 }
 
 /* 本命盘：旺衰扶抑 + 《穷通宝鉴》调候，按寒暑优先调候、其余从扶抑 */
-function birthProfile(ms, lon) {
-  var p = fourPillars(ms, lon);
+function birthProfile(ms, lon, tz) {
+  var p = fourPillars(ms, lon, tz);
   var ds = dayStrength(p);
   var dayGan = GAN[p.dIdx % 10];
   var mz = ZHI[p.mZhi];
@@ -1435,26 +1473,33 @@ function _isLiJue(y, m, d){
 function dayRules(scene, dateStr, lon, opts){
   opts = opts || {};
   var y=+dateStr.slice(0,4), m=+dateStr.slice(5,7), d=+dateStr.slice(8,10);
-  var ms=slotMoment(y,m,d,12,lon||120);
-  var p=fourPillars(ms, lon||120);
-  var yearZ=p.yIdx%12, monthZ=p.mZhi, dayZ=p.dIdx%12;
-  var yearGan=p.yIdx%10, dayGan=p.dIdx%10;
+  var ms=slotMoment(y,m,d,12,lon||120,opts.tz);
+  var p=fourPillars(ms, lon||120, opts.tz);
+  /* 太岁/三煞/岁破/五黄所用「择日年」可与八字年柱解耦（立春派 / 冬至派） */
+  var dzeIdx = (opts.yearMode==="dongzhi") ? dzeYearIndex(ms,"dongzhi") : p.yIdx;
+  var yearZ=dzeIdx%12, monthZ=p.mZhi, dayZ=p.dIdx%12;
+  var yearGan=dzeIdx%10, dayGan=p.dIdx%10;
   var lunar=lunarFromDate(y,m,d);
   var jian=jianStar(monthZ, dayZ);
-  /* 闰月分流：闰月上半月作本月（重复的那个月）、下半月作下月，供行嫁月/鬼月/重丧等农历月规则取用。
-     例：闰六月(month=6) 上半月→六月、下半月→七月。 */
+  /* 农历月规则取「农历月」，闰月不折算、按本月计（与八字月柱按节气分月彻底分离）：
+     - 八字月柱（行嫁月/月破/建除/红沙等术数项）由 p.mZhi 按十二节给出；
+     - 农历月禁忌（杨公忌/重丧/鬼月/三娘煞）取 lunar.month，闰六月的日子仍算六月。 */
   var effMonth=lunar.month;
-  if(lunar.leap){
-    effMonth = lunar.day<=15 ? lunar.month : (lunar.month%12)+1;
-    if(effMonth<1||effMonth>13) effMonth=1;
-    if(effMonth>12) effMonth=1;
-  }
+  var leapMonth=!!lunar.leap;
 
   var bad=[], good=[], notes=[];
   var adj=0, blocked=false, hardCount=0;
-  function hard(label){ bad.push(label); blocked=true; hardCount++; adj-=14; notes.push("忌："+label); }
-  function soft(label){ bad.push(label); adj-=6; notes.push("慎："+label); }
-  function good_(label){ good.push(label); adj+=6; notes.push("吉："+label); }
+  /* items[]：结构化规则条目，供上层按「规则 ID 去重 + A/B/C 分级」复核
+     level: A＝硬忌（事不可为）B＝宜慎（可化解须写明）C＝民俗参考（不影响可用性）
+     id 缺省用 label，显式传入可让同一规则在不同来源只计一次 */
+  var items=[];
+  function addItem(id,label,level,delta){
+    for(var i=0;i<items.length;i++) if(items[i].id===id) return;   /* 同 ID 去重 */
+    items.push({id:id,label:label,level:level,delta:delta});
+  }
+  function hard(label,id){ bad.push(label); blocked=true; hardCount++; adj-=14; notes.push("忌："+label); addItem(id||label,label,"A",-14); }
+  function soft(label,id){ bad.push(label); adj-=6; notes.push("慎："+label); addItem(id||label,label,"B",-6); }
+  function good_(label,id){ good.push(label); adj+=6; notes.push("吉："+label); addItem(id||label,label,"G",6); }
 
   /* 1) 冲本命（主事人 / 新人 / 父母） */
   var persons=opts.persons||[];
@@ -1547,12 +1592,22 @@ function dayRules(scene, dateStr, lon, opts){
     else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
     var forbid=SISHA_ZHI[yearZ]||[];
     var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
-    if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"）");
+    /* 事项分级：修造＝真动土，三煞/岁破为硬忌；入宅/安床＝迁入布置，非破土，降为民俗提示。
+       古籍原意「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言，入宅不宜按动土论硬忌。 */
+    var act = opts.houseAct || "入宅";
+    var isXiu = (scene==="grave") || (scene==="house" && act==="修造");
+    if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
+      if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"）","sansha");
+      else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
+    }
     /* 太岁：可坐不可向——坐太岁不动土即可，朝向太岁为忌 */
-    if(sitZ.indexOf(yearZ)>=0) soft("坐山临太岁方，宜静不宜大兴动土");
+    if(sitZ.indexOf(yearZ)>=0) soft("坐山临太岁方，宜静不宜大兴动土","taisui_sit");
     var poHit = sitZ.indexOf(CHONG_ZHI[yearZ])>=0;
-    if(poHit) hard("坐山临岁破方（冲太岁）");
-    else if(faceZ.indexOf(yearZ)>=0) hard((scene==="grave"?"朝向":"大门朝向")+"太岁方（今年太岁在"+ZHI[yearZ]+"）");
+    if(poHit){ if(isXiu) hard("坐山临岁破方（冲太岁）","suipo"); else soft("坐山临岁破方（冲太岁；"+act+"作提示）","suipo"); }
+    else if(faceZ.indexOf(yearZ)>=0){
+      if(isXiu) hard((scene==="grave"?"朝向":"大门朝向")+"太岁方（今年太岁在"+ZHI[yearZ]+"）","taisui_face");
+      else soft("大门朝向太岁方（今年太岁在"+ZHI[yearZ]+"；"+act+"作提示，择日迎入可避）","taisui_face");
+    }
     /* 五黄与太岁同以立春换年：立春前仍按上一公历年飞泊 */
     var fy = (p.jdNow < findTermJD(y,315)) ? y-1 : y;
     var five=_fiveYellowZhi(fy);
@@ -1607,10 +1662,24 @@ function dayRules(scene, dateStr, lon, opts){
     }
   }
 
+  /* 二十八宿值日（通书民俗参考，不属《协纪辨方书》般移宜忌条目）：opt-in，仅软提示 */
+  var xiu=null;
+  if(opts.optXiu){
+    xiu=xiuOf(y,m,d);
+    if(xiu.luck>0) good_("值"+xiu.full+"宿（民俗吉宿，参考）","xiu");
+    else if(xiu.luck<0) soft("值"+xiu.full+"宿（民俗凶宿，参考）","xiu");
+    /* luck===0：歌诀有吉凶两说，只显示不加减 */
+  }
+
+  /* 九丑日：不列日忌。《协纪辨方书·奏议》明言「九丑出于六壬……每日各有一时为九丑，乃选时之法，
+     而通书误以选时为选日……并非此十日皆为九丑日也……应改正」。故本工具不将九丑列为日课忌日，
+     仅在说明文档记录该立场，避免照抄通书误忌。 */
+
   adj=Math.max(-30, Math.min(18, Math.round(adj)));
   return {
-    scene:scene, lunar:lunar, effMonth:effMonth, jian:jian,
-    yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ,
+    scene:scene, lunar:lunar, effMonth:effMonth, leapMonth:leapMonth, jian:jian,
+    yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ, yearMode:(opts.yearMode||"lichun"),
+    act:(opts.houseAct||"入宅"), xiu:xiu, items:items,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked, hardCount:hardCount,
     bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
@@ -1620,5 +1689,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, xiuOf, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
 }
