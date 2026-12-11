@@ -79,10 +79,11 @@ chk(shiE!=null, "扫到十恶大败日");
 chk(hongSha!=null, "扫到红沙日");
 chk(["甲辰","乙巳","壬申","丙申","丁亥","庚辰","辛巳","甲戌","癸未","癸亥"].every(g=>A.SHI_E.indexOf(g)>=0), "十恶大败十日表齐全");
 chk(!A.SHI_E.includes("戊戌") && !A.SHI_E.includes("己丑") && !A.SHI_E.includes("戊午"), "戊戌/己丑/戊午不属于十恶大败");
-// 正月寅月：庚子为不将，甲子不为不将
+// 正月寅月：庚子为不将，甲子不为不将；亥日亦在不将列（亥日忌另作软提示）
 var bjRow=A.BUJIANG[2];
-chk(bjRow.g.indexOf(6)>=0 && bjRow.z.indexOf(0)>=0, "寅月庚子判不将");
-chk(!(bjRow.g.indexOf(0)>=0 && bjRow.z.indexOf(0)>=0), "寅月甲子不判不将");
+chk(bjRow.indexOf("庚子")>=0, "寅月庚子判不将");
+chk(bjRow.indexOf("辛亥")>=0, "寅月辛亥判不将（亥支不漏）");
+chk(bjRow.indexOf("甲子")<0, "寅月甲子不判不将");
 
 // 不将 / 喜神方位：返回结构合法
 let rx = A.dayRules("bridal", "2026-12-06", 120.0, {});
