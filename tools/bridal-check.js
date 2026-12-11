@@ -1,0 +1,115 @@
+/* 嫁娶·一般择时法 专项回归：维度拼接、双方生辰容错、日冲新人等级、平收忌、周堂、记录留存 */
+const fs=require("fs"), vm=require("vm");
+const html=fs.readFileSync(__dirname+"/../index.html","utf8");
+const script=html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/<\/?script>/g,"");
+const VIEW={innerHTML:""};
+const sb={window:{scrollTo(){},addEventListener(){}},document:{body:{appendChild(){}},getElementById(id){return id==="view"?VIEW:null;},querySelectorAll(){return[];},createElement(){return{click(){},classList:{add(){}},style:{}};}},location:{hash:""},localStorage:{_d:{},getItem(k){return this._d[k]||null;},setItem(k,v){this._d[k]=v;},removeItem(k){delete this._d[k];}},console,Date,Math,JSON,setTimeout,clearTimeout,Number,String,Array,Object,isNaN,parseInt,parseFloat};
+sb.global=sb; vm.createContext(sb); vm.runInContext(script,sb);
+let bad=0;
+function chk(ok,msg){ if(!ok){ console.log("FAIL "+msg); bad++; } else console.log("ok "+msg); }
+const S=sb.S;
+function setup(o){
+  Object.assign(S,{scene:"bridal",method:"general",date:"2027-05-01",dateEnd:"2027-05-31",cand:[],cands:[],
+    brideZhi:"",groomZhi:"",brideBirth:{date:"",time:"",city:""},groomBirth:{date:"",time:"",city:""},
+    optLiyue:true,mact:"仪式",wenguAlive:true,tz:8,dayW:65,hourW:35,lon:120,city:""},o||{});
+  sb._dayCache={};
+}
+function rows(){ return sb.collectRows(false); }
+
+/* 1) 无新人信息：不崩、无 NaN，P 走中性 */
+setup({});
+let r1=rows();
+chk(r1.length>0 && r1.every(r=>isFinite(r.score)), "无新人信息也能出分");
+chk(r1[0].gDetail.day.PTxt.indexOf("中性")>=0, "无新人信息标注按中性");
+
+/* 2) 只填新娘：只按单方计，且标注 */
+setup({brideBirth:{date:"1995-08-12",time:"10:20",city:"上海"},brideZhi:"2"});
+let r2=rows();
+chk(r2[0].gDetail.day.PTxt.indexOf("仅填新娘")>=0, "只填新娘时标注单方计");
+
+/* 3) 日冲新人年支：提示级，不封顶整天 */
+const A=sb;
+function dayRule(ds,o){ sb._dayCache={}; return sb.sceneRuleDay(ds,120); }
+let ds=null;
+for(let i=1;i<=31;i++){
+  const t="2027-06-"+String(i).padStart(2,"0");
+  setup({brideZhi:"0"});
+  const dr=dayRule(t,{});
+  if(dr.items.some(x=>/日冲新人年支/.test(x.label))){ ds=t; break; }
+}
+chk(!!ds, "能找到日冲新人年支的日子");
+if(ds){
+  setup({brideZhi:"0"});
+  const dr=dayRule(ds,{});
+  chk(dr.items.some(x=>/日冲新人年支/.test(x.label) && x.level==="B"), "日冲新人年支为 B 级提示（不封顶）");
+  setup({scene:"house",method:"general",hostZhi:"0"});
+  let dh=null;
+  for(let i=1;i<=31;i++){
+    const t="2027-06-"+String(i).padStart(2,"0");
+    sb._dayCache={};
+    const d=sb.sceneRuleDay(t,120);
+    if(d.items.some(x=>/日冲属子本命/.test(x.label))){ dh=d; break; }
+  }
+  chk(!!dh && dh.items.some(x=>/日冲属子本命/.test(x.label)&&x.level==="A"), "入宅户主冲日仍按硬忌（未被误降级）");
+}
+
+/* 4) 平/收在嫁娶一般法为提示 */
+let found=false;
+for(let i=1;i<=31;i++){
+  const t="2027-07-"+String(i).padStart(2,"0");
+  setup({});
+  const dr=dayRule(t,{});
+  if(dr.items.some(x=>/(平日|收日)/.test(x.label))){ found = dr.items.some(x=>/(平日|收日)/.test(x.label)&&x.level==="B"); if(found) break; }
+}
+chk(found, "嫁娶一般法把平/收列为 B 级提示");
+
+/* 5) 周堂起例：大月初一夫、小月初一妇 */
+{
+  let big=null, small=null;
+  const t0=Date.UTC(2027,0,1);
+  for(let i=0;i<365 && (big===null||small===null);i++){
+    const dt=new Date(t0+i*86400000), y=dt.getUTCFullYear(), m=dt.getUTCMonth()+1, d=dt.getUTCDate();
+    const l=sb.lunarFromDate(y,m,d); if(!l||l.day!==1) continue;
+    const len=sb.lunarMonthDays(y,m,d), idx=sb.zhoutangIndex(y,m,d);
+    if(len===30&&big===null) big=idx;
+    if(len===29&&small===null) small=idx;
+  }
+  chk(big===0, "周堂大月初一值夫（顺行）");
+  chk(small===1, "周堂小月初一值妇（逆行）");
+}
+
+/* 6) M 维：不将/大利月进婚嫁专用，且 G 维不重复计 */
+{
+  let hit=null;
+  for(let i=1;i<=31&&!hit;i++){
+    const t="2027-03-"+String(i).padStart(2,"0");
+    setup({brideZhi:"3"});
+    const dr=dayRule(t,{});
+    if(dr.good.some(g=>/不将日/.test(g))) hit={t,dr};
+  }
+  chk(!!hit, "能找到不将日");
+  if(hit){
+    const g=sb.brideDayScore(hit.dr);
+    chk(g.M>=17, "不将日使婚嫁专用维加分（M="+g.M+"）");
+    chk(g.G<=18, "不将日不在吉神维重复计（G="+g.G+"）");
+  }
+}
+
+/* 7) 记录留存含双方生辰 */
+setup({brideBirth:{date:"1995-08-12",time:"10:20",city:"上海"},groomBirth:{date:"1993-03-05",time:"",city:"北京"},mact:"拜堂",wenguAlive:false});
+sb.render();
+sb.saveRecord();
+const dump=JSON.stringify(sb.localStorage._d);
+chk(dump.indexOf("1995-08-12")>=0, "记录留存含新娘生辰");
+chk(dump.indexOf("1993-03-05")>=0, "记录留存含新郎生辰");
+chk(dump.indexOf("拜堂")>=0, "记录留存含核心环节");
+chk(/wenguAlive\\\\?":false/.test(dump), "记录留存含翁姑状态");
+
+/* 8) 分档线：一般法 47/60，奇门 58/75 */
+S.scene="bridal"; S.method="general"; sb.setCut();
+chk(sb.T_MID===47&&sb.T_HI===60, "嫁娶一般法分档 47/60");
+S.method="qimen"; sb.setCut();
+chk(sb.T_MID===58&&sb.T_HI===75, "嫁娶奇门分档 58/75");
+
+console.log(bad? ("bad "+bad) : "bad 0");
+process.exit(bad?1:0);

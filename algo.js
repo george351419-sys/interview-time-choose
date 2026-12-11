@@ -1540,7 +1540,11 @@ function dayRules(scene, dateStr, lon, opts){
   var persons=opts.persons||[];
   persons.forEach(function(z){
     if(z==null||isNaN(z)) return;
-    if(CHONG_ZHI[dayZ]===z) hard("日冲属"+ZHI[z]+"本命");
+    if(CHONG_ZHI[dayZ]!==z) return;
+    /* 嫁娶一般法：新人年支相冲只作粗层提示（用户口径「不能仅凭一个生肖相冲判整天不可用」），
+       与八字层的夫妻宫/日主判断分开；入宅户主、阴宅仙命仍按硬忌。 */
+    if(scene==="bridal" && opts.softBrideClash) soft("日冲新人年支（婚嫁粗层忌，可改时辰或由新人避席）");
+    else hard("日冲属"+ZHI[z]+"本命");
   });
   /* 阴宅：日冲仙命（亡者生年）单列 */
   if(scene==="grave" && opts.immortal!=null && !isNaN(opts.immortal) && CHONG_ZHI[dayZ]===opts.immortal)
@@ -1554,6 +1558,7 @@ function dayRules(scene, dateStr, lon, opts){
   /* 建星「破」即月破（日支冲月令），上文已按硬忌计，不重复扣分 */
   if(jian.bad && jian.name!=="破") soft(jian.name+"日");
   else if(jian.ji) good_(jian.name+"日");
+  else if(scene==="bridal" && (jian.name==="平"||jian.name==="收")) soft(jian.name+"日（嫁娶忌平收）");
 
   /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */
   if(opts.folk !== false){
