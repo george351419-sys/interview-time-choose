@@ -100,6 +100,7 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .read-t{font-family:"Noto Serif SC",serif;font-size:16px;margin-bottom:14px;display:flex;align-items:center;}
 .read-t b{font-weight:600;}
 .read-t span:last-child{margin-left:auto;font-size:12px;color:var(--ink3);font-family:"Noto Sans SC",sans-serif;font-weight:400;}
+.read-pillars{font-size:11px;color:var(--ink3);letter-spacing:.02em;margin:-8px 0 10px;}
 .read-line{display:flex;gap:10px;margin-bottom:11px;}
 .read-k{font-size:10.5px;letter-spacing:.08em;color:#fff;background:var(--ink3);border-radius:4px;padding:2px 7px;height:19px;line-height:15px;flex-shrink:0;margin-top:3px;}
 .read-k.k1{background:var(--red);}.read-k.k2{background:var(--gold);}.read-k.k4{color:#8A4B3D;background:#FAF1EE;}
@@ -2963,8 +2964,10 @@ function vResult(){
         '<div class="read-line"><span class="read-k k3">怎么说</span><span class="read-v">'+(k==="hot"? '主动把这一格定下来："'+line+'"' : '只能接受这一格时，把最想说的那句放在开场两分钟内。')+'</span></div>'+
         '<div class="read-line"><span class="read-k k4">注意</span><span class="read-v">'+cautions(r).join("<br>")+'</span></div>'
       : '<div class="read-line"><span class="read-k k4">注意</span><span class="read-v">'+(r.dayRule ? r.dayRule.notes.join("；") : cautions(r).join("；"))+'</span></div>';
+    var pillars = r.pillars ? r.pillars.year+'年 '+r.pillars.month+'月 '+r.pillars.day+'日 '+r.pillars.hour+'时' : '';
     return '<div class="card read">'+
       '<div class="read-t"><b>'+lbl+'　'+r.slot.name+' '+r.slot.t+'</b>'+dt+'<span>'+r.score+' 分</span></div>'+
+      (pillars ? '<div class="read-pillars">'+pillars+'</div>' : '')+
       '<div class="read-head">'+sceneHeadline(r)+(r.dayRule?'<div class="w-line" style="margin-top:4px;">'+dayRuleHtml(r.dayRule)+'</div>':'')+'</div>'+
       readLines+
       '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>这一格怎么用</span><span>▾</span></div><div class="fold-body">'+deepBlock(r)+'</div></div>'+
