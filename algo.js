@@ -1557,6 +1557,9 @@ function dayRules(scene, dateStr, lon, opts){
     var fy = (p.jdNow < findTermJD(y,315)) ? y-1 : y;
     var five=_fiveYellowZhi(fy);
     if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })) soft("坐山临流年五黄方（参考，宜静不宜动）");
+    /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌 */
+    if(sitZ.length && sitZ.indexOf(CHONG_ZHI[dayZ])>=0)
+      hard("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山，宜避）");
 
     /* 阴宅坐山专项：八煞、劫煞 */
     if(scene==="grave"){
