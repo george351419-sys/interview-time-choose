@@ -1325,6 +1325,9 @@ var EMPOWER_ZHI = [3,2,6,5,6,5,9,8,0,11];
 var ZHI_WUXING = {0:"水",1:"土",2:"木",3:"木",4:"土",5:"火",6:"火",7:"土",8:"金",9:"金",10:"土",11:"水"};
 var WUXING_SHENG = {"木":"火","火":"土","土":"金","金":"水","水":"木"};
 var WUXING_KE = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
+/* 八方位 → 八卦五行（乾金、坤土、震木、巽木、坎水、离火、艮土、兑金）；来龙方位据此转五行 */
+var DIR_WUXING = {"北":"水","东北":"土","东":"木","东南":"木","南":"火","西南":"土","西":"金","西北":"金"};
+function dirWx(dir){ return DIR_WUXING[dir] || ""; }
 /* 巡山罗睺（岁前一位，前星太子，忌立向、开山从轻）：年支 → 所临二十四山 */
 var XUNLUO_MOUNTAIN = {0:"癸",1:"艮",2:"甲",3:"乙",4:"巽",5:"丙",6:"丁",7:"坤",8:"庚",9:"辛",10:"乾",11:"壬"};
 /* 穿山罗睺（年干五虎遁甲干所临，参考）：甲己戌、乙庚申、丙辛午、丁壬辰、戊癸子寅 */
@@ -1614,5 +1617,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
 }

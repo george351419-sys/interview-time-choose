@@ -1488,6 +1488,9 @@ var EMPOWER_ZHI = [3,2,6,5,6,5,9,8,0,11];
 var ZHI_WUXING = {0:"水",1:"土",2:"木",3:"木",4:"土",5:"火",6:"火",7:"土",8:"金",9:"金",10:"土",11:"水"};
 var WUXING_SHENG = {"木":"火","火":"土","土":"金","金":"水","水":"木"};
 var WUXING_KE = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
+/* 八方位 → 八卦五行（乾金、坤土、震木、巽木、坎水、离火、艮土、兑金）；来龙方位据此转五行 */
+var DIR_WUXING = {"北":"水","东北":"土","东":"木","东南":"木","南":"火","西南":"土","西":"金","西北":"金"};
+function dirWx(dir){ return DIR_WUXING[dir] || ""; }
 /* 巡山罗睺（岁前一位，前星太子，忌立向、开山从轻）：年支 → 所临二十四山 */
 var XUNLUO_MOUNTAIN = {0:"癸",1:"艮",2:"甲",3:"乙",4:"巽",5:"丙",6:"丁",7:"坤",8:"庚",9:"辛",10:"乾",11:"壬"};
 /* 穿山罗睺（年干五虎遁甲干所临，参考）：甲己戌、乙庚申、丙辛午、丁壬辰、戊癸子寅 */
@@ -1835,8 +1838,8 @@ var S = {
   scene:"interview", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
-  /* 阴宅：事项类型、仙命（亡者生年）、祭主（孝子）生肖、来龙五行（可选补龙） */
-  deed:"安葬", immortalZhi:"", mournerZhi:[], longWuxing:"", fenjin:"",
+  /* 阴宅：事项类型、仙命（亡者生年）、祭主（孝子）生肖、来龙方位（可选补龙，程序转五行） */
+  deed:"安葬", immortalZhi:"", mournerZhi:[], longDir:"", longWuxing:"", fenjin:"",
   /* 口径开关：民俗避讳（三娘煞/杨公忌/鬼月/朔望）、嫁娶大利月与妨月，默认开启 */
   optFolk:true, optLiyue:true,
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
@@ -1915,14 +1918,14 @@ function ruleOpts(){
   var base = { folk:S.optFolk, liyue:S.optLiyue, parentBirth:_birthMMDD(S.parentBirth) };
   if (S.scene==="house") return Object.assign(base, { persons:rulePersons(), sitDir:S.sitDir, sitMount:S.sitMount });
   if (S.scene==="bridal") return Object.assign(base, { persons:rulePersons(), bride: S.brideZhi!==""?+S.brideZhi:null, groom: S.groomZhi!==""?+S.groomZhi:null });
-  if (S.scene==="grave") return Object.assign(base, { persons:rulePersons(), immortal: S.immortalZhi!==""?+S.immortalZhi:null, sitDir:S.sitDir, sitMount:S.sitMount, deed:S.deed, longWuxing:S.longWuxing, fenjin:S.fenjin });
+  if (S.scene==="grave") return Object.assign(base, { persons:rulePersons(), immortal: S.immortalZhi!==""?+S.immortalZhi:null, sitDir:S.sitDir, sitMount:S.sitMount, deed:S.deed, longWuxing:S.longWuxing || dirWx(S.longDir), fenjin:S.fenjin });
   return { persons:[] };
 }
 var SCENE_META = {
   interview:{ title:"面试择时", sub:"填完直接出详细结果，生辰用于叠命局喜忌", morning:[4,5,6] },
   house:{ title:"入宅择日", sub:"避冲、扶山、挑上午吉时，先圈主事人再看坐向", morning:[3,4,5,6] },
   bridal:{ title:"嫁娶择日", sub:"以新娘为主，看大利月、合婚与吉神忌日", morning:[5,6] },
-  grave:{ title:"阴宅择日", sub:"坐山为主、仙命为辅，避重丧三煞，挑昼阳吉时", morning:[4,5,6] }
+  grave:{ title:"阴宅择日", sub:"坐山为主、仙命为辅，避重丧三煞，挑白天吉时", morning:[4,5,6] }
 };
 function sceneRuleDay(dateStr, lon){
   if (S.scene==="interview") return null;
@@ -1977,7 +1980,7 @@ var _dayCache = {};
 function evalDay(dateStr, lon, light, only){
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
-  var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longWuxing, S.fenjin, S.optFolk?1:0, S.optLiyue?1:0].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.optFolk?1:0, S.optLiyue?1:0].join("|");
   if (_dayCache[key]) return _dayCache[key].slice();
   var y = +dateStr.slice(0,4), m = +dateStr.slice(5,7), d = +dateStr.slice(8,10);
 
@@ -2014,6 +2017,9 @@ function evalDay(dateStr, lon, light, only){
     if (iv) {
       bias = roleBias(S.role, s.h);
       if (!light) bias += jobBias(S.job, s.h) + topicBias(S.topic, s.h);
+    } else if (S.scene==="grave"){
+      /* 阴宅为阴事，不按上午阳气加权：昼时平权，午后与夜间降权 */
+      bias = (s.h>=6 && s.h<=12) ? 0 : (s.h>=14 && s.h<=20 ? -2 : -1);
     } else {
       /* 入宅 / 嫁娶：上午阳气时段加权，午后与夜间降权 */
       bias = (s.h>=6 && s.h<=12) ? 3 : (s.h>=14 && s.h<=20 ? -2 : -1);
@@ -2060,8 +2066,9 @@ function evalDay(dateStr, lon, light, only){
     }
     if (S.scene==="grave"){
       /* 时支扶泄（补龙）：扶龙 +2，泄/克 -2 */
-      if (S.longWuxing){
-        var lr = longRel(S.longWuxing, s.zhi);
+      var lw = S.longWuxing || dirWx(S.longDir);
+      if (lw){
+        var lr = longRel(lw, s.zhi);
         if (lr==="扶"){ slotAdj += 2; shenNote += " · 扶龙时"; }
         else if (lr==="泄"){ slotAdj -= 2; shenNote += " · 泄龙时"; }
         else if (lr==="克"){ slotAdj -= 2; shenNote += " · 克龙时"; }
@@ -2691,14 +2698,13 @@ function vInput(){
       birthFields;
   } else if (S.scene==="grave") {
     var DEEDS = ["破土","安葬","迁坟","立碑","入殓"];
-    var WUX = ["木","火","土","金","水"];
-    var GZ60 = Array.from({length:60}, function(i){ return ganzhiName(i); });
+    var GZ60 = Array.from({length:60}, function(_, i){ return ganzhiName(i); });
     var guide = (typeof GRAVE_GUIDE!=="undefined" && GRAVE_GUIDE[S.deed]) || { yi:"", ji:"" };
     extraBody =
       '<div class="field"><label class="field-lbl">所用事项</label><select class="input" id="f-deed">'+DEEDS.map(function(d){ return '<option value="'+d+'"'+(S.deed===d?" selected":"")+'>'+d+'</option>'; }).join("")+'</select></div>'+
       '<div class="field"><label class="field-lbl">仙命（亡者生年生肖，日课忌冲克）</label><select class="input" id="f-immortal">'+zhiOpts(S.immortalZhi)+'</select></div>'+
       '<div class="field"><label class="field-lbl">祭主生肖（孝子/主要参与人，可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.mournerZhi,"zm")+'</div></div>'+
-      '<div class="field"><label class="field-lbl">来龙五行（可选，按现场罗经格定入首龙；用于判日支扶龙/泄龙/克龙）</label><select class="input" id="f-long"><option value="" '+(S.longWuxing===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+WUX.map(function(w){ return '<option value="'+w+'"'+(S.longWuxing===w?" selected":"")+'>'+w+'</option>'; }).join("")+'</select></div>'+
+      '<div class="field"><label class="field-lbl">来龙方位（可选，按现场罗经格定入首龙所在方位；程序自动转五行，判扶龙/泄龙/克龙）</label><select class="input" id="f-longdir"><option value="" '+(S.longDir===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+DIRS.map(function(x){ var wx=dirWx(x); return '<option value="'+x+'"'+(S.longDir===x?" selected":"")+'>'+x+'（'+wx+'）</option>'; }).join("")+'</select></div>'+
       '<div class="field"><label class="field-lbl">分金 / 透地龙干支（可选，罗经格定；取六十甲子纳音与来龙同参扶泄）</label><select class="input" id="f-fenjin"><option value="" '+(S.fenjin===""?"selected":"")+'>不填</option>'+GZ60.map(function(g){ return '<option value="'+g+'"'+(S.fenjin===g?" selected":"")+'>'+g+'</option>'; }).join("")+'</select></div>'+
       '<div class="field"><label class="field-lbl">本事项宜忌参考（规则派生，非逐日通书）</label><div class="guide-box"><div class="guide-yi">宜：'+guide.yi+'</div><div class="guide-ji">忌：'+guide.ji+'</div></div></div>'+
       '<div class="field"><label class="field-lbl">墓穴坐向（八方位，可选；用于查三煞/太岁/五黄/八煞/劫煞）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>'+
@@ -3218,8 +3224,8 @@ function bind(){
   if (fd) fd.onchange = function(e){ S.deed = e.target.value; _dayCache = {}; render(true); };
   var fi = document.getElementById("f-immortal");
   if (fi) fi.onchange = function(e){ S.immortalZhi = e.target.value; _dayCache = {}; render(true); };
-  var fl = document.getElementById("f-long");
-  if (fl) fl.onchange = function(e){ S.longWuxing = e.target.value; _dayCache = {}; render(true); };
+  var fl = document.getElementById("f-longdir");
+  if (fl) fl.onchange = function(e){ S.longDir = e.target.value; S.longWuxing = ""; _dayCache = {}; render(true); };
   var fnj = document.getElementById("f-fenjin");
   if (fnj) fnj.onchange = function(e){ S.fenjin = e.target.value; _dayCache = {}; render(true); };
   document.querySelectorAll("[data-zm]").forEach(function(el){
@@ -3308,7 +3314,7 @@ function saveRecord(){
     savedAt: new Date().toISOString(),
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     scene: S.scene, hostZhi: S.hostZhi, familyZhi: S.familyZhi.slice(), sitDir: S.sitDir, sitMount: S.sitMount, brideZhi: S.brideZhi, groomZhi: S.groomZhi, parentsZhi: S.parentsZhi.slice(), parentBirth: (S.parentBirth||[]).slice(),
-    deed: S.deed, immortalZhi: S.immortalZhi, mournerZhi: S.mournerZhi.slice(), longWuxing: S.longWuxing, fenjin: S.fenjin,
+    deed: S.deed, immortalZhi: S.immortalZhi, mournerZhi: S.mournerZhi.slice(), longDir: S.longDir, longWuxing: S.longWuxing, fenjin: S.fenjin,
     optFolk: S.optFolk, optLiyue: S.optLiyue,
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
     birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
@@ -3348,7 +3354,7 @@ function restoreRecord(id){
   S.scene = r.scene || "interview"; S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
   S.sitMount = r.sitMount || ""; S.parentBirth = (r.parentBirth||[]).slice();
-  S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || "";
+  S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longDir = r.longDir || ""; S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || "";
   S.optFolk = r.optFolk !== false; S.optLiyue = r.optLiyue !== false;
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
