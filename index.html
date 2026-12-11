@@ -65,6 +65,15 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .wheel-pad{height:60px;}
 .wheel-item{height:30px;line-height:30px;text-align:center;font-size:13px;color:var(--ink3);cursor:pointer;white-space:nowrap;}
 .wheel-item.on{color:var(--ink);font-weight:600;background:#FBF0EC;}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px;}
+.cal-nav button{border:1px solid var(--line);background:var(--paper2);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;color:var(--ink2);line-height:1;}
+.cal-nav span{font-size:13px;color:var(--ink);}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.cal-h{text-align:center;font-size:11px;color:var(--ink3);padding:4px 0;}
+.cal-d{height:34px;line-height:34px;text-align:center;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--ink2);cursor:pointer;background:var(--paper2);}
+.cal-d.empty{border-color:transparent;background:transparent;}
+.cal-d.on{border-color:var(--red);background:#FBF0EC;color:var(--ink);font-weight:600;}
+.cal-d.today{outline:1px solid var(--gold);}
 .res-date{font-size:12px;letter-spacing:.14em;color:var(--ink3);margin-bottom:8px;}
 .res-title{font-size:25px;margin:0 0 8px;line-height:1.4;}
 .res-sub{font-size:12.5px;color:var(--ink2);margin:0;}
@@ -1901,6 +1910,33 @@ function toggleCandDay(d){
   if (idx >= 0) S.cands.splice(idx, 1); else S.cands.push({ date: d, zhi: null });
   _dayCache = {}; render(true);
 }
+/* 固定候选日历：可翻月、跨月勾选 */
+function calBase(){
+  var s = S._calYM || S.date || todayStr();
+  var y=+s.slice(0,4), m=+s.slice(5,7);
+  if(!y||!m){ var t=todayStr(); y=+t.slice(0,4); m=+t.slice(5,7); }
+  return { y:y, m:m };
+}
+function calShift(delta){
+  var b=calBase(); var d=new Date(Date.UTC(b.y, b.m-1+delta, 1));
+  S._calYM=d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0");
+  _dayCache={}; render(true);
+}
+function calendarHtml(){
+  var b=calBase(), dim=daysInMonth(b.y,b.m);
+  var first=new Date(Date.UTC(b.y,b.m-1,1)).getUTCDay();
+  var t=todayStr();
+  var head=["日","一","二","三","四","五","六"].map(function(x){ return '<div class="cal-h">'+x+'</div>'; }).join("");
+  var cells=[];
+  for(var i=0;i<first;i++) cells.push('<div class="cal-d empty"></div>');
+  for(var dd=1;dd<=dim;dd++){
+    var iso=b.y+"-"+String(b.m).padStart(2,"0")+"-"+String(dd).padStart(2,"0");
+    var on=candDayOn(iso), tm=iso===t?" today":"";
+    cells.push('<div class="cal-d'+(on?" on":"")+tm+'" onclick="toggleCandDay(\''+iso+'\')">'+dd+'</div>');
+  }
+  var nav='<div class="cal-nav"><button type="button" onclick="calShift(-1)" aria-label="上月">‹</button><span>'+b.y+'年'+b.m+'月</span><button type="button" onclick="calShift(1)" aria-label="下月">›</button></div>';
+  return nav+'<div class="cal">'+head+cells.join("")+'</div>';
+}
 function roleBias(id, h){
   if (id==="hr")   return h<12 ? 4 : -2;
   if (id==="lead") return h<12 ? -1 : 3;
@@ -2693,9 +2729,9 @@ function vInput(){
       candField+'</div>';
 
   var fixedBody = (isDayMode()
-    ? '<div class="field"><label class="field-lbl">固定候选日期（点选多选，可跨不同天）</label>'+
-        '<div class="chips" style="margin-top:10px;">'+fixedDayList().map(function(d){ return '<div class="chip '+(candDayOn(d)?'on':'')+'" onclick="toggleCandDay(\''+d+'\')">'+shortDate(d)+'</div>'; }).join('')+'</div>'+
-        '<p class="hint">点选即加入、再点取消；所选日期按上方勾选的时辰展开。</p></div>'
+    ? '<div class="field"><label class="field-lbl">固定候选日期（日历多选，可跨月）</label>'+
+        calendarHtml()+
+        '<p class="hint">点日期即加入、再点取消；所选日期按上方勾选的时辰展开。</p></div>'
     : '<div class="field"><label class="field-lbl">固定候选时段（可跨不同天）</label>'+
         '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
           '<input class="input" type="date" id="c-date" value="'+(validDate(S.candDate)?S.candDate:(validDate(S.date)?S.date:todayStr()))+'" onchange="setCandDate(this.value)" style="flex:1;min-width:130px;">'+
