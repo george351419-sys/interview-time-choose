@@ -271,5 +271,43 @@ var _pj=sb.fourPillars(sb.slotMoment(2027,6,1,23,120,8,0)+30*60000,120,8);
 var _pn=sb.fourPillars(sb.slotMoment(2027,6,2,0,120,8,0)+30*60000,120,8);
 chk(_pj.day===_pn.day, "子时换日：6/1 23:30 与 6/2 00:30 同日柱（23:00 已换日）");
 
+/* 28) 纳音层实测：2027-06-01 月柱乙巳（覆灯火·火），来龙土 → 火生土为扶；索引与关系都要对 */
+var _drN=sb.dayRules("grave","2027-06-01",120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬"});
+chk(_drN.mIdx===41 && sb.nayinWx(_drN.mIdx)==="火", "月柱纳音索引正确（乙巳＝覆灯火·火，序 41）");
+setup({deed:"安葬",sitMount:"子",longDir:"东北"});
+var _gN=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
+chk(/月柱纳音·扶/.test(_gN.Ltxt), "补龙月柱纳音参与判定（火生土为扶，不再因索引 -1 静默丢失）");
+
+/* 29) 立碑改向：向首临年三煞方要判到（2028 戊申年三煞在巳午未/南，子山向午） */
+setup({deed:"立碑",steleType:"改向",sitMount:"子"});
+var _drF=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向"});
+chk((_drF.bad||[]).some(function(x){return /碑向临年三煞方/.test(x);}), "立碑改向：向首临年三煞方命中");
+chk((_drF.items||[]).every(function(it){ return !/碑向/.test(it.label) || it.level==="B"; }), "改向向首只作重扣（B），不判全天不可用");
+
+/* 30) 取土方位不得跨事项残留：动土填过「东」，切到安葬后不再参与判定 */
+setup({deed:"动土",sitMount:"子",workDir:"东"});
+var _hitAny=false;
+for(var wk=0;wk<60 && !_hitAny;wk++){
+  var _d7=new Date(Date.UTC(2027,0,1+wk));
+  var _r7=sb.evalDay(_d7.toISOString().slice(0,10),120,true)[0];
+  if(_r7 && /取土/.test(JSON.stringify(_r7.dayRule&&_r7.dayRule.bad))) _hitAny=true;
+}
+setup({deed:"安葬",sitMount:"子",workDir:"东"});   /* stage 未选，deed 已切到安葬 */
+var _leak=false;
+for(var wk2=0;wk2<60;wk2++){
+  var _d8=new Date(Date.UTC(2027,0,1+wk2));
+  var _r8=sb.evalDay(_d8.toISOString().slice(0,10),120,true)[0];
+  if(_r8 && /取土/.test(JSON.stringify(_r8.dayRule&&_r8.dayRule.bad))) _leak=true;
+}
+chk(_leak===false, "切到安葬后不再带入取土方位（避免隐藏扣分）");
+
+/* 31) 立碑「换碑/修碑/改向」涉开挖，取土方位可用；「新碑」不出现该输入 */
+setup({deed:"立碑",steleType:"新碑"});
+sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
+chk(!/data-workdir/.test(VIEW.innerHTML), "立碑·新碑不出现取土方位输入");
+setup({deed:"立碑",steleType:"换碑"});
+sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
+chk(/data-workdir/.test(VIEW.innerHTML), "立碑·换碑出现取土方位输入（涉拆除开挖）");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);

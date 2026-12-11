@@ -1825,7 +1825,7 @@ function dayRules(scene, dateStr, lon, opts){
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked, hardCount:hardCount,
     bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
-    yIdx: p.yIdx, mIdx: gzIndex(p.mGan, p.mZhi), yGan: p.yIdx%10,
+    yIdx: p.yIdx, mIdx: gzIndexOf(p.mGan, p.mZhi), yGan: p.yIdx%10,
     clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
   };
 }
