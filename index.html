@@ -330,18 +330,22 @@ function slotMoment(y, m, d, midHour, lon, tz) {
 
 /* 择日年支（太岁/三煞/五黄/岁破用）：可独立于八字年柱。
    mode="lichun"（八字派，立春换年）| "dongzhi"（择日派，冬至换年） */
-function dzeYearIndex(ms, mode) {
+function dzeYearCalendar(ms, mode, tz) {
+  tz = (tz == null ? 8 : tz);
   var jdNow = ms / 86400000 + 2440587.5;
-  var d = new Date(ms + 8 * 3600 * 1000);
+  var d = new Date(ms + tz * 3600 * 1000);
   var Y = d.getUTCFullYear();
   if (mode === "dongzhi") {
     var dz = findTermJD(Y, 270);                 /* 当年冬至（在年末） */
-    var yDZ = (jdNow >= dz) ? Y + 1 : Y;         /* 冬至起为下一岁首 → 年份加一 */
-    return ((yDZ - 4) % 60 + 60) % 60;
+    return (jdNow >= dz) ? Y + 1 : Y;            /* 冬至起为下一岁首 → 年份加一 */
   }
   var lc = findTermJD(Y, 315);
-  var yForGZ2 = (jdNow < lc) ? Y - 1 : Y;
-  return ((yForGZ2 - 4) % 60 + 60) % 60;
+  return (jdNow < lc) ? Y - 1 : Y;
+}
+/* 择日年干支索引（0=甲子）：太岁/三煞/岁破/五黄统一走此口径，避免同一页面混用两套年 */
+function dzeYearIndex(ms, mode, tz) {
+  var y = dzeYearCalendar(ms, mode, tz);
+  return ((y - 4) % 60 + 60) % 60;
 }
 
 /* ---------- 二十八宿值日（民俗参考，通书歌诀口径） ----------
@@ -1787,8 +1791,8 @@ function dayRules(scene, dateStr, lon, opts){
       if(isXiu) hard((scene==="grave"?"朝向":"大门朝向")+"太岁方（今年太岁在"+ZHI[yearZ]+"）","taisui_face");
       else soft("大门朝向太岁方（今年太岁在"+ZHI[yearZ]+"；"+act+"作提示，择日迎入可避）","taisui_face");
     }
-    /* 五黄与太岁同以立春换年：立春前仍按上一公历年飞泊 */
-    var fy = (p.jdNow < findTermJD(y,315)) ? y-1 : y;
+    /* 五黄与太岁同口径换年：选立春派按立春、选冬至派按冬至，避免同页出现两套「年」 */
+    var fy = dzeYearCalendar(ms, opts.yearMode, opts.tz);
     var five=_fiveYellowZhi(fy);
     if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })) soft("坐山临流年五黄方（参考，宜静不宜动）");
     /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌 */
@@ -2049,10 +2053,16 @@ var DIRS = ["北","东北","东","东南","南","西南","西","西北"];
 /* 入宅 / 嫁娶参与择日的主事生肖 */
 function rulePersons(){
   if (S.scene==="house"){
-    var spz = ((S.members||[])[0]||{}).zhi;
-    return [S.hostZhi!==""?+S.hostZhi:null, (spz!==""&&spz!=null)?+spz:null]
-      .concat((S.childZhi||[]).map(Number), S.familyZhi.map(Number))
-      .filter(function(x){ return x!=null && !isNaN(x); });
+    var list = [];
+    /* 户主：优先取手填生肖；只填了生日时用其年支（否则「日冲户主」会被漏判） */
+    var hz = S.hostZhi!=="" ? +S.hostZhi : (S._gprof ? S._gprof.pillars.yIdx%12 : null);
+    if (hz!=null && !isNaN(hz)) list.push(hz);
+    /* 配偶：生肖或生日年支，二者取其一（口径同 genPersonScore） */
+    var sp = (typeof memberProfile==="function") ? memberProfile((S.members||[])[0]) : null;
+    if (sp && sp.z!=null && !isNaN(sp.z)) list.push(sp.z);
+    list = list.concat((S.childZhi||[]).map(Number), S.familyZhi.map(Number));
+    /* 去重：同一生肖只判一次，避免重复计「日冲本命」 */
+    return list.filter(function(x, i){ return x!=null && !isNaN(x) && list.indexOf(x)===i; });
   }
   if (S.scene==="bridal") return [S.brideZhi!==""?+S.brideZhi:null, S.groomZhi!==""?+S.groomZhi:null].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
   if (S.scene==="grave") return S.mournerZhi.map(Number).filter(function(x){ return x!=null && !isNaN(x); });
@@ -2314,19 +2324,29 @@ function generalDayScore(dr){
   if (!dr) return null;
   var B = GEN_JIAN_B[dr.jian.name]||0;
   var by = banYiExtras(dr);                     /* 般移专用宜忌（卷十一） */
+  var F = 0;                                    /* 凶神直扣累计（含二十八宿软提示） */
   var G = 10;                                   /* 无吉神基础分，命中分组累加，封顶25 */
   dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g]; });
   by.good.forEach(function(g){ if (BANYI_GOOD_W[g]) G += BANYI_GOOD_W[g]; });
+  /* 二十八宿（民俗参考，opt-in）：吉宿 +6 计入吉神项，凶宿 −6 计入直扣，口径与文案一致 */
+  var xiuPenalty = 0;
+  (dr.items||[]).forEach(function(it){
+    if (it.id!=="xiu") return;
+    if (it.level==="G") G += 6;
+    else if (it.level==="B") xiuPenalty = 6;
+  });
   G = Math.min(25, G);
+  if (xiuPenalty) F += xiuPenalty;
   var H = (S.sitDir||S.sitMount) ? 21 : 17.5;   /* 坐向基数21，扶山辅助升至25；未填中性17.5 */
   var dayWX = dr.dayGan!=null ? GAN_WX[GAN[dr.dayGan]] : null;
   var fs = fuShanAdj(dayWX, sitWuxing());       /* 扶山/克山五行辅助调整（降权） */
   H += fs.adj;
-  var F = 0, badDet = [], byBlocked = false;    /* 凶神直接扣减，按severity分级；逐条留痕供展示 */
+  var badDet = [], byBlocked = false;           /* 凶神直接扣减，按severity分级；逐条留痕供展示 */
   /* v6：以 dr.items 的规则 ID 去重后计分（同一规则多来源命中只算一次），A＝硬忌、B＝宜慎 */
   if (dr.items && dr.items.length){
     dr.items.forEach(function(it){
       if (it.level!=="A" && it.level!=="B") return;      /* 吉神与般移忌神分别在 G / by.bad 计 */
+      if (it.id === "xiu") return;                        /* 二十八宿已单独 ±6，不再按通用软忌计 */
       if (it.id && it.id.indexOf("banyi_")===0) return;
       var hard = it.level==="A", label = it.label;
       if (/坐山|朝向|大门/.test(label)){
@@ -3440,7 +3460,8 @@ function vResult(){
     return '<div class="card read">'+
       '<div class="read-t"><b>'+lbl+'　'+r.slot.name+' '+r.slot.t+'</b>'+dt+'<span>'+r.score+' 分</span></div>'+
       (pillars ? '<div class="read-pillars">'+pillars+'</div>' : '')+
-      '<div class="read-head">'+sceneHeadline(r)+(r.dayRule?'<div class="w-line" style="margin-top:4px;">'+dayRuleHtml(r.dayRule)+'</div>':'')+'</div>'+
+      '<div class="read-head">'+sceneHeadline(r)+(r.dayRule?'<div class="w-line" style="margin-top:4px;">'+dayRuleHtml(r.dayRule)+'</div>':'')+
+        (r.conv!=null?'<div class="w-line" style="margin-top:2px;color:var(--ink3);">实用便利 '+r.conv+'/10（到场是否方便，不计入吉凶分）</div>':'')+'</div>'+
       readLines+
       '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>这一格怎么用</span><span>▾</span></div><div class="fold-body">'+deepBlock(r)+'</div></div>'+
       '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>分是怎么打的</span><span>▾</span></div><div class="fold-body">'+

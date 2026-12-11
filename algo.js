@@ -151,18 +151,22 @@ function slotMoment(y, m, d, midHour, lon, tz) {
 
 /* 择日年支（太岁/三煞/五黄/岁破用）：可独立于八字年柱。
    mode="lichun"（八字派，立春换年）| "dongzhi"（择日派，冬至换年） */
-function dzeYearIndex(ms, mode) {
+function dzeYearCalendar(ms, mode, tz) {
+  tz = (tz == null ? 8 : tz);
   var jdNow = ms / 86400000 + 2440587.5;
-  var d = new Date(ms + 8 * 3600 * 1000);
+  var d = new Date(ms + tz * 3600 * 1000);
   var Y = d.getUTCFullYear();
   if (mode === "dongzhi") {
     var dz = findTermJD(Y, 270);                 /* 当年冬至（在年末） */
-    var yDZ = (jdNow >= dz) ? Y + 1 : Y;         /* 冬至起为下一岁首 → 年份加一 */
-    return ((yDZ - 4) % 60 + 60) % 60;
+    return (jdNow >= dz) ? Y + 1 : Y;            /* 冬至起为下一岁首 → 年份加一 */
   }
   var lc = findTermJD(Y, 315);
-  var yForGZ2 = (jdNow < lc) ? Y - 1 : Y;
-  return ((yForGZ2 - 4) % 60 + 60) % 60;
+  return (jdNow < lc) ? Y - 1 : Y;
+}
+/* 择日年干支索引（0=甲子）：太岁/三煞/岁破/五黄统一走此口径，避免同一页面混用两套年 */
+function dzeYearIndex(ms, mode, tz) {
+  var y = dzeYearCalendar(ms, mode, tz);
+  return ((y - 4) % 60 + 60) % 60;
 }
 
 /* ---------- 二十八宿值日（民俗参考，通书歌诀口径） ----------
@@ -1608,8 +1612,8 @@ function dayRules(scene, dateStr, lon, opts){
       if(isXiu) hard((scene==="grave"?"朝向":"大门朝向")+"太岁方（今年太岁在"+ZHI[yearZ]+"）","taisui_face");
       else soft("大门朝向太岁方（今年太岁在"+ZHI[yearZ]+"；"+act+"作提示，择日迎入可避）","taisui_face");
     }
-    /* 五黄与太岁同以立春换年：立春前仍按上一公历年飞泊 */
-    var fy = (p.jdNow < findTermJD(y,315)) ? y-1 : y;
+    /* 五黄与太岁同口径换年：选立春派按立春、选冬至派按冬至，避免同页出现两套「年」 */
+    var fy = dzeYearCalendar(ms, opts.yearMode, opts.tz);
     var five=_fiveYellowZhi(fy);
     if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })) soft("坐山临流年五黄方（参考，宜静不宜动）");
     /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌 */
@@ -1689,5 +1693,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, xiuOf, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
 }
