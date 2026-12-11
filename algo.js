@@ -1536,7 +1536,9 @@ function dayRules(scene, dateStr, lon, opts){
      故降为提示（B 级软忌）；硬忌只留月破、岁破、四离四绝。
      周堂依《协纪辨方书》卷三十五按语「遇翁姑夫妇则凶，殊为非理……第勿拘忌可耳」，
      默认不设硬忌；仅在 opts.ztStrict（民俗严格周堂）下才把值夫/妇作硬忌。 */
-  function minorHard(label,id){ if(opts.softMarryMinor && scene==="bridal") soft(label,id); else hard(label,id); }
+  /* 十恶大败／红沙／杨公忌／三娘煞属「百事」泛忌或民俗，协纪不作嫁娶、造葬的绝对不可用；
+     嫁娶一般法与阴宅一般法一律降为 B 级软忌，仅奇门旧口径仍按硬忌（保持已上线结果不变）。 */
+  function minorHard(label,id){ if((opts.softMarryMinor && scene==="bridal") || (opts.graveGeneral && scene==="grave")) soft(label,id); else hard(label,id); }
 
   /* 1) 冲本命（主事人 / 新人 / 父母） */
   var persons=opts.persons||[];
@@ -1677,7 +1679,7 @@ function dayRules(scene, dateStr, lon, opts){
     /* 事项分级：修造＝真动土，三煞/岁破为硬忌；入宅/安床＝迁入布置，非破土，降为民俗提示。
        古籍原意「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言，入宅不宜按动土论硬忌。 */
     var act = opts.houseAct || "入宅";
-    var isXiu = (scene==="grave") || (scene==="house" && act==="修造");
+    var isXiu = (scene==="grave" && !(opts.graveGeneral && opts.matter==="入殓")) || (scene==="house" && act==="修造");
     if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
       if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"）","sansha");
       else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
@@ -1700,15 +1702,36 @@ function dayRules(scene, dateStr, lon, opts){
 
     /* 阴宅坐山专项：八煞、劫煞 */
     if(scene==="grave"){
-      if(opts.sitMount && BASHA_ZHI[opts.sitMount]!=null && dayZ===BASHA_ZHI[opts.sitMount])
-        hard("坐山犯八煞（"+opts.sitMount+"山忌"+ZHI[BASHA_ZHI[opts.sitMount]]+"日）");
+      /* 八煞 / 劫煞：山家重忌，但非《协纪》绝对不可用条；一般法按 P2 重扣（B 级），奇门口径维持硬忌 */
+      if(opts.sitMount && BASHA_ZHI[opts.sitMount]!=null && dayZ===BASHA_ZHI[opts.sitMount]){
+        if(opts.graveGeneral) soft("坐山犯八煞（"+opts.sitMount+"山忌"+ZHI[BASHA_ZHI[opts.sitMount]]+"日，重忌）","basha");
+        else hard("坐山犯八煞（"+opts.sitMount+"山忌"+ZHI[BASHA_ZHI[opts.sitMount]]+"日）");
+      }
       var js=_jieshaZhi(sitZ);
-      if(js!=null && dayZ===js) hard("坐山犯劫煞（忌"+ZHI[js]+"日）");
+      if(js!=null && dayZ===js){
+        if(opts.graveGeneral) soft("坐山犯劫煞（忌"+ZHI[js]+"日，重忌）","jiesha");
+        else hard("坐山犯劫煞（忌"+ZHI[js]+"日）");
+      }
 
       /* 鸣吠日 / 鸣吠对日（入殓吉时与安葬不同源，不套此表） */
-      if(opts.deed!=="入殓"){
+      if(opts.deed!=="入殓" && !(opts.graveGeneral && opts.matter==="立碑")){
         if(MINGFEI_RI.indexOf(dayGZname)>=0) good_("鸣吠日（安葬大吉）");
         else if(MINGFEI_DUI.indexOf(dayGZname)>=0) good_("鸣吠对日（破土/启攒吉）");
+      }
+      /* 四忌 / 四穷：四时忌干临子日、四时穷干临亥日。协纪归入安葬专忌，一般法按 P1 硬忌处理；
+         奇门旧口径维持软提示，避免改变已上线阴宅结果 */
+      var _si = _seasonIdx(monthZ);
+      if(SIJI_GAN[_si]===dayGan && dayZ===0){
+        if(opts.graveGeneral && opts.matter==="安葬") hard("四忌日（"+_seasonName(_si)+"月忌"+GAN[dayGan]+"子日，安葬专忌）","siji");
+        else soft("四忌日（"+_seasonName(_si)+"月忌"+GAN[dayGan]+"子日）","siji");
+      }
+      if(SIQIONG_GAN[_si]===dayGan && dayZ===11){
+        if(opts.graveGeneral && opts.matter==="安葬") hard("四穷日（"+_seasonName(_si)+"月忌"+GAN[dayGan]+"亥日，安葬专忌）","siqiong");
+        else soft("四穷日（"+_seasonName(_si)+"月忌"+GAN[dayGan]+"亥日）","siqiong");
+      }
+      /* 破土 / 动土：月建、土府为动土所忌（P2 扣分），启攒同破土口径 */
+      if(opts.graveGeneral && (opts.matter==="破土"||opts.matter==="动土"||opts.matter==="迁坟")){
+        if(dayZ===monthZ) soft("建日动土（月建当值，宜慎）","tufu_jian");
       }
       /* 阴府太岁：坐山所忌合化对，年/月/日三干同见两干为犯化气全（单干有制，作软提示） */
       if(opts.sitMount && YINFU_PAIR[opts.sitMount]){
