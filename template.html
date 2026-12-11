@@ -672,7 +672,7 @@ var BANYI_GOOD_W = {"天愿":8,"月恩":5,"四相":5,"时德":5,"民日":4,"驿�
    宜：天德/月德/天德合/月德合/天赦（dayRules 已计）、天愿、不将、三合、六合、天喜（已计）。
    忌：月破（硬忌已计）、平/收/闭（建除计）、劫煞/灾煞/月煞/月刑/月厌/厌对/大时/天吏/四废/四穷/四忌/五墓/往亡/八专/亥日。
    与般移（入宅）层互不挪用：般移的月恩/四相/时德/民日/驿马/归忌/月三煞口径不同，不混用。 */
-var MAR_GOOD_W = { "天愿":8, "不将日（嫁娶阴阳相配）":8 };
+var MAR_GOOD_W = { "天愿":8 };
 function marryExtras(dr){
   var mz=dr.monthZhi, dz=dr.dayZhi, gz=dr.dayGZ;
   var good=[], bad=[];
@@ -785,6 +785,7 @@ function brideDayScore(dr){
      避免同一规则在两个维度重复计分，也让两个维度各自有区分度 */
   var G = 10;
   dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g]; });
+  by.good.forEach(function(g){ if (MAR_GOOD_W[g]) G += MAR_GOOD_W[g]; });
   G = Math.min(25, G);
 
   /* M 婚嫁专用（25）：不将 4 ／ 大利月 4·小利月 2 ／ 周堂吉位 2 ／ 日与新人年支 六合 2·三合 1；
