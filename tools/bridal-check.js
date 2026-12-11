@@ -53,15 +53,15 @@ if(ds){
   chk(!!dh && dh.items.some(x=>/日冲属子本命/.test(x.label)&&x.level==="A"), "入宅户主冲日仍按硬忌（未被误降级）");
 }
 
-/* 4) 平/收在嫁娶一般法为提示 */
-let found=false;
+/* 4) 平/收/闭：建除吉凶由 B 维建除分承担（0 分），不再在 F 维重复出 B 级扣分项 */
+let doublePenalty=false;
 for(let i=1;i<=31;i++){
   const t="2027-07-"+String(i).padStart(2,"0");
   setup({});
   const dr=dayRule(t,{});
-  if(dr.items.some(x=>/(平日|收日)/.test(x.label))){ found = dr.items.some(x=>/(平日|收日)/.test(x.label)&&x.level==="B"); if(found) break; }
+  if(dr.items.some(x=>/(平日|收日|闭日)/.test(x.label)&&x.level==="B")){ doublePenalty=true; break; }
 }
-chk(found, "嫁娶一般法把平/收列为 B 级提示");
+chk(!doublePenalty, "嫁娶一般法平/收/闭不在 F 维重复扣分");
 
 /* 5) 周堂起例：大月初一夫、小月初一妇 */
 {
@@ -76,6 +76,28 @@ chk(found, "嫁娶一般法把平/收列为 B 级提示");
   }
   chk(big===0, "周堂大月初一值夫（顺行）");
   chk(small===1, "周堂小月初一值妇（逆行）");
+}
+
+/* 5b) 周堂默认协纪口径：值夫/妇不设硬忌；严格周堂开关下才列为硬忌 */
+{
+  setup({}); S.ztStrict=false;
+  let ztDay=null;
+  for(let i=1;i<=28;i++){
+    const t="2027-07-"+String(i).padStart(2,"0");
+    sb._dayCache={};
+    const dr=sb.sceneRuleDay(t,120);
+    if(dr.items.some(x=>/周堂值[夫妇]/.test(x.label))){ ztDay=t; break; }
+  }
+  chk(!!ztDay, "抽样到周堂值夫/妇的日子");
+  if(ztDay){
+    sb._dayCache={};
+    let d1=sb.sceneRuleDay(ztDay,120);
+    chk(!d1.blocked && !d1.items.some(x=>/周堂值[夫妇]/.test(x.label)&&x.level==="A"), "默认周堂值夫妇不硬忌");
+    S.ztStrict=true; sb._dayCache={};
+    let d2=sb.sceneRuleDay(ztDay,120);
+    chk(d2.blocked && d2.items.some(x=>/周堂值[夫妇]/.test(x.label)&&x.level==="A"), "严格周堂下值夫妇为硬忌");
+    S.ztStrict=false;
+  }
 }
 
 /* 6) M 维：不将/大利月进婚嫁专用，且 G 维不重复计 */
@@ -131,9 +153,9 @@ chk(/wenguAlive\\\\?":false/.test(dump), "记录留存含翁姑状态");
   chk((VIEW.innerHTML.match(/id="f-tz"/g)||[]).length===1, "入宅页时区未被移除且不重复");
 }
 
-/* 9) 分档线：一般法 47/60，奇门 58/75 */
+/* 9) 分档线：一般法 46/60，奇门 58/75 */
 S.scene="bridal"; S.method="general"; sb.setCut();
-chk(sb.T_MID===47&&sb.T_HI===60, "嫁娶一般法分档 47/60");
+chk(sb.T_MID===46&&sb.T_HI===60, "嫁娶一般法分档 46/60");
 S.method="qimen"; sb.setCut();
 chk(sb.T_MID===58&&sb.T_HI===75, "嫁娶奇门分档 58/75");
 

@@ -1533,7 +1533,9 @@ function dayRules(scene, dateStr, lon, opts){
   function soft(label,id){ bad.push(label); adj-=6; notes.push("慎："+label); addItem(id||label,label,"B",-6); }
   function good_(label,id){ good.push(label); adj+=6; notes.push("吉："+label); addItem(id||label,label,"G",6); }
   /* 嫁娶一般法：三娘煞/十恶大败/红沙/杨公忌属民俗或「百事」泛忌，协纪并不作嫁娶硬性不可用，
-     故降为提示（−6）；硬忌只留月破、岁破、四离四绝、冲新人本命、周堂值夫妇。 */
+     故降为提示（B 级软忌）；硬忌只留月破、岁破、四离四绝。
+     周堂依《协纪辨方书》卷三十五按语「遇翁姑夫妇则凶，殊为非理……第勿拘忌可耳」，
+     默认不设硬忌；仅在 opts.ztStrict（民俗严格周堂）下才把值夫/妇作硬忌。 */
   function minorHard(label,id){ if(opts.softMarryMinor && scene==="bridal") soft(label,id); else hard(label,id); }
 
   /* 1) 冲本命（主事人 / 新人 / 父母） */
@@ -1556,9 +1558,10 @@ function dayRules(scene, dateStr, lon, opts){
 
   /* 3) 建星 */
   /* 建星「破」即月破（日支冲月令），上文已按硬忌计，不重复扣分 */
-  if(jian.bad && jian.name!=="破") soft(jian.name+"日");
+  /* 建除吉凶由 B 维建除分承担（平/收/闭 已计 0 分），不再在 F 维重复软扣；
+     「破」即月破，已按硬忌计。嫁娶场景不再另出平/收/闭的 B 级扣分项。 */
+  if(jian.bad && jian.name!=="破" && scene!=="bridal") soft(jian.name+"日","jian_"+jian.name);
   else if(jian.ji) good_(jian.name+"日");
-  else if(scene==="bridal" && (jian.name==="平"||jian.name==="收")) soft(jian.name+"日（嫁娶忌平收）");
 
   /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */
   if(opts.folk !== false){
@@ -1626,7 +1629,7 @@ function dayRules(scene, dateStr, lon, opts){
     if(bride!=null && !isNaN(bride) && CHONG_ZHI[monthZ]===bride) soft("月令冲新娘本命，宜另择月份");
     if(bride!=null && groom!=null && !isNaN(bride) && !isNaN(groom)){
       if(LIUHE[bride]===groom) good_("新人年支六合");
-      else if(_sanhe(bride,groom)) good_("新人年支三合");
+      else if(_sanhe(bride,groom)) good_("新人年支三合局半合");
       else if(CHONG_ZHI[bride]===groom) soft("新人年支六冲（生肖粗层，宜看整局而非单断）");
       else if(LIUHAI[bride]===groom) soft("新人年支相害");
     }
@@ -1641,9 +1644,13 @@ function dayRules(scene, dateStr, lon, opts){
     if(ztIdx!=null){
       var ztName = ZHOUTANG[ztIdx];
       zt = { idx: ztIdx, name: ztName };
-      if(ztName==="夫"||ztName==="妇") hard("嫁娶周堂值"+ztName+"日（周堂忌用）");
+      /* 默认协纪口径：周堂值夫/妇不硬筛（按语谓不必拘忌）；严格周堂开关下才作硬忌 */
+      if(ztName==="夫"||ztName==="妇"){
+        if(opts.ztStrict) hard("嫁娶周堂值"+ztName+"日（民俗严格周堂）","zt_"+ztName);
+        else soft("周堂值"+ztName+"（协纪按语：遇夫妇不必拘忌，民俗参考）","zt_"+ztName);
+      }
       else if((ztName==="翁"||ztName==="姑") && opts.wenguAlive!==false)
-        soft("嫁娶周堂值"+ztName+"日（翁姑在世宜回避，可另择或由长辈避席）");
+        soft("嫁娶周堂值"+ztName+"日（翁姑在世宜回避，可另择或由长辈避席）","zt_"+ztName);
       else if(ztName==="翁"||ztName==="姑") good_("嫁娶周堂值"+ztName+"日（翁姑已不在，不忌）");
       else if(["堂","厨","灶","第"].indexOf(ztName)>=0) good_("嫁娶周堂值"+ztName+"日（周堂可用）");
     }
