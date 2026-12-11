@@ -2601,7 +2601,7 @@ function vInput(){
       '<input class="input" type="date" id="f-date" value="'+S.date+'">'+
       (S.date && S.date < todayStr() ? '<p class="err-tip">这一天已经过去，结果仅作回看对照。</p>' : '')+'</div>'+
     '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期（默认与开始同一天）</label>'+
-      '<input class="input" type="date" id="f-dateEnd" value="'+(S.dateEnd||S.date||todayStr())+'">'+
+      '<input class="input" type="date" id="f-dateEnd" min="'+(S.date||'')+'" value="'+(S.dateEnd||S.date||todayStr())+'">'+
       '<p class="hint">默认与开始同一天；填更晚的日期，就在起止之间每一天 × 勾选时辰跨天混排。</p>'+
       (rangeTooLong() ? '<p class="err-tip">起止超过 60 天，只按前 60 天计算。缩窄范围或改用「对方给固定时段」。</p>' : '')+'</div>'+
     '<div class="field"><label class="field-lbl">每天参与排序的时辰</label>'+
@@ -3111,9 +3111,20 @@ function _emitCard(cv){
 /* ===================== 绑定 ===================== */
 function bind(){
   var d = document.getElementById("f-date");
-  if (d) d.onchange = function(e){ S.date = e.target.value; S.candDate = e.target.value; _dayCache = {}; render(true); };
+  if (d) d.onchange = function(e){
+    S.date = e.target.value;
+    S.candDate = e.target.value;
+    /* 开始日期变更后，结束日期为空或早于开始时，默认与开始同一天；晚于开始则保留 */
+    if (!validDate(S.dateEnd) || S.dateEnd < S.date) S.dateEnd = S.date;
+    _dayCache = {}; render(true);
+  };
   var dEnd = document.getElementById("f-dateEnd");
-  if (dEnd) dEnd.onchange = function(e){ S.dateEnd = e.target.value; _dayCache = {}; render(true); };
+  if (dEnd) dEnd.onchange = function(e){
+    var v = e.target.value;
+    /* 结束日期不能早于开始日期：早于开始则回退为开始日期 */
+    if (!validDate(v) || (validDate(S.date) && v < S.date)) v = S.date;
+    S.dateEnd = v; _dayCache = {}; render(true);
+  };
   var c = document.getElementById("f-city");
   if (c) c.onchange = function(e){ S.city = e.target.value; S.lon = cityLon(S.city); _dayCache = {}; render(true); };
   var pd = document.getElementById("p-date");
@@ -3281,7 +3292,9 @@ function delRecord(id){
 function restoreRecord(id){
   var r = loadRecords().filter(function(x){ return x.id === id; })[0];
   if (!r) return;
-  S.date = normDate(r.date, ""); S.dateEnd = validDate(r.dateEnd) ? r.dateEnd : ""; S.cands = (r.cands || []).filter(function(c){ return c && validDate(c.date) && c.zhi>=0 && c.zhi<=11; });
+  S.date = normDate(r.date, ""); S.dateEnd = validDate(r.dateEnd) ? r.dateEnd : "";
+  if (!validDate(S.dateEnd) || S.dateEnd < S.date) S.dateEnd = S.date;
+  S.cands = (r.cands || []).filter(function(c){ return c && validDate(c.date) && c.zhi>=0 && c.zhi<=11; });
   S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form || "remote";
   S.role = r.role || "lead"; S.job = r.job || "mgr"; S.topic = r.topic || "cap"; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
   S.candDate = validDate(S.date) ? S.date : ""; S._prof = null;
