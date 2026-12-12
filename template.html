@@ -2122,10 +2122,10 @@ function vInput(){
       '<div class="field"><label class="field-lbl">子女属相（可多选；整档合计 20 分，档内均分）</label><div class="chips">'+zodiacChips(S.childZhi||[],"zc")+'</div></div>'+
       '<div class="field"><label class="field-lbl">其他同住人属相（可多选；整档合计 10 分）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div>'+
         '<p class="hint">全家匹配按固定角色权重：户主 40＋配偶 30＋子女 20＋其他 10。未填生辰的角色不按中性值计入（不凭空作保），而是剔除后对已填者重归一化；有生日的成员并计「年支 45%＋日支 25%＋喜用 30%」。</p></div>'+
-      '<div class="field"><label class="field-lbl">二十四山坐山（可选；填了则八方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+      '<div class="field"><label class="field-lbl">二十四山坐山（更精准；填了则下方粗方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
       (S.sitMount
-        ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，房屋坐向（八方位）无需再填</div></div>'
-        : '<div class="field"><label class="field-lbl">房屋坐向（八方位，可选；用于查三煞/太岁/五黄）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>');
+        ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，八方位粗坐向无需再填</div></div>'
+        : '<div class="field"><label class="field-lbl">坐山粗方位（八方位，可选；用于查三煞/太岁/五黄，精度低于二十四山）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>');
   } else if (S.scene==="bridal") {
     extraBody =
       '<div class="field"><label class="field-lbl">新娘（择月以新娘为主）</label>'+
@@ -2174,10 +2174,10 @@ function vInput(){
         ? '<div class="field"><label class="field-lbl">墓地方位（本事项不参）</label><p class="hint">入殓属丧仪，不涉墓地坐向与来龙，坐向／来龙／分金不参与计算（补龙、扶山权重为 0），故此处不设输入；切到安葬、动土、立碑等事项后会自动出现。</p></div>'
         : ('<div class="field"><label class="field-lbl">来龙方位（可选，按现场罗经格定入首龙所在方位；程序自动转五行，判扶龙/泄龙/克龙）</label><select class="input" id="f-longdir"><option value="" '+(S.longDir===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+DIRS.map(function(x){ var wx=dirWx(x); return '<option value="'+x+'"'+(S.longDir===x?" selected":"")+'>'+x+'（'+wx+'）</option>'; }).join("")+'</select></div>'+
           '<div class="field"><label class="field-lbl">分金 / 透地龙干支（可选，罗经格定；取六十甲子纳音与来龙同参扶泄）</label><select class="input" id="f-fenjin"><option value="" '+(S.fenjin===""?"selected":"")+'>不填</option>'+GZ60.map(function(g){ return '<option value="'+g+'"'+(S.fenjin===g?" selected":"")+'>'+g+'</option>'; }).join("")+'</select></div>'+
-          '<div class="field"><label class="field-lbl">二十四山坐山（可选；填了则八方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+          '<div class="field"><label class="field-lbl">二十四山坐山（更精准；填了则下方粗方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
           (S.sitMount
-            ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，墓穴坐向（八方位）无需再填</div></div>'
-            : '<div class="field"><label class="field-lbl">墓穴坐向（八方位，可选；用于查三煞/太岁/五黄/八煞/劫煞）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>')+
+            ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，八方位粗坐向无需再填</div></div>'
+            : '<div class="field"><label class="field-lbl">坐山粗方位（八方位，可选；用于查三煞/太岁/五黄/八煞/劫煞，精度低于二十四山）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>')+
           '<p class="hint">输入精度边界：只填「八方位」时按方位粗判（三煞/岁破/五黄/八煞/劫煞按方位归支），不等于已定二十四山；填到二十四山才做山家判断；坐度、分金、入首龙实测度数属专业层，本工具只用其干支纳音，不代替罗经定盘。</p>'+
           (_workDirOn()
             ? '<div class="field"><label class="field-lbl">实际施工／取土方位（可选，按现场挖掘、取土所在方位填；查三煞方、岁破方）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.workDir===x?'on':'')+'" data-workdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.workDir===''?'on':'')+'" data-workdir="">不填</div></div></div>'
