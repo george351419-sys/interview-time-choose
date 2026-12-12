@@ -3987,7 +3987,7 @@ function calcBlock(r){
     } else {
       out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
     }
-    out += line('备注：'+(g.isOpen?'固定角色权重——店主 40＋合伙人 30，家人（子女/其他同住）不参；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化；单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%），喜用对照当日日干五行。':'固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。'+(g.isMove ? '搬家只按各角色生肖年支与时日地支冲合，不并计日支宫位与喜用。' : '单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）；喜用对照当日日干五行。')));
+    out += line('备注：'+(g.isOpen?'固定角色权重——店主 40＋合伙人 30，家人（子女/其他同住）不参；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化；单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%），喜用对照当日日干五行。':'固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。'+(g.isMove ? '搬家只按各角色生肖年支与时日地支冲合，不并计日支宫位与喜用。' : '单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）；喜用对照当日日干五行。'))+(g.isMove?'':' 年支/日支与当日日支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相破 0.45、相害 0.4、相刑 0.35、相冲 0、其余 0.7；喜用对照当日日干五行——正临喜用 1、生助喜用 0.75、泄喜用 0.35、克喜用 0、被喜用克/无涉 0.5。'));
     /* 4）坐向 */
     out += '<div class="cf"><b>4）坐向'+(g.isMove||g.isOpen?'（参考项，不计入总分）':' '+g.H+'/25')+'</b></div>';
     var _sitW = (g.sitBad||[]).reduce(function(a,b){ return a+b.w; },0);
@@ -4039,15 +4039,34 @@ function calcBlock(r){
     out += line('备注：时辰地支与各家人年支比对，未填生辰不计入；合冲刑害破口径与日课家人适配一致。');
     /* 5）奇门遁甲评分（仅综合法）：沿用奇门择时法盘面，展开主事/对照宫六因子，便于追溯 T5 来源 */
     if (isHouseBlend() && r.detail){
+      var c = r.calc, d = r.detail;
       var _qRaw = t.qRaw!=null ? t.qRaw : 62;
+      var _uDrop = d.use ? d.use.drop : null;
+      var _dropLab = _uDrop==="神助" ? '神助（神即用神）' : (_uDrop==="人和" ? '人和（门即用神）' : '无（干不落项）');
       out += '<div class="cf"><b>5）奇门遁甲评分 '+t.T5+'/45</b></div>';
-      out += line('总公式：盘口分 '+_qRaw+'（主事宫 '+r.detail.myPal+' 宫、对照宫 '+r.detail.fuPal+' 宫）→ 归一 ('+_qRaw+' − 30) / (94 − 30) × 45 ＝ '+t.T5+'/45');
-      out += line('奇门盘口：主事宫 '+r.detail.myPal+' 宫（'+factorLine('', r.detail.mine).replace(/^：/,'')+'）；对照宫 '+r.detail.fuPal+' 宫（'+factorLine('', r.detail.other).replace(/^：/,'')+'）。入宅通道不把户主喜用喂给宫位，避免与家人匹配重复计分。');
-      var _uDrop = r.detail.use ? r.detail.use.drop : null;
+      out += line('总公式：盘口分 '+_qRaw+'（主事宫 '+d.myPal+' 宫、对照宫 '+d.fuPal+' 宫）→ 归一 ('+_qRaw+' − 30) / (94 − 30) × 45 ＝ '+t.T5+'/45');
+      out += '<div class="cf-h">第一层：两个宫各自合成</div>';
+      out += line('主事宫（'+d.myPal+'宫）&nbsp; ' + factorSeg(d.mine.f, c.w, null));
+      out += line('＝ '+c.mineTotal+' 分');
+      out += line('对照宫（'+d.fuPal+'宫）&nbsp; ' + factorSeg(d.other.f, c.ow, _uDrop) + ' ＝ '+c.otherTotal+' 分');
+      out += line('其中对照宫取'+useTxt()+'落宫，'+_dropLab+'，该用神项已从对照宫剔除、不计分，余项按原比例归一。');
+      out += '<div class="cf-h">第二层：两宫合成</div>';
+      out += (d.myPal===d.fuPal)
+        ? line('主事与对照同落一宫，直接取该宫 ' + c.mineTotal + ' 分（不再按 0.62／0.38 拆分）')
+        : line('raw = 主事宫 ' + c.mineTotal + ' × 0.62 ＋ 对照宫 ' + c.otherTotal + ' × 0.38 = ' + c.raw);
+      out += '<div class="cf-h">第三层：拉伸到 30–94</div>';
+      out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
+      var _rsem = REL_SEM_G;
+      if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (_rsem[c.relType] ? _rsem[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
+      if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
+      if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
+      if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
+      out += line('＝ 盘口分 <b>' + c.final + ' 分</b>');
       out += '<div class="cf-h">主事宫 · 六因子逐项</div>';
-      factorDetail(r.detail.mine, null).forEach(function(x){ out += x; });
+      factorDetail(d.mine, null).forEach(function(x){ out += x; });
       out += '<div class="cf-h">对照宫 · 六因子逐项</div>';
-      factorDetail(r.detail.other, _uDrop).forEach(function(x){ out += x; });
+      factorDetail(d.other, _uDrop).forEach(function(x){ out += x; });
+      out += line('入宅通道不把户主喜用喂给宫位，避免与家人匹配重复计分。');
     }
     out += line('实用便利分（不进术数分，单列参考）：'+(g.isMove?'辰至午（7–12 点）10、午后（13–18 点）6、傍晚 3':(g.isOpen?'白天（8–18 点）10、傍晚（6–20 点）6、夜间 3':'上午（卯至午）10、午后 6、夜间 3'))+' → 本时辰 <b>'+t.conv+'</b>/10。只表达人好不好到场，与吉凶无关。');
     out += line('时辰硬忌细分：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲家人；':'')+(t.wubu?'五不遇时（时干克日干且同性）；':'')+(t.hourHard?'以上任一命中即压到中档线下沿，不进中档/高优先档。':'无。')+'时辰家人/双方适配（T4）只按生肖年支与时支冲合，不计日支宫位与喜用；'+(g.isMove?'日课层同样只按生肖年支冲合。':'日课层仍并计日支与喜用。'));
