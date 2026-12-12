@@ -994,10 +994,12 @@ function palaceScore(q, p, pal, useWX, w) {
    取到哪一宫，就以那一宫为「对方」，并在计分时剔除该用神自身那一项（坐标不当分数）。 */
 /* 干支序号（甲子=0）→ 旬首六仪：甲子戊、甲戌己、甲申庚、甲午辛、甲辰壬、甲寅癸 */
 function gzIndexOf(gan, zhi) {
+  if (gan == null || zhi == null || gan < 0 || zhi < 0) return -1;
   for (var i = 0; i < 60; i++) { if (i % 10 === gan && i % 12 === zhi) return i; }
-  return 0;
+  return -1;
 }
 function xunInstrument(gzIdx) {
+  if (gzIdx == null || gzIdx < 0) return "戊";
   return ({ 0: "戊", 10: "己", 20: "庚", 30: "辛", 40: "壬", 50: "癸" })[gzIdx - (gzIdx % 10)] || "戊";
 }
 
