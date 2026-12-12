@@ -986,14 +986,13 @@ function graveDayScore(dr){
   var matter = graveMatter();
   var W = GRAVE_MATTER_W[matter] || GRAVE_MATTER_W["安葬"];
   var det = [];
-  /* G 通书事项宜忌：50 基分，吉神 +8/条（封顶 +30），B 级软忌 −6/条（封顶 −36）。
-     A 级只判「资格」（blocked），不再在软评分里重复扣分——同一条规则只承担一种作用。 */
-  var gg = Math.min(30, (dr.good||[]).length*8), gb = 0;
+  /* G 通书事项宜忌：50 基分，吉神 +8/条、B 级软忌 −8/条（对等对冲，均不设条数封顶；
+     仅最终 G 落在 0–100 区间兜底）。A级只判「资格」（blocked），不再在软评分里重复扣分。 */
+  var gg = (dr.good||[]).length*8, gb = 0;
   (dr.items||[]).forEach(function(it){
     if(it.level==="A"){ det.push({label:it.label, hard:true, w:0, level:"A", eligibility:true}); }
-    else if(it.level==="B"){ gb += 6; det.push({label:it.label, hard:false, w:6, level:"B"}); }
+    else if(it.level==="B"){ gb += 8; det.push({label:it.label, hard:false, w:8, level:"B"}); }
   });
-  gb = Math.min(36, gb);
   var G = Math.max(0, Math.min(100, 50 + gg - gb));
   /* L 补龙：年/月/日支 + 日柱纳音 + 分金纳音 同参
      入殓属丧仪、不涉墓葬方位，L/S 权重为 0：即便填了来龙/坐山也不参与，文案要说清是「不参」而不是「未填」 */
@@ -2004,8 +2003,8 @@ function calcBlock(r){
       var _hardDet = (g.badDet||[]).filter(function(b){ return b.eligibility; });
       out += line('得分：50 基分 ＋ 吉神 +'+g.gg+' － B 级软忌 −'+g.gb+' ＝ '+g.G+'/100');
       out += line('吉神命中：'+((g.good&&g.good.length)?g.good.join('、'):'无命中')+'（每条 +8，合计 +'+g.gg+'）。');
-      out += line('软忌命中：'+(_softDet.length?_softDet.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+'（每条 −6，合计 −'+g.gb+'）。');
-      out += line('备注：基分 50 是中性锚点——当天无吉神叠加、也无软忌扣分时，通书层落在 50 分的中性档，不预设吉凶；吉神每条 +8，封顶 +30（约 3~4 条吉神即顶满，避免神煞数量堆砌把通书抬到满分）；B 级软忌每条 −6，封顶 −36（约 6 条即压到下限，避免凶神堆叠把分数压穿 0）。纳入吉神：天德/月德、天德合/月德合、天赦、日天马、日月建六合/三合、建除吉日等；B 级软忌：建除凶日、朔望、鬼月、复日/重日、占方三煞、四废五墓等非全天不可用的重忌。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」），同一条规则只承担一种作用。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
+      out += line('软忌命中：'+(_softDet.length?_softDet.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+'（每条 −8，合计 −'+g.gb+'）。');
+      out += line('备注：基分 50 是中性锚点——当天无吉神叠加、也无软忌扣分时，通书层落在 50 分的中性档，不预设吉凶；吉神与软忌对等对冲，每条均为 8 分（吉神 +8、软忌 −8），条数不设封顶，只在最终 G 上落在 0–100 区间兜底。纳入吉神：天德/月德、天德合/月德合、天赦、日天马、日月建六合/三合、建除吉日等；B 级软忌：建除凶日、朔望、鬼月、复日/重日、占方三煞、四废五墓等非全天不可用的重忌。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」），同一条规则只承担一种作用。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
       /* 2）补龙 */
       if (g.W.L>0){
         out += '<div class="cf"><b>2）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
