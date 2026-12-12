@@ -2393,6 +2393,16 @@ function isBridalAny(){ return isBridalGeneral()||isBridalBlend(); }
 function isGraveGeneral(){ return S.scene==="grave" && S.method==="general"; }
 var GEN_JIAN_B = {"成":20,"开":20,"定":20,"满":12,"除":10,"建":8,"执":6,"危":5,"收":0,"平":0,"破":0,"闭":0};
 var GEN_GOOD_W = {"天德贵人":8,"月德贵人":8,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"天喜临日":4,"日与月建六合":4,"日与月建三合":3};
+/* 阴宅（造葬）吉神分级：天德/月德为至尊百福之神 8；鸣吠为造葬专用大吉 7；天德合/月德合/天赦 6；
+   天马/鸣吠对 5；六合 4；三合 3。建除吉日（成/开/定）表外兜底 5。 */
+var GRAVE_GOOD_W = {"天德贵人":8,"月德贵人":8,"鸣吠日（安葬大吉）":7,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"鸣吠对日（破土/启攒吉）":5,"日与月建六合":4,"日与月建三合":3};
+/* 阴宅 B 级软忌分级：重忌 8（山家真忌：八煞/劫煞/三煞占山占方/冲坐山）；较重 6（复日/重日/大败/红沙/岁破/四忌四穷/动土建日/阴府）；
+   普通 4（朔望/鬼月/父母生日/太岁/五黄/月害厌对等民俗与方位提示）。 */
+function _graveSoftW(label){
+  if (/八煞|劫煞|三煞|冲坐山|犯三煞|占山|占方/.test(label)) return 8;
+  if (/复日|重日|十恶大败|红沙|岁破|四忌|四穷|建日动土|阴府/.test(label)) return 6;
+  return 4;
+}
 /* 地支匹配度：冲0、六合1、三合局半合0.95、同支0.8、六破0.45、相害0.4、三刑0.35、其余0.7。
    注意：两支同属三合局只算「半合」，不论完整三合局成立、不论合化。 */
 function genZhiMatch(dz, z){
@@ -2873,12 +2883,16 @@ function graveDayScore(dr){
   var matter = graveMatter();
   var W = GRAVE_MATTER_W[matter] || GRAVE_MATTER_W["安葬"];
   var det = [];
-  /* G 通书事项宜忌：50 基分，吉神 +8/条、B 级软忌 −8/条（对等对冲，均不设条数封顶；
-     仅最终 G 落在 0–100 区间兜底）。A级只判「资格」（blocked），不再在软评分里重复扣分。 */
-  var gg = (dr.good||[]).length*8, gb = 0;
+  /* G 通书事项宜忌：50 基分；吉神按分级表逐条 +分，B 级软忌按分级逐条 −分，均不设条数封顶，
+     仅最终 G 落在 0–100 区间兜底。A级只判「资格」（blocked），不在软评分里重复扣分。 */
+  var gg = 0, gb = 0, goodDetail = [];
+  (dr.good||[]).forEach(function(gn){
+    var w = GRAVE_GOOD_W[gn]!=null ? GRAVE_GOOD_W[gn] : 5;  /* 建除吉日等表外吉神兜底 5 */
+    gg += w; goodDetail.push({name:gn, w:w});
+  });
   (dr.items||[]).forEach(function(it){
     if(it.level==="A"){ det.push({label:it.label, hard:true, w:0, level:"A", eligibility:true}); }
-    else if(it.level==="B"){ gb += 8; det.push({label:it.label, hard:false, w:8, level:"B"}); }
+    else if(it.level==="B"){ var w=_graveSoftW(it.label); gb += w; det.push({label:it.label, hard:false, w:w, level:"B"}); }
   });
   var G = Math.max(0, Math.min(100, 50 + gg - gb));
   /* L 补龙：年/月/日支 + 日柱纳音 + 分金纳音 同参
@@ -2938,16 +2952,24 @@ function graveDayScore(dr){
      主祭人与其他孝属分开算，不让孝属人数稀释关键冲犯；层面只到「日支—年命支」关系，
      完整八字/纳音相主属专业模式，不在本层冒充。 */
   var im = (dr.immortal!=null) ? dr.immortal : (S.immortalZhi!==""?+S.immortalZhi:null);
-  var mAcc=0, mW=0, mTxt=[];
-  if(im!=null){ var v=genZhiMatch(dr.dayZhi, im)*100; mAcc+=v*0.6; mW+=0.6; mTxt.push("仙命"+ZHI[im]+" "+Math.round(v)); }
+  var mAcc=0, mW=0, mTxt=[], mDetail=[];
+  function _mWho(who, zhi, weight){
+    var rel=zhiRelPair(dr.dayZhi, zhi);
+    var score=Math.round(rel.v*100);
+    mAcc+=score*weight; mW+=weight;
+    mDetail.push({who:who, zhi:ZHI[zhi], rel:rel.label, v:rel.v, score:score, weight:weight});
+    mTxt.push(who+ZHI[zhi]+" "+score);
+  }
+  if(im!=null) _mWho("仙命", im, 0.6);
   var mour=(S.mournerZhi||[]).map(Number).filter(function(n){ return !isNaN(n); });
   if(mour.length){
     var host=mour[0], other=mour.slice(1);
-    var hV=genZhiMatch(dr.dayZhi, host)*100;
-    mAcc+=hV*0.25; mW+=0.25; mTxt.push("主祭"+ZHI[host]+" "+Math.round(hV));
+    _mWho("主祭", host, 0.25);
     if(other.length){
-      var av=0; other.forEach(function(z){ av += genZhiMatch(dr.dayZhi,z)*100; }); av=av/other.length;
-      mAcc+=av*0.15; mW+=0.15; mTxt.push("孝属"+other.map(function(z){return ZHI[z];}).join("")+"（均值"+Math.round(av)+"）");
+      var av=0; other.forEach(function(z){ av += zhiRelPair(dr.dayZhi,z).v*100; }); av=av/other.length;
+      mAcc+=av*0.15; mW+=0.15;
+      mDetail.push({who:"孝属", zhi:other.map(function(z){return ZHI[z];}).join(""), rel:"多人均值", score:Math.round(av), weight:0.15});
+      mTxt.push("孝属"+other.map(function(z){return ZHI[z];}).join("")+"（均值"+Math.round(av)+"）");
     }
   }
   var M = mW ? Math.round(mAcc/mW) : null;
@@ -2961,7 +2983,7 @@ function graveDayScore(dr){
   var miss = []; if(L==null && W.L>0) miss.push("来龙方位/五行"); if(Sscore==null && W.S>0) miss.push("坐山坐向"); if(M==null && W.M>0) miss.push("仙命/祭主");
   var coverage = wAll ? Math.min(1, tw/wAll) : 0;
   return { G:G, L:L, S:Sscore, M:M, F:0, total:total, W:W, matter:matter, coverage:coverage, missing:miss,
-    gg:gg, gb:gb,
+    gg:gg, gb:gb, goodDetail:goodDetail, mDetail:mDetail,
     Ltxt:Ltxt, Stxt:Stxt, Mtxt:Mtxt, lim:(L==null?1:0)+(Sscore==null?1:0)+(M==null?1:0),
     badDet:det, blocked:dr.blocked, good:dr.good, dayWX:(dr.dayGan!=null?GAN_WX[GAN[dr.dayGan]]:null) };
 }
@@ -3889,9 +3911,10 @@ function calcBlock(r){
       var _softDet = (g.badDet||[]).filter(function(b){ return !b.eligibility; });
       var _hardDet = (g.badDet||[]).filter(function(b){ return b.eligibility; });
       out += line('得分：50 基分 ＋ 吉神 +'+g.gg+' － B 级软忌 −'+g.gb+' ＝ '+g.G+'/100');
-      out += line('吉神命中：'+((g.good&&g.good.length)?g.good.join('、'):'无命中')+'（每条 +8，合计 +'+g.gg+'）。');
-      out += line('软忌命中：'+(_softDet.length?_softDet.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+'（每条 −8，合计 −'+g.gb+'）。');
-      out += line('备注：基分 50 是中性锚点——当天无吉神叠加、也无软忌扣分时，通书层落在 50 分的中性档，不预设吉凶；吉神与软忌对等对冲，每条均为 8 分（吉神 +8、软忌 −8），条数不设封顶，只在最终 G 上落在 0–100 区间兜底。纳入吉神：天德/月德、天德合/月德合、天赦、日天马、日月建六合/三合、建除吉日等；B 级软忌：建除凶日、朔望、鬼月、复日/重日、占方三煞、四废五墓等非全天不可用的重忌。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」），同一条规则只承担一种作用。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
+      var _goodDet = g.goodDetail || [];
+      out += line('吉神命中：'+(_goodDet.length?_goodDet.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('、'):'无命中')+'（合计 +'+g.gg+'）。');
+      out += line('软忌命中：'+(_softDet.length?_softDet.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+'（合计 −'+g.gb+'）。');
+      out += line('备注：基分 50 是中性锚点，当天无吉神、无软忌时落在 50 分中性档，不预设吉凶。吉神按强度分级：天德/月德 +8、鸣吠日 +7、天德合/月德合/天赦 +6、日天马/鸣吠对日 +5、日月建六合 +4、三合 +3，建除吉日兜底 +5；软忌按强度分三档：重忌 −8（八煞/劫煞/三煞占山占方/冲坐山等山家真忌）、较重 −6（复日/重日/十恶大败/红沙/岁破/四忌四穷/动土建日/阴府）、普通 −4（朔望/鬼月/父母生日/太岁/五黄/月害厌对等民俗与方位提示）。条数不设封顶，只在最终 G 上落在 0–100 区间兜底。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」）。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
       /* 2）补龙 */
       if (g.W.L>0){
         out += '<div class="cf"><b>2）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
@@ -3907,8 +3930,19 @@ function calcBlock(r){
       /* 4）相主 */
       if (g.W.M>0){
         out += '<div class="cf"><b>4）相主 '+_disp(g.M)+' × '+g.W.M+'%</b></div>';
-        out += line('得分：'+(g.Mtxt||'—'));
-        out += line('备注：年支六合 100、三合局半合 95、同支 80、自刑 50、相破 45、相害 40、相刑 35、相冲 0、其余 70；仙命 60%＋主祭人 25%＋其他孝属 15%，主祭人与其他孝属分开算，缺项剔权；本层只到「日支—年命支」关系，完整八字/纳音相主属专业模式，不在此层冒充。');
+        if (g.mDetail && g.mDetail.length){
+          g.mDetail.forEach(function(m){
+            var wPct=Math.round(m.weight*100);
+            var coef = m.v!=null ? m.v.toFixed(2) : '—';
+            out += line('得分：'+m.who+'「'+m.zhi+'」与当日日支「'+ZHI[dr.dayZhi]+'」属'+m.rel+'，系数 '+coef+' → '+m.score+'/100，权重 '+wPct+'%，加权贡献 '+Math.round(m.score*m.weight)+'。');
+          });
+          var _acc=0, _wsum=0;
+          g.mDetail.forEach(function(m){ _acc+=m.score*m.weight; _wsum+=m.weight; });
+          out += line('加权：('+g.mDetail.map(function(m){ return m.score+'×'+m.weight; }).join(' + ')+') ÷ '+_wsum+' ＝ <b>'+g.M+'</b>/100（未填的人/项按剔权处理，不用 0 分代替）。');
+        } else {
+          out += line('得分：'+(g.Mtxt||'—'));
+        }
+        out += line('备注：年支与日支关系系数——六合 1.00（100）、三合局半合 0.95（95）、同支 0.80（80）、自刑 0.50（50）、相破 0.45（45）、相害 0.40（40）、相刑 0.35（35）、相冲 0（0）、其余无特殊关系 0.70（70）。权重：仙命 60%＋主祭人 25%＋其他孝属 15%；主祭人与其他孝属分开算，不让孝属人数稀释关键冲犯。本层只到「日支—年命支」关系，完整八字/纳音相主属专业模式，不在此层冒充。');
       }
       /* 覆盖率 */
       var _cvTxt = '评估覆盖率 '+(Math.round((g.coverage||0)*100))+'%';
