@@ -80,9 +80,9 @@ setup({deed:"安葬",sitMount:"子",cand:[]});
 var rr2=sb.evalDay("2027-09-03",120,false,[6]);
 chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时支冲坐山标注不可用");
 
-/* 8) 分档与封顶：grave 一般法 52/62，封顶 45 低于中档线 */
+/* 8) 分档与封顶：grave 一般法 55/65（按正常日 p50/p85），封顶 45 低于中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
-chk(sb.T_MID===52 && sb.T_HI===62, "阴宅一般法分档 52/62");
+chk(sb.T_MID===55 && sb.T_HI===65, "阴宅一般法分档 55/65");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */
