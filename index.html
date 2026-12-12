@@ -2477,15 +2477,16 @@ function personCoupleScore(dz, wx, p){
   var m = (m3==null || dupTiao)
     ? 0.35*m1 + 0.45*m2 + 0.20*m4
     : 0.35*m1 + 0.30*m2 + 0.15*m3 + 0.20*m4;
-  return { m:m, gong:gong, xiyong:p.xiyong, tiaoWX:p.tiaoWX, tiao:m3, dupTiao:!!dupTiao };
+  return { m:m, gong:gong, xiyong:p.xiyong, tiaoWX:p.tiaoWX, tiao:m3, dupTiao:!!dupTiao, m1:m1, m2:m2, m3:m3, m4:m4 };
 }
 function coupleScore(dz, wx){
   var c = S._cprof || {};
   var a = personCoupleScore(dz, wx, c.bride), b = personCoupleScore(dz, wx, c.groom);
-  if (!a && !b) return { score:0.7, txt:"未填双方生辰，双方适配按中性 70% 计（不加成、不惩罚）", known:0 };
-  if (a && !b) return { score:a.m, txt:"仅填新娘生辰，按新娘单方适配计（新郎未填，不计入）", known:1 };
-  if (!a && b) return { score:b.m, txt:"仅填新郎生辰，按新郎单方适配计（新娘未填，不计入）", known:1 };
-  return { score:(a.m+b.m)/2, txt:"新娘适配 "+(a.m*100).toFixed(0)+"%、新郎适配 "+(b.m*100).toFixed(0)+"%（各 50%）", known:2 };
+  if (!a && !b) return { score:0.7, txt:"未填双方生辰，双方适配按中性 70% 计（不加成、不惩罚）", known:0, detail:null };
+  var coupleDetail = a&&b ? {bride:a,groom:b} : (a?{bride:a,groom:null}:{bride:null,groom:b});
+  var score = a&&b ? (a.m+b.m)/2 : (a?a.m:b.m);
+  var txt = a&&b ? ("新娘适配 "+(a.m*100).toFixed(0)+"%、新郎适配 "+(b.m*100).toFixed(0)+"%（各 50%）") : (a?"仅填新娘生辰，按新娘单方适配计（新郎未填，不计入）":"仅填新郎生辰，按新郎单方适配计（新娘未填，不计入）");
+  return { score:score, txt:txt, known:(a?1:0)+(b?1:0), detail:coupleDetail };
 }
 /* 嫁娶·时辰层双方适配（hourOnly）：只取新人年支（生肖）与时支冲合，不计夫妻宫/喜用/调候/年月支。 */
 function coupleHourScore(dz){
@@ -2615,6 +2616,9 @@ function generalDayScore(dr){
   var G = 10;                                   /* 无吉神基础分，命中分组累加，封顶25 */
   dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g]; });
   by.good.forEach(function(g){ if (BANYI_GOOD_W[g]) G += BANYI_GOOD_W[g]; });
+  var goodDetail=[];
+  dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) goodDetail.push({name:g,w:GEN_GOOD_W[g]}); });
+  by.good.forEach(function(g){ if (BANYI_GOOD_W[g]) goodDetail.push({name:g,w:BANYI_GOOD_W[g]}); });
   /* 二十八宿（民俗参考，opt-in）：吉宿 +6 计入吉神项，凶宿 −6 计入直扣，口径与文案一致 */
   var xiuPenalty = 0;
   (dr.items||[]).forEach(function(it){
@@ -2661,7 +2665,7 @@ function generalDayScore(dr){
   var P = genPersonScore(dr.dayZhi, dayWX);
   var Pscore = Math.round(P.score*30*10)/10;
   var total = Math.max(0, Math.round((B+G+Pscore+H-F)*10)/10);
-  return {B:B,G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs,blocked:byBlocked,byGood:by.good};
+  return {B:B,G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs,blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
 }
 /* ===== 嫁娶一般法·日课评分 =====
    B 建除20 ＋ G 吉神25 ＋ P 双方八字30 ＋ M 婚嫁专用25 − F 凶神直扣
@@ -2677,8 +2681,9 @@ function brideDayScore(dr){
   /* G 吉神（25）：只放「日子本身」的吉神；不将、行嫁月、与新人年支合冲属婚嫁专用项，统一进 M 维，
      避免同一规则在两个维度重复计分，也让两个维度各自有区分度 */
   var G = 10;
-  dr.good.forEach(function(g){ if (GEN_GOOD_W[g]) G += GEN_GOOD_W[g]; });
-  by.good.forEach(function(g){ if (MAR_GOOD_W[g]) G += MAR_GOOD_W[g]; });
+  var goodDetail=[];
+  dr.good.forEach(function(g){ if (GEN_GOOD_W[g]){ G += GEN_GOOD_W[g]; goodDetail.push({name:g,w:GEN_GOOD_W[g]}); } });
+  by.good.forEach(function(g){ if (MAR_GOOD_W[g]){ G += MAR_GOOD_W[g]; goodDetail.push({name:g,w:MAR_GOOD_W[g]}); } });
   G = Math.min(25, G);
 
   /* M 婚嫁专用（25）：不将 4 ／ 大利月 4·小利月 2 ／ 周堂吉位 2 ／ 日与新人年支 六合 2·三合局半合 1。
@@ -2723,7 +2728,7 @@ function brideDayScore(dr){
   var P = coupleScore(dr.dayZhi, dayWX);
   var Pscore = Math.round(P.score*30*10)/10;
   var total = Math.max(0, Math.round((B+G+Pscore+M-F)*10)/10);
-  return {B:B,G:G,F:F,P:Pscore,PTxt:P.txt,M:M,Mbase:Mbase,total:total,dayWX:dayWX,badDet:badDet,fuShan:null,blocked:byBlocked,byGood:by.good,zt:dr.zhoutang,coupleKnown:P.known};
+  return {B:B,G:G,F:F,P:Pscore,PTxt:P.txt,M:M,Mbase:Mbase,total:total,dayWX:dayWX,badDet:badDet,fuShan:null,blocked:byBlocked,byGood:by.good,zt:dr.zhoutang,coupleKnown:P.known,goodDetail:goodDetail,Pdetail:P.detail};
 }
 /* ===== 阴宅·一般择时法（v1）=====
    事项权重（工程初始值，非古籍定数）：G 通书宜忌吉神／L 补龙／S 扶山／M 相主／H 时辰。
@@ -2899,11 +2904,11 @@ function _isXing(a,b){
 }
 function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   var T1 = (shen && shen[1]) ? 20 : 6;          /* 黄道20、黑道6 */
-  var T2 = 6, _t2n = [];
+  var T2 = 6, _t2n = [], _t2d = [];
   if (dr.dayGan!=null){
-    if ((GUIREN[GAN[dr.dayGan]]||[]).indexOf(s.zhi)>=0){ T2+=5; _t2n.push("贵人时"); }
-    if (LU_ZHI[dr.dayGan]===s.zhi){ T2+=4; _t2n.push("日禄时"); }
-    if (EMPOWER_ZHI[dr.dayGan]===s.zhi){ T2+=4; _t2n.push("帝旺时"); }
+    if ((GUIREN[GAN[dr.dayGan]]||[]).indexOf(s.zhi)>=0){ T2+=5; _t2n.push("贵人时"); _t2d.push({name:"贵人时",w:5}); }
+    if (LU_ZHI[dr.dayGan]===s.zhi){ T2+=4; _t2n.push("日禄时"); _t2d.push({name:"日禄时",w:4}); }
+    if (EMPOWER_ZHI[dr.dayGan]===s.zhi){ T2+=4; _t2n.push("帝旺时"); _t2d.push({name:"帝旺时",w:4}); }
   }
   T2 = Math.min(15,T2);
   /* 只由 T1/T2 推出的值神文案：阴宅展示用，避免把「扶龙时/三合时」这类走 slotAdj 的辅助标注
@@ -3007,7 +3012,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     var _gap = isGraveGeneral() ? Math.min(6, Math.max(0, Math.round((tierLo - gd.total) * 0.25))) : 0;
     final = Math.min(final, tierLo - 1 - _gap);
   }
-  return {T1:T1,T2:T2,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,T5:T5,bT2:bT2,bT3:bT3,bT4:bT4,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,ghost:ghost,dead:dead,shenTxt:shenTxt,dayTotal:(gd?gd.total:null),dayW:dw,hourW:hw,
+  return {T1:T1,T2:T2,T2d:_t2d,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,T5:T5,bT2:bT2,bT3:bT3,bT4:bT4,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,ghost:ghost,dead:dead,shenTxt:shenTxt,dayTotal:(gd?gd.total:null),dayW:dw,hourW:hw,
     dateStatus:((dr&&dr.blocked)||(gd&&gd.blocked))?"BLOCKED":"OK",
     hourStatus:(hourHard?"BLOCKED":"OK")};
 }
@@ -3797,7 +3802,22 @@ function calcBlock(r){
       var _dw=Math.round((t.dayW!=null?t.dayW:0.65)*100), _hw=100-_dw;
       out += '<div class="cf-h">一般择时法 · 嫁娶日课（占 '+_dw+'%）</div>';
       out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 双方八字适配 '+g.P+'/30 ＋ 婚嫁专用 '+g.M+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
-      out += line('双方八字适配：'+g.PTxt+'。单人＝夫妻宫（日支）35%＋日主喜用 30%＋调候 15%＋原局年支/月支合冲 20%；双方各 50%。');
+      if (g.goodDetail && g.goodDetail.length){
+        out += line('吉神命中明细：'+g.goodDetail.map(function(x){ return x.name+' +'+x.w; }).join('、')+'（基数 10 ＋ 命中累加，封顶 25）＝ '+g.G+'/25。');
+      } else {
+        out += line('吉神：当日未命中专项吉神，按基数 10/25。');
+      }
+      out += line('双方八字适配：'+g.PTxt+'。');
+      if (g.Pdetail){
+        ["bride","groom"].forEach(function(k){
+          var p=g.Pdetail[k]; if(!p) return;
+          var who=k==="bride"?"新娘":"新郎";
+          var REL1 = {1:"六合",0.95:"三合局半合",0.8:"同支",0.5:"自刑",0.45:"相破",0.4:"相害",0.35:"相刑",0:"相冲",0.7:"无特殊关系"};
+          var rel1 = REL1[p.m1] || "无特殊关系";
+          var tiaoTxt = p.m3==null ? "无调候项" : (p.dupTiao ? "调候与喜用同五行，15% 并入喜用" : "调候匹配 "+p.m3.toFixed(2));
+          out += line(who+'单人：夫妻宫日支「'+zhiName(p.gong)+'」'+rel1+' '+p.m1.toFixed(2)+'（35%）；日主喜用「'+(p.xiyong||'—')+'」匹配 '+p.m2.toFixed(2)+'（30%）；'+tiaoTxt+'（15%）；年/月支合冲 '+p.m4.toFixed(2)+'（20%）→ 单人 '+p.m.toFixed(2)+'。');
+        });
+      }
       out += line('婚嫁专用（25）：基数 13，不将日 +4、大利月 +4（小利月 +2）、周堂值堂/厨/灶/第 +2、日与新人年支六合 +2（三合局半合 +1）；日冲新人年支按软忌计入凶神直扣，不在此重复扣。');
       var wengAlive=S.wengu==="both"||S.wengu==="gu", guAlive=S.wengu==="both"||S.wengu==="weng";
       out += line('周堂：本日值「'+(g.zt?g.zt.name:'—')+'」（丈夫父亲'+(wengAlive?'在世':'已不在')+'、丈夫母亲'+(guAlive?'在世':'已不在')+'，值对应位须回避）；值夫/妇为硬忌。');
@@ -3808,6 +3828,7 @@ function calcBlock(r){
       out += '<div class="cf-h">时辰评分（占 '+_hw+'%）</div>';
       out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/30 ＋ 双方生肖适配 '+t.T4+'/25 ＝ '+((t.T1+t.T2+t.T3+t.T4))+'/90 → 归一 <b>'+t.St+'</b>／100');
       out += line('双方生肖适配：'+(t.T4txt||'—')+'；实用便利分 '+t.conv+'/10（单列，不计入术数分）。');
+      out += line('时辰吉神明细：'+(t.T2d&&t.T2d.length ? t.T2d.map(function(x){ return x.name+' +'+x.w; }).join('、') : '无贵人/日禄/帝旺命中')+'（基数 6，封顶 15）＝ '+t.T2+'/15。');
       out += line('日时干支关系（30）：地支 '+t.T3z+'/20（六合 20、三合局半合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12）＋天干 '+t.T3g+'/10（时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2），用时法以帮扶日辰为重。');
       out += line('双方生肖适配（25）：时辰地支分别与新娘、新郎年支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相害 0.4、相破 0.45、相刑 0.35、相冲 0、其余 0.7；两人各占 50%，未填生辰按中性 70%、单方填则按单方计。合冲刑害破为传统吉凶定性，0.95/0.45/0.35 等数值是在该层级上做的工程映射，非古籍原值；25 分为时辰维度权重，与一般法家人适配项同口径。');
       out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲新人/父母；':'')+(t.wubu?'五不遇时；':'')+(t.hourHard?'命中即封顶 45。':'无。'));
@@ -3820,6 +3841,11 @@ function calcBlock(r){
     var _dwPct = Math.round((t.dayW!=null?t.dayW:0.65)*100), _hwPct = 100-_dwPct;
     out += '<div class="cf-h">'+(isHouseBlend()?'综合择时法':'一般择时法')+' · 日课评分（占 '+_dwPct+'%）</div>';
     out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 家人/八字匹配 '+g.P+'/30 ＋ 坐向 '+g.H+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
+    if (g.goodDetail && g.goodDetail.length){
+      out += line('吉神命中明细：'+g.goodDetail.map(function(x){ return x.name+' +'+x.w; }).join('、')+'（基数 10 ＋ 命中累加，封顶 25）＝ '+g.G+'/25。');
+    } else {
+      out += line('吉神：当日未命中专项吉神，按基数 10/25。');
+    }
     out += line('家人：'+g.PTxt);
     if (g.fuShan && g.fuShan.txt) out += line('扶山/克山：'+g.fuShan.txt+'（日干五行对坐山五行）。');
     /* 逐条列出凶神扣减（坐向类扣坐向项、其余扣总分），让"分别扣多少"可见 */
@@ -3841,6 +3867,7 @@ function calcBlock(r){
     } else {
       out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/30 ＋ 家人生肖匹配 '+t.T4+'/25 ＝ '+((t.T1+t.T2+t.T3+t.T4))+'/90 → 归一 <b>'+t.St+'</b>／100');
     }
+    out += line('时辰吉神明细：'+(t.T2d&&t.T2d.length ? t.T2d.map(function(x){ return x.name+' +'+x.w; }).join('、') : '无贵人/日禄/帝旺命中')+'（基数 6，封顶 15）＝ '+t.T2+'/15。');
     out += line('实用便利分（不进术数分，单列参考）：上午（卯至午）10、午后 6、夜间 3 → 本时辰 <b>'+t.conv+'</b>/10。只表达人好不好到场，与吉凶无关。');
     if (isHouseBlend()){
       out += line('黄道六神 20、黑道 6；贵人时 +5、日禄时 +4、帝旺时 +4（封顶 20 折算）。日时关系（10）＝地支 0–20（六合 20、三合局半合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12）＋天干 0–10（时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2），按 30 分制折算到 10；家人生肖（10）只按年支与时支冲合；奇门盘口（40）为独立补充维度。');
