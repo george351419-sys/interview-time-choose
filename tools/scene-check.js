@@ -130,6 +130,8 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   if (sandbox.T_MID !== 31 || sandbox.T_HI !== 45) { console.log("FAIL bridal 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "qimen"; sandbox.setCut();
   if (sandbox.T_MID !== 60 || sandbox.T_HI !== 77) { console.log("FAIL bridal 奇门分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  S.method = "blend"; sandbox.setCut();
+  if (sandbox.T_MID !== 30 || sandbox.T_HI !== 41) { console.log("FAIL bridal 综合法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "general";
   S.scene = "interview"; S.role = "lead"; sandbox.setCut();
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
