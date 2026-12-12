@@ -1313,6 +1313,8 @@ var SHI_E = ["甲辰","乙巳","壬申","丙申","丁亥","庚辰","辛巳","甲
 var HONGSHA_ZHI = { 2:9,5:9,8:9,11:9, 3:5,6:5,9:5,0:5, 4:1,7:1,10:1,1:1 };
 /* 喜神方位（日干 → 八方）：甲己艮东北、乙庚乾西北、丙辛坤西南、丁壬离正南、戊癸巽东南 */
 var XISHEN_DIR = { 0:"东北",5:"东北", 1:"西北",6:"西北", 2:"西南",7:"西南", 3:"正南",8:"正南", 4:"东南",9:"东南" };
+/* 日财神方位（以日干起）：甲东北、乙东、丙戊东南、丁己南、庚西南、辛西、壬西北、癸北 */
+var CAISHEN_DIR = { 0:"东北",1:"正东",2:"东南",3:"正南",4:"东南",5:"正南",6:"西南",7:"正西",8:"西北",9:"正北" };
 
 /* 阴阳不将日：《协纪辨方书》卷四义例二逐月列名（厌前干配厌后支为不将）。
    键为月支索引（寅2 卯3 辰4 巳5 午6 未7 申8 酉9 戌10 亥11 子0 丑1），值为该月不将日干支名数组。 */
@@ -1623,6 +1625,7 @@ function dayRules(scene, dateStr, lon, opts){
   var bj=_bujiang(monthZ, dayGan, dayZ);
   if(bj && scene==="bridal") good_("不将日（嫁娶阴阳相配）");
   var xs=XISHEN_DIR[dayGan]||"";
+  var cs=CAISHEN_DIR[dayGan]||"";
 
   /* 4c) 日级吉神：天德 / 天德合 / 月德 / 月德合 / 天喜 / 日天马 */
   var td=TIANDE[monthZ], ydg=YUEDE_GAN[monthZ];
@@ -1758,7 +1761,7 @@ function dayRules(scene, dateStr, lon, opts){
     /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌。
        搬家（移徙）以择吉进门、避主事生肖冲合为主，坐向只作方位参考，故冲坐山降为提示，不判硬忌。 */
     if(sitZ.length && sitZ.indexOf(CHONG_ZHI[dayZ])>=0){
-      if(act==="搬家") soft("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山；搬家坐向仅作参考，作提示）","chong_shan");
+      if(act==="搬家"||act==="开业") soft("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山；"+(act==="开业"?"开业":"搬家")+"坐向仅作参考，作提示）","chong_shan");
       else hard("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山，宜避）");
     }
 
@@ -1852,7 +1855,7 @@ function dayRules(scene, dateStr, lon, opts){
     yearZhi:yearZ, monthZhi:monthZ, dayZhi:dayZ, yearMode:(opts.yearMode||"lichun"),
     act:(opts.houseAct||"入宅"), xiu:xiu, items:items, zhoutang:zt,
     bad:bad, good:good, notes:notes, adj:adj, blocked:blocked, hardCount:hardCount,
-    bujiang:bj, xishen:xs, dayGan:dayGan, dayGZ:dayGZname,
+    bujiang:bj, xishen:xs, caishen:cs, dayGan:dayGan, dayGZ:dayGZname,
     immortal: opts.immortal!=null && !isNaN(opts.immortal) ? opts.immortal : null,
     yIdx: p.yIdx, mIdx: gzIndexOf(p.mGan, p.mZhi), yGan: p.yIdx%10,
     clashZhi: persons.filter(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[dayZ]===z; })
