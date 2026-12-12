@@ -1452,7 +1452,7 @@ var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）",
 
 var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,69], group:[52,68] };
 /* 入宅 / 嫁娶 独立五年分布标定（2026-12~2031-12，每天12时辰，终分口径 p50/p85），不沿用面试角色线 */
-var TIER_CAL_SCENE = { house:[57,74], bridal:[58,75], grave:[59,76] };
+var TIER_CAL_SCENE = { house:[57,74], bridal:[60,77], grave:[58,76] };
 /* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v3 凶神分级直扣＋坐向含冲山＋奇门比例子分口径） */
 /* 嫁娶一般法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；G/M 维去免费基数后） */
 var TIER_CAL_GENERAL = { house:[32,44], bridal:[32,43], grave:[52,62] };   /* 阴宅一般法：硬忌多（冲山/冲仙命/三煞/重丧等约占六成），中档取日课 p50 之上、高优先取可用日 top10% */
@@ -2119,11 +2119,20 @@ function calcBlock(r){
   var c = r.calc, d = r.detail, w = c.w;
   var out = "";
   var ivC = S.scene==="interview";
+  function factorSeg(f, wt, drop){
+    return W_KEYS.map(function(k){
+      if (k===drop) return k+'（剔除）';
+      return k+' '+f[k]+'×'+((wt[k]||0)*100).toFixed(0)+'%';
+    }).join(' ＋ ');
+  }
+  var useDrop = c.use ? c.use.drop : null;
+  var dropLab = useDrop==="神助" ? '神助（神即用神）' : (useDrop==="人和" ? '人和（门即用神）' : '无（干不落项）');
   out += '<div class="cf-h">第一层：两个宫各自合成</div>';
-  out += line((ivC?'我宫':'主事宫')+'（'+d.myPal+'宫）&nbsp; ' + W_KEYS.map(function(k){ return k+' '+d.mine.f[k]+'×'+(w[k]*100).toFixed(0)+'%'; }).join(' ＋ '));
+  out += line((ivC?'我宫':'主事宫')+'（'+d.myPal+'宫）&nbsp; ' + factorSeg(d.mine.f, c.w, null));
   out += line('＝ ' + c.mineTotal + ' 分');
   out += line('其中人和取门：' + d.mine.door + ' 基础 ' + (DOOR_JI[d.mine.door] || 50) + '，' + (d.mine.doorRel ? d.mine.doorRel + '后 ' + d.mine.f["人和"] : '门宫无克无生，' + d.mine.f["人和"]) + '（迫/制/和/义四等，按《奇门法窍》口径）');
-  out += line((ivC?'对方宫':'对照宫')+'（'+d.fuPal+'宫）&nbsp; ' + c.otherTotal + ' 分（取'+useTxt()+'落宫，'+(USE_DROP[S.role]||USE_DROP.lead)+'，余项按原比例归一）');
+  out += line((ivC?'对方宫':'对照宫')+'（'+d.fuPal+'宫）&nbsp; ' + factorSeg(d.other.f, c.ow, useDrop) + ' ＝ ' + c.otherTotal + ' 分');
+  out += line('其中对照宫取'+useTxt()+'落宫，'+dropLab+'，该用神项已从对照宫剔除、不计分，余项按原比例归一。');
   out += '<div class="cf-h">第二层：两宫合成</div>';
   out += (d.myPal === d.fuPal)
     ? line((ivC?'你与对方':'主事与对照')+'同落一宫，直接取该宫 ' + c.mineTotal + ' 分（不再按 0.62／0.38 拆分，拆了也是同一个数）')

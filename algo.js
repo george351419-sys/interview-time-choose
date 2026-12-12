@@ -1015,7 +1015,7 @@ function useGodPalace(q, p, role, scene) {  var MAP = {
     hr: ["door", "值使"], lead: ["door", "开门"], peer: ["stem", "月干"],
     exec: ["god", "值符"], pay: ["door", "生门"], group: ["god", "六合"]
   };
-  var spec = MAP[role] || SCENE_USE[scene] || MAP.lead, t = spec[0], which = spec[1];
+  var spec = (scene && scene !== "interview") ? (SCENE_USE[scene] || MAP.lead) : (MAP[role] || SCENE_USE[scene] || MAP.lead), t = spec[0], which = spec[1];
   var pal = 0, label = "", k;
   if (t === "door") {
     var want = which === "值使" ? q.fuDoor : which;
@@ -1164,7 +1164,7 @@ function scoreMoment(ms, lon, opts) {
       }
     },
     calc: {
-      w: w, mineTotal: mine.total, otherTotal: other.total,
+      w: w, ow: ow, mineTotal: mine.total, otherTotal: other.total,
       raw: Math.round(raw * 10) / 10, bias: bias, xiyongAdj: xiyongAdj, final: Math.round(score),
       relAdj: relAdj, relType: relType, stemRel: stemRel, doorRel: mine.doorRel, use: use, hardAdj: hardAdj
     }
