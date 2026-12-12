@@ -27,11 +27,11 @@ function run(startStr, endStr) {
   const S = sandbox.S;
   S.scene = SCENE; S.method = "general";
   S.hostZhi = ""; S.familyZhi = []; S.childZhi = []; S.members = [{role:"spouse",zhi:"",date:"",time:""}];
-  S.sitDir = ""; S.sitMount = ""; S.houseAct = "入宅"; S.optXiu = false; S.optFolk = true;
+  S.sitDir = ""; S.sitMount = ""; S.houseAct = process.argv.includes("--act") ? process.argv[process.argv.indexOf("--act")+1] : "入宅"; S.optXiu = false; S.optFolk = true;
   /* 嫁娶：不填新人信息（中性基线），大利月/不将/周堂照常生效 */
   S.brideZhi = ""; S.groomZhi = ""; S.brideBirth = {date:"",time:"",city:""}; S.groomBirth = {date:"",time:"",city:""};
   S.mact = "仪式"; S.wengu = "both";
-  S.cand = [0,1,2,3,4,5,6,7,8,9,10,11];
+  S.cand = (S.houseAct==="搬家") ? [4,5,6,7,8,9,10,11] : [0,1,2,3,4,5,6,7,8,9,10,11];
   const out = [];
   const d = new Date(startStr + "T00:00:00Z"), end = new Date(endStr + "T00:00:00Z");
   while (d <= end) {

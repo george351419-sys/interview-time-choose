@@ -836,10 +836,12 @@ function generalDayScore(dr){
     badDet.push({label:b.label, hard:b.hard, w:b.w, sit:false, by:true});
   });
   H = Math.max(0, Math.min(25, H));
-  var P = genPersonScore(dr.dayZhi, dayWX);
+  /* 搬家（移徙）：只看生肖年支冲合，不并计日支/喜用；坐向不计入总分，只作参考 */
+  var isMove = (dr.act==="搬家");
+  var P = genPersonScore(dr.dayZhi, dayWX, isMove);
   var Pscore = Math.round(P.score*30*10)/10;
-  var total = Math.max(0, Math.round((B+G+Pscore+H-F)*10)/10);
-  return {B:B,Bjian:(dr.jian&&dr.jian.name)||"",G:G,F:F,P:Pscore,H:H,PTxt:P.txt,PScore:P.score,PDetail:P.detail,PRawW:P.rawW,total:total,dayWX:dayWX,badDet:badDet,remind:badDet.filter(function(b){return b.remind;}),fuShan:fs,sitBad:badDet.filter(function(b){return b.sit&&!b.remind;}),blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
+  var total = Math.max(0, Math.round((B+G+Pscore+(isMove?0:H)-F)*10)/10);
+  return {B:B,Bjian:(dr.jian&&dr.jian.name)||"",G:G,F:F,P:Pscore,H:H,isMove:isMove,PTxt:P.txt,PScore:P.score,PDetail:P.detail,PRawW:P.rawW,total:total,dayWX:dayWX,badDet:badDet,remind:badDet.filter(function(b){return b.remind;}),fuShan:fs,sitBad:badDet.filter(function(b){return b.sit&&!b.remind;}),blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
 }
 /* ===== 嫁娶一般法·日课评分 =====
    B 建除20 ＋ G 吉神25 ＋ P 双方八字30 ＋ M 婚嫁专用25 − F 凶神直扣
@@ -1134,6 +1136,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   var conv;
   if (_act==="登记") conv = (s.h>=9 && s.h<=16) ? 10 : ((s.h>=7 && s.h<=18) ? 6 : 3);
   else if (_act==="迎亲" || _act==="出门") conv = (s.h>=5 && s.h<=11) ? 10 : ((s.h>=13 && s.h<=17) ? 6 : 3);
+  else if (S.scene==="house" && S.houseAct==="搬家") conv = (s.h>=7 && s.h<=12) ? 10 : ((s.h>=13 && s.h<=18) ? 6 : 3);
   else conv = (s.h>=6 && s.h<=12) ? 10 : ((s.h>=14 && s.h<=18) ? 6 : 3);
   /* 综合择时法（入宅 blend）：时辰＝黄道20＋时辰吉神20＋日时关系10＋家人生肖10＋奇门评分40，满分100。
      其余维度沿用一般法取值，按新权重线性折算；奇门评分直接复用奇门择时法的盘口分（30–94 归一到 0–40）。 */
@@ -1239,6 +1242,9 @@ function evalDay(dateStr, lon, light, only){
     } else if (S.scene==="grave"){
       /* 阴宅为阴事，不按上午阳气加权：昼时平权，午后与夜间降权 */
       bias = (s.h>=6 && s.h<=12) ? 0 : (s.h>=14 && s.h<=20 ? -2 : -1);
+    } else if (S.scene==="house" && S.houseAct==="搬家"){
+      /* 搬家白天完成即可：辰至午略加权，午后平权，傍晚亥时前轻降权 */
+      bias = (s.h>=7 && s.h<=12) ? 2 : (s.h>=13 && s.h<=16 ? 0 : -1);
     } else {
       /* 入宅 / 嫁娶：上午阳气时段加权，午后与夜间降权 */
       bias = (s.h>=6 && s.h<=12) ? 3 : (s.h>=14 && s.h<=20 ? -2 : -1);
@@ -1463,13 +1469,13 @@ var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,6
 var TIER_CAL_SCENE = { house:[57,74], bridal:[60,77], grave:[58,76] };
 /* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v3 凶神分级直扣＋坐向含冲山＋奇门比例子分口径） */
 /* 嫁娶一般法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；G/M 维去免费基数后） */
-var TIER_CAL_GENERAL = { house:[32,44], bridal:[32,43], grave:[52,62] };   /* 阴宅一般法：硬忌多（冲山/冲仙命/三煞/重丧等约占六成），中档取日课 p50 之上、高优先取可用日 top10% */
+var TIER_CAL_GENERAL = { house:[32,44], houseMove:[34,45], bridal:[32,43], grave:[52,62] };   /* houseMove＝搬家(移徙)：2026-12~2031-12 五年、辰-亥 8 时辰全量标定 p50/p85 */
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 47），取 45 */
 var HARD_CAP = 45;
 function setCut(){
   var c;
-  if (isGeneral()||isHouseBlend()) { c = TIER_CAL_GENERAL[S.scene] || TIER_CAL_GENERAL.house; }
+  if (isGeneral()||isHouseBlend()) { c = TIER_CAL_GENERAL[(S.scene==="house" && S.houseAct==="搬家") ? "houseMove" : S.scene] || TIER_CAL_GENERAL.house; }
   else if (S.scene && S.scene !== "interview") { c = TIER_CAL_SCENE[S.scene] || TIER_CAL_SCENE.house; }
   else { c = TIER_CAL[S.role] || TIER_CAL.lead; }
   T_MID = c[0]; T_HI = c[1];
@@ -2068,7 +2074,7 @@ function calcBlock(r){
     }
     var _dwPct = Math.round((t.dayW!=null?t.dayW:0.65)*100), _hwPct = 100-_dwPct;
     out += '<div class="cf-h1">'+(isHouseBlend()?'综合择时法':'一般择时法')+' · 日课评分（占 '+_dwPct+'%）</div>';
-    out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 家人/八字匹配 '+g.P+'/30 ＋ 坐向 '+g.H+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
+    out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 家人/生肖匹配 '+g.P+'/30'+(g.isMove ? ' ＋ 坐向参考 '+g.H+'/25（不计入总分）' : ' ＋ 坐向 '+g.H+'/25')+' − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
     /* 1）建除 */
     out += '<div class="cf"><b>1）建除 '+g.B+'/20</b></div>';
     out += line('得分：'+(g.Bjian||'—')+' ＝ '+g.B+'/20');
@@ -2079,7 +2085,7 @@ function calcBlock(r){
     out += line('得分：'+gStr+' ＝ '+g.G+'/25');
     out += line('备注：天德/月德/天愿 +8、德合/天赦 +6、天马/驿马/月恩/四相/时德 +5、天喜/民日 +4；无命中即 0，不设免费基数，封顶 25。');
     /* 3）家人/八字匹配 */
-    out += '<div class="cf"><b>3）家人/八字匹配 '+g.P+'/30</b></div>';
+    out += '<div class="cf"><b>3）家人/'+(g.isMove?'生肖':'八字')+'匹配 '+g.P+'/30</b></div>';
     if (g.PDetail && g.PDetail.length){
       g.PDetail.forEach(function(p){
         var pw = g.PRawW ? (p.w/g.PRawW*100).toFixed(0) : (p.w*100).toFixed(0);
@@ -2090,13 +2096,13 @@ function calcBlock(r){
     } else {
       out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
     }
-    out += line('备注：固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）；喜用对照当日日干五行。');
+    out += line('备注：固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。'+(g.isMove ? '搬家只按各角色生肖年支与时日地支冲合，不并计日支宫位与喜用。' : '单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）；喜用对照当日日干五行。'));
     /* 4）坐向 */
-    out += '<div class="cf"><b>4）坐向 '+g.H+'/25</b></div>';
+    out += '<div class="cf"><b>4）坐向'+(g.isMove?'（参考项，不计入总分）':' '+g.H+'/25')+'</b></div>';
     var _sitW = (g.sitBad||[]).reduce(function(a,b){ return a+b.w; },0);
     var _fsTxt = g.fuShan && g.fuShan.txt ? g.fuShan.txt : '未填坐向，无信号 0 计';
-    out += line('得分：'+_fsTxt+(_sitW>0 ? '；坐向凶忌 −'+_sitW+'（'+g.sitBad.map(function(b){return b.label;}).join('、')+'）' : '')+' ＝ '+g.H+'/25');
-    out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌中，仅「日辰冲坐山」等真硬忌直扣（−15）；三煞/岁破/太岁/五黄等入宅提示类不扣分。未填坐向无扶山信号，按 0 计，不按中性作保。');
+    out += line('得分：'+_fsTxt+(_sitW>0 ? '；坐向凶忌 −'+_sitW+'（'+g.sitBad.map(function(b){return b.label;}).join('、')+'）' : '')+' ＝ '+g.H+'/25'+(g.isMove ? '（仅参考，不计入总分）' : ''));
+    out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌中，仅「日辰冲坐山」等真硬忌直扣（−15）；三煞/岁破/太岁/五黄等入宅提示类不扣分。未填坐向无扶山信号，按 0 计，不按中性作保。'+(g.isMove ? '搬家以择吉进门、避主事生肖冲合为主，坐向不参与总分排序。' : ''));
     /* 5）凶神直扣 */
     var _ded = g.badDet.filter(function(b){ return !b.remind; }), _rem = g.badDet.filter(function(b){ return b.remind; });
     out += '<div class="cf"><b>5）凶神直扣 '+g.F+'</b></div>';
@@ -2348,8 +2354,8 @@ function vInput(){
     houseAdv = methodSeg+wxSeg+ymodeSeg+xiuSeg+birthFields;
     extraBody =
       '<div class="field"><label class="field-lbl">本日事项（决定三煞/岁破按动土硬忌还是迁入提示）</label><div class="seg">'+
-        ["入宅","修造","安床"].map(function(a){ return '<div class="seg-item '+((S.houseAct||"入宅")===a?"on":"")+'" data-act="'+a+'">'+a+'</div>'; }).join("")+
-      '</div><p class="hint">修造＝真动土，三煞/岁破为硬忌；入宅、安床是迁入布置、不破土，故降为民俗提示（古籍「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言）。</p></div>'+
+        ["入宅","搬家","修造","安床"].map(function(a){ return '<div class="seg-item '+((S.houseAct||"入宅")===a?"on":"")+'" data-act="'+a+'">'+a+'</div>'; }).join("")+
+      '</div><p class="hint">修造＝真动土，三煞/岁破为硬忌；入宅、搬家（移徙）、安床是迁入布置、不破土，故降为民俗提示。搬家以持贵重/开运物品第一次跨进新宅正门那一刻为准，不看离开旧家上车或货车抵达；坐向只作方位参考，不计入总分，时辰覆盖辰时至亥时。</p></div>'+
       '<div class="field"><label class="field-lbl">户主出生年月日时分（可选；填后自动推算生肖）</label>'+birthTriggerHtml("host","点击选择出生年月日时分")+
         (validDate(S.birthDate)?'<p class="hint">23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p>':'<p class="hint">不填生日则在下方手动选择生肖；时间精确到分钟。</p>')+'</div>'+
       '<div class="field"><label class="field-lbl">户主生肖</label>'+
@@ -3022,7 +3028,7 @@ function bind(){
     el.onclick = function(){ S.method = el.dataset.method; _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-act]").forEach(function(el){
-    el.onclick = function(){ S.houseAct = el.dataset.act; _dayCache = {}; render(true); };
+    el.onclick = function(){ S.houseAct = el.dataset.act; S.cand = (S.houseAct==="搬家") ? [4,5,6,7,8,9,10,11] : DEFAULT_CAND.slice(); _dayCache = {}; render(true); };
   });
   document.querySelectorAll("[data-ymode]").forEach(function(el){
     el.onclick = function(){ S.yearMode = el.dataset.ymode; _dayCache = {}; render(true); };

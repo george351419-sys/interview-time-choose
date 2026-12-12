@@ -1755,9 +1755,12 @@ function dayRules(scene, dateStr, lon, opts){
     var fy = dzeYearCalendar(ms, opts.yearMode, opts.tz);
     var five=_fiveYellowZhi(fy);
     if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })) soft("坐山临流年五黄方（参考，宜静不宜动）");
-    /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌 */
-    if(sitZ.length && sitZ.indexOf(CHONG_ZHI[dayZ])>=0)
-      hard("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山，宜避）");
+    /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌。
+       搬家（移徙）以择吉进门、避主事生肖冲合为主，坐向只作方位参考，故冲坐山降为提示，不判硬忌。 */
+    if(sitZ.length && sitZ.indexOf(CHONG_ZHI[dayZ])>=0){
+      if(act==="搬家") soft("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山；搬家坐向仅作参考，作提示）","chong_shan");
+      else hard("日辰冲坐山（"+ZHI[dayZ]+"日冲坐山，宜避）");
+    }
 
     /* 阴宅坐山专项：八煞、劫煞 */
     if(scene==="grave"){
