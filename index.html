@@ -2911,7 +2911,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
   else if (LIUHE[dr.dayZhi]===s.zhi) T3z = 20;
   else {
     var sg = SANHE_GROUPS.find(function(g){ return g.indexOf(dr.dayZhi)>=0; });
-    if (sg && sg.indexOf(s.zhi)>=0) T3z = 18;
+    if (sg && sg.indexOf(s.zhi)>=0 && s.zhi!==dr.dayZhi) T3z = 18;   /* 半合须局内两支不同；同支另按同支论 */
     else if (s.zhi===dr.dayZhi) T3z = ([4,6,9,11].indexOf(s.zhi)>=0 ? 5 : 8);  /* 辰午酉亥同支为自刑 */
     else if (_isXing(dr.dayZhi, s.zhi)) T3z = 2;
     else if (LIUPO[dr.dayZhi]===s.zhi) T3z = 4;

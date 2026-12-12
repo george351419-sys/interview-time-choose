@@ -216,10 +216,10 @@ chk(_p1 && Array.isArray(_p1.tiaoWX), "调候用神为五行数组");
 /* 12) 日期门槛只作用于嫁娶一般法，不改入宅口径 */
 S.scene="house"; S.method="general";
 var _gd={total:30};
-var _h=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:0,h:1},["",true],false,false,null);
-chk(_h.final>46, "入宅不受嫁娶日期门槛压制");
+var _h=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:1,h:2},["",true],false,false,null);
+chk(_h.final>45, "入宅不受嫁娶日期门槛压制");
 S.scene="bridal";
-var _h2=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:0,h:1},["",true],false,false,null);
+var _h2=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:1,h:2},["",true],false,false,null);
 chk(_h2.final<=45, "嫁娶日分低于中档线时综合分不进高优先档");
 
 console.log(bad? ("bad "+bad) : "bad 0");
