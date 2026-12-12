@@ -1221,7 +1221,7 @@ function evalDay(dateStr, lon, light, only){
       bias = (s.h>=6 && s.h<=12) ? 3 : (s.h>=14 && s.h<=20 ? -2 : -1);
     }
     var r = scoreMoment(ms, lon, {
-      bias: bias, light: light, role: S.role,
+      bias: bias, light: light, role: S.role, scene: S.scene,
       weights: iv ? sceneWeights(S.form, S.role, S.topic, S.noteTags) : sceneWeights("onsite", "lead", "cap", []),
       dirPal: (iv && S.form === "onsite" && S.dir) ? S.dir : null,
       /* 入宅一般法的奇门时辰参照只取纯结构分：不把户主日主/喜用喂给奇门宫位评分，
@@ -1427,9 +1427,10 @@ var USE_TXT = {
   hr: "值使门 · 流程关卡", lead: "开门 · 职务与能力", peer: "月干 · 同辈",
   exec: "值符 · 拍板的人", pay: "生门 · 财与条件", group: "六合 · 多人聚合"
 };
-/* 择日场景同样以开门为「事」之坐标，但语义按门户通塞讲，不套职务与能力 */
+/* 择日（非面试）场景按事体取用神：入宅生门、嫁娶六合、阴宅死门 */
 var USE_TXT_G = "开门 · 门户通塞（以门为事）";
-function useTxt(){ return (S.scene==="interview") ? (USE_TXT[S.role] || USE_TXT.lead) : USE_TXT_G; }
+var USE_TXT_SCENE = { house:"生门 · 阳宅房屋", bridal:"六合 · 婚姻状态", grave:"死门 · 坟墓地气" };
+function useTxt(){ return S.scene==="interview" ? (USE_TXT[S.role]||USE_TXT.lead) : (USE_TXT_SCENE[S.scene]||USE_TXT_G); }
 var USE_FACTOR = { hr:"人和", lead:"人和", peer:"", exec:"神助", pay:"人和", group:"神助" };
 
 var USE_DROP = { hr:"人和（门即用神）", lead:"人和（门即用神）", peer:"无（干不落项）", exec:"神助（神即用神）", pay:"人和（门即用神）", group:"神助（神即用神）" };
@@ -1492,7 +1493,7 @@ function cautions(r){
   if (mn.muStatus === "真墓") out.push("你这一宫真入墓：表达容易绕，你讲清了他未必接住。少讲概念，多讲一个具体案例。");
   else if (mn.muStatus === "假墓") out.push("你这一宫假墓（墓库被冲）：思路偶尔卡壳但能自己绕出来。遇到答不上来的先复述问题再答。");
   if (f["人和"] < 45) out.push("人和偏低、八门受制：通道不顺，别在会上争辩。分歧点记下来，会后补一封邮件。");
-  var dropF = USE_FACTOR[S.role] || "";
+  var dropF = (r.detail.use && r.detail.use.drop) || USE_FACTOR[S.role] || "";
   if (g["天时"] < 50 && (dropF === "神助" || g["神助"] < 55)) out.push("对方当下势不强：别在这一格要结论、要价或要承诺，先把事说清。");
   if (f["格局"] < 45) out.push("格局偏弱：材料和流程容易出岔，提前核对简历版本、附件链接、会议室。");
   if (f["周期"] < 45) out.push("周期弱：事情容易拖。当场把下一步时间定下来，别用「等通知」收尾。");
@@ -1868,7 +1869,7 @@ function deepBlock(r){
   var parts = [];
 
   var ivD = S.scene==="interview";
-  var uselbl = (S.scene==="interview" && USE_TXT[S.role]) ? USE_TXT[S.role].split(" · ")[0] : (S.scene==="interview" ? "用神" : "开门");
+  var uselbl = d.use ? d.use.label : (ivD ? "用神" : "开门");
   var relTxt = (d.myPal === d.fuPal)
     ? (ivD ? "你和对方同落一宫，直接对上、亲力亲为，局面顺着你走。" : "主事与对照同落一宫，局面集中、顺势而成。")
     : (rel.t + "——" + rel.v);

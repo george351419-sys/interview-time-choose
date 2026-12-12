@@ -1003,11 +1003,19 @@ function xunInstrument(gzIdx) {
   return ({ 0: "戊", 10: "己", 20: "庚", 30: "辛", 40: "壬", 50: "癸" })[gzIdx - (gzIdx % 10)] || "戊";
 }
 
-function useGodPalace(q, p, role) {  var MAP = {
+/* 非面试（择日）场景按事体取用神：
+   入宅（阳宅）→ 生门（阳宅房屋）；嫁娶 → 六合（婚姻状态）；阴宅 → 死门（坟墓地气）。
+   面试场景仍按角色取：开门/值使/月干/值符/生门/六合。 */
+var SCENE_USE = {
+  house:  ["door", "生门"],
+  bridal: ["god", "六合"],
+  grave:  ["door", "死门"]
+};
+function useGodPalace(q, p, role, scene) {  var MAP = {
     hr: ["door", "值使"], lead: ["door", "开门"], peer: ["stem", "月干"],
     exec: ["god", "值符"], pay: ["door", "生门"], group: ["god", "六合"]
   };
-  var spec = MAP[role] || MAP.lead, t = spec[0], which = spec[1];
+  var spec = MAP[role] || SCENE_USE[scene] || MAP.lead, t = spec[0], which = spec[1];
   var pal = 0, label = "", k;
   if (t === "door") {
     var want = which === "值使" ? q.fuDoor : which;
@@ -1050,7 +1058,7 @@ function scoreMoment(ms, lon, opts) {
   if (!myPal && q.tianStemsExtra) { for (_k in q.tianStemsExtra) { if (q.tianStemsExtra[_k] === myStem) { myPal = +_k; break; } } }
   if (!myPal) myPal = q.stemPalace[myStem] || (p.dIdx % 9 + 1);
   if (myPal === 5) myPal = 2;
-  var use = useGodPalace(q, p, opts.role || "lead");
+  var use = useGodPalace(q, p, opts.role || null, opts.scene || null);
   var fuPal = use.pal;
 
   var useWX = opts.me ? null : WUXING_OF[myPal];
