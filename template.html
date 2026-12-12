@@ -520,14 +520,18 @@ function _birthProfileOf(b){
 }
 /* 新人年支：手填生肖优先，其次生日年支 */
 function _brideZhi(){
-  if (S.brideZhi!=="" && S.brideZhi!=null) return +S.brideZhi;
-  var p=(S._cprof&&S._cprof.bride)||null;
-  return p ? p.pillars.yIdx%12 : null;
+  if (validDate(S.brideBirth && S.brideBirth.date)){
+    var p=(S._cprof&&S._cprof.bride)||_birthProfileOf(S.brideBirth);
+    return p ? p.pillars.yIdx%12 : null;
+  }
+  return (S.brideZhi!=="" && S.brideZhi!=null) ? +S.brideZhi : null;
 }
 function _groomZhi(){
-  if (S.groomZhi!=="" && S.groomZhi!=null) return +S.groomZhi;
-  var p=(S._cprof&&S._cprof.groom)||null;
-  return p ? p.pillars.yIdx%12 : null;
+  if (validDate(S.groomBirth && S.groomBirth.date)){
+    var p=(S._cprof&&S._cprof.groom)||_birthProfileOf(S.groomBirth);
+    return p ? p.pillars.yIdx%12 : null;
+  }
+  return (S.groomZhi!=="" && S.groomZhi!=null) ? +S.groomZhi : null;
 }
 /* ===== 家人 / 八字匹配（v6 重构）=====
    固定角色权重（合计100）：户主40、配偶30、子女合计20、其他合计10。
@@ -2181,14 +2185,20 @@ function vInput(){
         ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，八方位粗坐向无需再填</div></div>'
         : '<div class="field"><label class="field-lbl">坐山粗方位（八方位，可选；用于查三煞/太岁/五黄，精度低于二十四山）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>');
   } else if (S.scene==="bridal") {
+    var _brZ = zhiFromBirth(S.brideBirth.date, S.brideBirth.time, S.lon);
+    var _grZ = zhiFromBirth(S.groomBirth.date, S.groomBirth.time, S.lon);
     extraBody =
       '<div class="field"><label class="field-lbl">新娘（择月以新娘为主）</label>'+
-        '<select class="input" id="f-bride" style="margin-bottom:8px;">'+zhiOpts(S.brideZhi)+'</select>'+
         birthTriggerHtml("bride","点击选择新娘出生年月日时分")+
-        '<p class="hint">生肖用于行嫁月与冲避；生日＋出生城市用于排四柱（出生地经度校真太阳时），算夫妻宫（日支）、日主喜用与调候。只填生肖也能算，只是命理维度会标注「未计」。</p></div>'+
+        (validDate(S.brideBirth.date)
+          ? '<div class="birth-derived" style="margin-top:8px;">'+(_brZ!=null?"属"+zhiName(_brZ):"未能推算")+'（由生日推算）</div>'
+          : '<select class="input" id="f-bride" style="margin-top:8px;">'+zhiOpts(S.brideZhi)+'</select>')+
+        '<p class="hint">先填生日，生肖自动折算；未填生日时再手动选生肖。生日＋出生城市用于排四柱（出生地经度校真太阳时），算夫妻宫（日支）、日主喜用与调候。只填生肖也能算，只是命理维度会标注「未计」。</p></div>'+
       '<div class="field"><label class="field-lbl">新郎</label>'+
-        '<select class="input" id="f-groom" style="margin-bottom:8px;">'+zhiOpts(S.groomZhi)+'</select>'+
-        birthTriggerHtml("groom","点击选择新郎出生年月日时分")+'</div>'+
+        birthTriggerHtml("groom","点击选择新郎出生年月日时分")+
+        (validDate(S.groomBirth.date)
+          ? '<div class="birth-derived" style="margin-top:8px;">'+(_grZ!=null?"属"+zhiName(_grZ):"未能推算")+'（由生日推算）</div>'
+          : '<select class="input" id="f-groom" style="margin-top:8px;">'+zhiOpts(S.groomZhi)+'</select>')+'</div>'+
       '<div class="field"><label class="field-lbl">双方父母生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.parentsZhi,"zp")+'</div></div>'+
       '<div class="field"><label class="field-lbl">翁姑（丈夫的父亲和母亲）是否在世</label><div class="seg">'+
         '<div class="seg-item '+(S.wengu==="both"?"on":"")+'" data-wengu="both">都在世（回避）</div>'+
