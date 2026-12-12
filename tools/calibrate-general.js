@@ -30,7 +30,7 @@ function run(startStr, endStr) {
   S.sitDir = ""; S.sitMount = ""; S.houseAct = "入宅"; S.optXiu = false; S.optFolk = true;
   /* 嫁娶：不填新人信息（中性基线），大利月/不将/周堂照常生效 */
   S.brideZhi = ""; S.groomZhi = ""; S.brideBirth = {date:"",time:"",city:""}; S.groomBirth = {date:"",time:"",city:""};
-  S.mact = "仪式"; S.wenguAlive = true;
+  S.mact = "仪式"; S.wengu = "both";
   S.cand = [0,1,2,3,4,5,6,7,8,9,10,11];
   const out = [];
   const d = new Date(startStr + "T00:00:00Z"), end = new Date(endStr + "T00:00:00Z");

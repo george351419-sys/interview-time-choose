@@ -1657,9 +1657,11 @@ function dayRules(scene, dateStr, lon, opts){
         if(opts.ztStrict) hard("嫁娶周堂值"+ztName+"日（民俗严格周堂）","zt_"+ztName);
         else soft("周堂值"+ztName+"（协纪按语：遇夫妇不必拘忌，民俗参考）","zt_"+ztName);
       }
-      else if((ztName==="翁"||ztName==="姑") && opts.wenguAlive!==false)
-        soft("嫁娶周堂值"+ztName+"日（翁姑在世宜回避，可另择或由长辈避席）","zt_"+ztName);
-      else if(ztName==="翁"||ztName==="姑") good_("嫁娶周堂值"+ztName+"日（翁姑已不在，不忌）");
+      else if(ztName==="翁"||ztName==="姑"){
+        var alive = ztName==="翁" ? (opts.wengu==="both"||opts.wengu==="gu") : (opts.wengu==="both"||opts.wengu==="weng");
+        if(alive) soft("嫁娶周堂值"+ztName+"日（"+(ztName==="翁"?"丈夫父亲":"丈夫母亲")+"在世宜回避，可另择或由长辈避席）","zt_"+ztName);
+        else good_("嫁娶周堂值"+ztName+"日（"+(ztName==="翁"?"丈夫父亲":"丈夫母亲")+"已不在，不忌）");
+      }
       else if(["堂","厨","灶","第"].indexOf(ztName)>=0) good_("嫁娶周堂值"+ztName+"日（周堂可用）");
     }
     /* 八专日：甲寅乙卯丁未己未庚申辛酉戊戌癸丑（阴阳同居、主不吉） */

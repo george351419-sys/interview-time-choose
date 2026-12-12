@@ -11,7 +11,7 @@ const S=sb.S;
 function setup(o){
   Object.assign(S,{scene:"bridal",method:"general",date:"2027-05-01",dateEnd:"2027-05-31",cand:[],cands:[],
     brideZhi:"",groomZhi:"",brideBirth:{date:"",time:"",city:""},groomBirth:{date:"",time:"",city:""},
-    optLiyue:true,mact:"仪式",wenguAlive:true,tz:8,dayW:65,hourW:35,lon:120,city:""},o||{});
+    optLiyue:true,mact:"仪式",wengu:"both",tz:8,dayW:65,hourW:35,lon:120,city:""},o||{});
   sb._dayCache={};
 }
 function rows(){ return sb.collectRows(false); }
@@ -100,6 +100,39 @@ chk(!doublePenalty, "嫁娶一般法平/收/闭不在 F 维重复扣分");
   }
 }
 
+/* 5c) 翁姑四态：值翁/姑按对应在世与否回避，一方已不在则该位不忌 */
+{
+  const NAMES=["夫","妇","翁","姑","堂","厨","灶","第"];
+  function findDay(name){
+    for(let i=1;i<=28;i++){
+      const t="2027-07-"+String(i).padStart(2,"0");
+      const [y,m,d]=t.split("-").map(Number);
+      const idx=sb.zhoutangIndex(y,m,d);
+      if(idx!=null && NAMES[idx]===name) return t;
+    } return null;
+  }
+  const wengDay=findDay("翁"), guDay=findDay("姑");
+  chk(!!wengDay&&!!guDay, "抽样到值翁、值姑的日子");
+  if(wengDay&&guDay){
+    // 都在世：翁、姑日都回避
+    S.wengu="both"; sb._dayCache={};
+    let w=sb.sceneRuleDay(wengDay,120), g=sb.sceneRuleDay(guDay,120);
+    chk(w.items.some(x=>/值翁.*宜回避/.test(x.label)), "都在世：值翁回避");
+    chk(g.items.some(x=>/值姑.*宜回避/.test(x.label)), "都在世：值姑回避");
+    // 丈夫父亲不在世：翁日不忌，姑日仍回避
+    S.wengu="weng"; sb._dayCache={};
+    w=sb.sceneRuleDay(wengDay,120); g=sb.sceneRuleDay(guDay,120);
+    chk(w.items.some(x=>/值翁.*已不在，不忌/.test(x.label)), "父亲不在：值翁不忌");
+    chk(g.items.some(x=>/值姑.*宜回避/.test(x.label)), "父亲不在：值姑仍回避");
+    // 丈夫母亲不在世：姑日不忌，翁日仍回避
+    S.wengu="gu"; sb._dayCache={};
+    w=sb.sceneRuleDay(wengDay,120); g=sb.sceneRuleDay(guDay,120);
+    chk(w.items.some(x=>/值翁.*宜回避/.test(x.label)), "母亲不在：值翁仍回避");
+    chk(g.items.some(x=>/值姑.*已不在，不忌/.test(x.label)), "母亲不在：值姑不忌");
+    S.wengu="both";
+  }
+}
+
 /* 6) M 维：不将/大利月进婚嫁专用，且 G 维不重复计 */
 {
   let hit=null;
@@ -118,14 +151,14 @@ chk(!doublePenalty, "嫁娶一般法平/收/闭不在 F 维重复扣分");
 }
 
 /* 7) 记录留存含双方生辰 */
-setup({brideBirth:{date:"1995-08-12",time:"10:20",city:"上海"},groomBirth:{date:"1993-03-05",time:"",city:"北京"},mact:"拜堂",wenguAlive:false});
+setup({brideBirth:{date:"1995-08-12",time:"10:20",city:"上海"},groomBirth:{date:"1993-03-05",time:"",city:"北京"},mact:"拜堂",wengu:"none"});
 sb.render();
 sb.saveRecord();
 const dump=JSON.stringify(sb.localStorage._d);
 chk(dump.indexOf("1995-08-12")>=0, "记录留存含新娘生辰");
 chk(dump.indexOf("1993-03-05")>=0, "记录留存含新郎生辰");
 chk(dump.indexOf("拜堂")>=0, "记录留存含核心环节");
-chk(/wenguAlive\\\\?":false/.test(dump), "记录留存含翁姑状态");
+chk(/wengu.{0,6}none/.test(dump), "记录留存含翁姑状态");
 
 /* 7b) 日与月建三合/六合计为宜神（协纪嫁娶「宜」列三合、六合） */
 {
