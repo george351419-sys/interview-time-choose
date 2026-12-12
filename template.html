@@ -140,6 +140,8 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .bar-track{flex:1;height:8px;background:#EFE9DE;border-radius:5px;overflow:hidden;}
 .bar-fill{height:100%;background:var(--gold);border-radius:5px;}
 .bar-fill.hot{background:var(--red);}
+.bar-fill.mid{background:var(--gold);}
+.bar-fill.low{background:#C6BFB2;}
 .cmp{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px;}
 .cmp:last-of-type{border-bottom:none;}
 .cmp-d{font-family:"Noto Serif SC",serif;}
@@ -2008,7 +2010,16 @@ function calcBlock(r){
       out += line('得分：'+mStr+' ＝ '+g.M+'/25');
       out += line('备注：不将日 +8、新娘大利月 +6（小利月 +3）、周堂值堂/厨/灶/第 +4、日与新人年支六合 +4/人（三合局半合 +2/人）；无命中即 0，不设免费基数；日冲新人年支计入凶神直扣，不在此重复。');
       var wengAlive=S.wengu==="both"||S.wengu==="gu", guAlive=S.wengu==="both"||S.wengu==="weng";
-      out += line('周堂：本日值「'+(g.zt?g.zt.name:'—')+'」（丈夫父亲'+(wengAlive?'在世':'已不在')+'、丈夫母亲'+(guAlive?'在世':'已不在')+'，值对应位须回避）；值夫/妇为硬忌。');
+      var _ztName=g.zt?g.zt.name:'—', _ztTxt='';
+      if(_ztName==='翁'||_ztName==='姑'){
+        var _alive=_ztName==='翁'?wengAlive:guAlive;
+        _ztTxt=_alive?('值「'+_ztName+'」，对应'+(_ztName==='翁'?'丈夫父亲':'丈夫母亲')+'在世，宜回避（可避席或另择）'):('值「'+_ztName+'」，对应'+(_ztName==='翁'?'丈夫父亲':'丈夫母亲')+'已不在，该位不忌');
+      } else if(['堂','厨','灶','第'].indexOf(_ztName)>=0){
+        _ztTxt='值「'+_ztName+'」属周堂可用吉位，无需回避';
+      } else if(_ztName==='夫'||_ztName==='妇'){
+        _ztTxt='值「'+_ztName+'」为周堂所忌'+(S.ztStrict?'（严格口径硬忌）':'（默认协纪口径不必拘忌）');
+      } else { _ztTxt='—'; }
+      out += line('周堂：本日值「'+_ztName+'」，'+_ztTxt+'。翁姑位只看对应长辈是否在世：丈夫父亲不在世则「翁」位不忌，丈夫母亲不在世则「姑」位不忌；父母都不在世时，翁、姑两位均不忌。');
       /* 5）凶神直扣 */
       out += '<div class="cf"><b>5）凶神直扣 '+g.F+'</b></div>';
       out += line('得分：'+(g.badDet && g.badDet.length ? g.badDet.map(function(b){ return b.label+' −'+b.w; }).join('；') : '0'));
@@ -2643,7 +2654,8 @@ function vResult(){
     <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">${given ? (S.timeMode==="fixed" ? "固定候选时段" : "勾选的时段") : "时段分布（默认辰到戌，可在表单增删）"}</div>
     ${rows.slice().sort(function(a,b){return (a.date||"").localeCompare(b.date||"") || a.slot.h-b.slot.h;}).map(function(r){
       var dt = (multiDay() && r.date) ? shortDate(r.date)+" " : "";
-      return '<div class="bar-row"><span class="bar-lbl">'+dt+r.slot.name+'</span><div class="bar-track"><div class="bar-fill '+(r.score>=T_HI?'hot':'')+'" style="width:'+r.score+'%"></div></div><span style="font-size:11px;color:var(--ink3);width:24px;text-align:right;">'+r.score+'</span></div>';
+      var _bc = r.score>=T_HI?'hot':(r.score>=T_MID?'mid':'low');
+      return '<div class="bar-row"><span class="bar-lbl">'+dt+r.slot.name+'</span><div class="bar-track"><div class="bar-fill '+_bc+'" style="width:'+r.score+'%"></div></div><span style="font-size:11px;color:var(--ink3);width:24px;text-align:right;">'+r.score+'</span></div>';
     }).join("")}
   </div>
   <div class="card" style="padding:16px;margin-top:12px;${given ? "display:none;" : ""}">
