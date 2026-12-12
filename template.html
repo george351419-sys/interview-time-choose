@@ -1760,7 +1760,7 @@ function dayRuleHtml(dr){
   var parts=["农历"+lunarLabel(dr.lunar)+" · "+dr.jian.name+"日"];
   dr.good.forEach(function(g){ parts.push('<span style="color:#6B7A57;">吉·'+g+'</span>'); });
   dr.bad.forEach(function(b){ parts.push('<span style="color:#A63A2B;">忌·'+b+'</span>'); });
-  if(dr.xishen) parts.push('<span style="color:#7A6A3A;">喜神在'+dr.xishen+'方</span>');
+  if(dr.xishen) parts.push('<span style="color:#7A6A3A;">喜神在'+dr.xishen+'方</span>'+(S.scene==="house"?'<span style="color:#7A6A3A;">（进门、安床宜面向喜神方）</span>':''));
   return parts.join("　");
 }
 function sceneHeadline(r){
