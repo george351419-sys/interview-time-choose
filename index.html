@@ -4124,13 +4124,6 @@ function calcBlock(r){
   if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
   out += line('＝ <b>' + c.final + ' 分</b>');
 
-  var dp = d.mine.diParts;
-  out += '<div class="cf-h">地利的构成</div>';
-  if (dp.dir !== null && dp.dir !== undefined) {
-    out += line('宫对我的生克 ' + dp.rel + ' × 40% ＋ 月令旺衰 ' + dp.month + ' × 35% ＋ 前往方位 ' + dp.dir + ' × 25%');
-  } else {
-    out += line('宫对我的生克 ' + dp.rel + ' × 55% ＋ 月令旺衰 ' + dp.month + ' × 45%' + ((S.scene==="interview" && S.form === "remote") ? '（远程面试，地利权重已压到 1%，这一项不参与排序）' : '（未填前往方位，两项各占一半）'));
-  }
   out += '<div class="cf-h">分档线的来历</div>';
   var sceneName = S.scene==="house"?"入宅":(S.scene==="bridal"?"嫁娶":"阴宅");
   var cutBasis = (S.scene && S.scene !== "interview")
