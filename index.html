@@ -2144,7 +2144,7 @@ var INDUSTRY_GROUPS = [
 var WUXING_OPTS = ["金","木","水","火","土"];
 
 var S = {
-  scene:"interview", method:"general", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, modal:null, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
+  scene:"interview", method:"qimen", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, modal:null, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
   /* 阴宅：事项类型、仙命（亡者生年）、祭主（孝子）生肖、来龙方位（可选补龙，程序转五行） */
@@ -2731,7 +2731,7 @@ function generalDayScore(dr, opts){
      开业（开市）：店主＋合伙人合参（有生日并计日支/喜用），家人不参；坐向同样剔出总分只作参考。 */
   var isMove = (dr.act==="搬家");
   var isOpen = (dr.act==="开业");
-  /* 行业五行相合：比和 1、生我/我克(财) 0.75、我生(泄) 0.35、无涉 0.5；并入吉神项，封顶不变 */
+  /* 行业五行相合：比和 1、生我/我克(财) 0.75、我生(泄) 0.35、无涉 0.5；独立成项（25 分），替代开业坐山项，未填行业 0 起、不按中性作保 */
   var indWx = opts.industryWx || "", indScore = 0, indTxt = "";
   if (isOpen && indWx && dayWX){
     if (dayWX===indWx) { indScore=1; indTxt="行业五行「"+indWx+"」与日干支比和"; }
@@ -2739,12 +2739,13 @@ function generalDayScore(dr, opts){
     else if (KE[dayWX]===indWx) { indScore=0.75; indTxt="日干克行业为财星（我克为财，利求财）"; }
     else if (SHENG[dayWX]===indWx) { indScore=0.35; indTxt="日干生行业（泄气，偏弱）"; }
     else { indScore=0.5; indTxt="行业五行与日干无明显生克"; }
-    G = Math.min(25, G + Math.round(indScore*5*10)/10);
   }
+  var I = Math.round(indScore*25);   /* 行业相合 0–25，仅开业计入总分，顶替坐向项 */
   var P = genPersonScore(dr.dayZhi, dayWX, isMove, isOpen);
   var Pscore = Math.round(P.score*30*10)/10;
-  var total = Math.max(0, Math.round((B+G+Pscore+((isMove||isOpen)?0:H)-F)*10)/10);
-  return {B:B,Bjian:(dr.jian&&dr.jian.name)||"",G:G,F:F,P:Pscore,H:H,isMove:isMove,isOpen:isOpen,indWx:indWx,indScore:indScore,indTxt:indTxt,PTxt:P.txt,PScore:P.score,PDetail:P.detail,PRawW:P.rawW,total:total,dayWX:dayWX,badDet:badDet,remind:badDet.filter(function(b){return b.remind;}),fuShan:fs,sitBad:badDet.filter(function(b){return b.sit&&!b.remind;}),blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
+  var sitPart = isOpen ? I : ((isMove) ? 0 : H);   /* 开业：行业相合顶替坐向；搬家：坐向剔出总分；入宅：坐向计分 */
+  var total = Math.max(0, Math.round((B+G+Pscore+sitPart-F)*10)/10);
+  return {B:B,Bjian:(dr.jian&&dr.jian.name)||"",G:G,F:F,P:Pscore,H:H,I:I,isMove:isMove,isOpen:isOpen,indWx:indWx,indScore:indScore,indTxt:indTxt,PTxt:P.txt,PScore:P.score,PDetail:P.detail,PRawW:P.rawW,total:total,dayWX:dayWX,badDet:badDet,remind:badDet.filter(function(b){return b.remind;}),fuShan:fs,sitBad:badDet.filter(function(b){return b.sit&&!b.remind;}),blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
 }
 /* ===== 嫁娶一般法·日课评分 =====
    B 建除20 ＋ G 吉神25 ＋ P 双方八字30 ＋ M 婚嫁专用25 − F 凶神直扣
@@ -3781,7 +3782,7 @@ function deepBlock(r){
       parts.push({k:"婚嫁", v: "婚嫁专用 "+g.M+"/25"+(g.zt?("；周堂值「"+g.zt.name+"」"):"")+"；行嫁月与不将见上。"});
     } else if (!_gr) {
       parts.push({k:g.isOpen?"店主/合伙人":(g.isMove?"生肖":"家人"), v: g.PTxt+"（匹配 "+g.P+"/30）。"});
-      parts.push({k:"坐向", v: (g.isMove||g.isOpen) ? "坐向 "+g.H+"/25（参考项，不计入总分，总分相同时作排序参考；"+(g.isOpen?"开业":"搬家")+"坐向仅作方位参考"+(g.isOpen&&dr.caishen?"，日财神在"+dr.caishen+"方":"")+"）。" : ((S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（仅日辰冲坐山硬忌直扣；三煞/岁破等为提示不扣分）。" : "未填坐向，无扶山信号，按 0/25。")});
+      parts.push({k:g.isOpen?"行业相合":(g.isMove?"坐向":"坐向"), v: g.isOpen ? "行业相合 "+g.I+"/25（替代坐山项）；坐向仅作门面参考"+(dr.caishen?"，日财神在"+dr.caishen+"方":"")+"，不计入总分。" : (g.isMove ? "坐向 "+g.H+"/25（参考项，不计入总分，总分相同时作排序参考；搬家坐向仅作方位参考）。" : ((S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（仅日辰冲坐山硬忌直扣；三煞/岁破等为提示不扣分）。" : "未填坐向，无扶山信号，按 0/25。"))});
     }
     var _br = isBridalGeneral();
     if (!_gr){
@@ -3990,7 +3991,7 @@ function calcBlock(r){
     }
     var _dwPct = Math.round((t.dayW!=null?t.dayW:0.65)*100), _hwPct = 100-_dwPct;
     out += '<div class="cf-h1">'+(isHouseBlend()?'综合择时法':'一般择时法')+' · 日课评分（占 '+_dwPct+'%）</div>';
-    out += line('建除 '+g.B+'/20 ＋ 吉神'+(g.isOpen?'（含行业相合）':'')+' '+g.G+'/25 ＋ '+(g.isOpen?'店主/合伙人':(g.isMove?'生肖':'八字'))+'匹配 '+g.P+'/30'+(g.isMove||g.isOpen ? ' ＋ 坐向参考 '+g.H+'/25（不计入总分）' : ' ＋ 坐向 '+g.H+'/25')+' − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
+    out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ '+(g.isOpen?'店主/合伙人':(g.isMove?'生肖':'八字'))+'匹配 '+g.P+'/30'+(g.isOpen ? ' ＋ 行业相合 '+g.I+'/25' : (g.isMove ? ' ＋ 坐向参考 '+g.H+'/25（不计入总分）' : ' ＋ 坐向 '+g.H+'/25'))+' − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
     /* 1）建除 */
     out += '<div class="cf"><b>1）建除 '+g.B+'/20</b></div>';
     out += line('得分：'+(g.Bjian||'—')+' ＝ '+g.B+'/20');
@@ -4000,7 +4001,6 @@ function calcBlock(r){
     out += '<div class="cf"><b>2）吉神 '+g.G+'/25</b></div>';
     out += line('得分：'+gStr+' ＝ '+g.G+'/25');
     out += line('备注：天德/月德/天愿 +8、德合/天赦 +6、天马/驿马/月恩/四相/时德 +5、天喜/民日 +4；无命中即 0，不设免费基数，封顶 25。');
-    if (g.isOpen && g.indTxt) out += line('行业相合：'+g.indTxt+'（'+(g.indScore>=0.75?'生扶/比和，利求财':(g.indScore>=0.5?'中性':'泄气偏弱'))+'），已并入吉神分。');
     /* 3）家人/八字匹配 */
     out += '<div class="cf"><b>3）'+(g.isOpen?'店主/合伙人':(g.isMove?'生肖':'八字'))+'匹配 '+g.P+'/30</b></div>';
     if (g.PDetail && g.PDetail.length){
@@ -4014,13 +4014,19 @@ function calcBlock(r){
       out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
     }
     out += line('备注：'+(g.isOpen?'固定角色权重——店主 40＋合伙人 30，家人（子女/其他同住）不参；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化；单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%），喜用对照当日日干五行。':'固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。'+(g.isMove ? '搬家只按各角色生肖年支与时日地支冲合，不并计日支宫位与喜用。' : '单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）；喜用对照当日日干五行。'))+(g.isMove?'':' 年支/日支与当日日支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相破 0.45、相害 0.4、相刑 0.35、相冲 0、其余 0.7；喜用对照当日日干五行——正临喜用 1、生助喜用 0.75、泄喜用 0.35、克喜用 0、被喜用克/无涉 0.5。'));
-    /* 4）坐向 */
-    out += '<div class="cf"><b>4）坐向'+(g.isMove||g.isOpen?'（参考项，不计入总分）':' '+g.H+'/25')+'</b></div>';
-    var _sitW = (g.sitBad||[]).reduce(function(a,b){ return a+b.w; },0);
-    var _fsTxt = g.fuShan && g.fuShan.txt ? g.fuShan.txt : '未填坐向，无信号 0 计';
-    out += line('得分：'+_fsTxt+(_sitW>0 ? '；坐向凶忌 −'+_sitW+'（'+g.sitBad.map(function(b){return b.label;}).join('、')+'）' : '')+' ＝ '+g.H+'/25'+((g.isMove||g.isOpen) ? '（仅参考，不计入总分）' : ''));
-    if (g.isOpen && dr.caishen) out += line('财神方位：日财神在'+dr.caishen+'方，宜作门面朝向/收银台/供桌朝向参考，不计入总分。');
-    out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌中，仅「日辰冲坐山」等真硬忌直扣（−15）；三煞/岁破/太岁/五黄等入宅提示类不扣分。未填坐向无扶山信号，按 0 计，不按中性作保。'+(g.isMove ? '搬家以择吉进门、避主事生肖冲合为主，坐向不计入总分，仅在总分相同时作排序参考。' : (g.isOpen ? '开业以求财、避店主/合伙人冲合为主，坐向与财神方位仅作门面参考、不计入总分，总分相同时坐向分作排序参考。' : '')));
+    /* 4）开业：行业相合（25 分，顶替坐向项）；搬家/入宅：坐向 */
+    if (g.isOpen){
+      out += '<div class="cf"><b>4）行业相合 '+g.I+'/25</b></div>';
+      out += line('得分：'+(g.indTxt||'未填行业，无相合信号 0 计')+' ＝ '+g.I+'/25');
+      out += line('备注：行业五行与日干五行比对——比和（同五行）25、行业生日干（生扶）19、日干克行业（我克为财）19、无明显生克 12、日干生行业（泄气）9；未填行业 0 起，不按中性作保。本项替代开业坐山项，坐向与财神方位仅作门面参考、不计入总分。');
+      if (dr.caishen) out += line('财神方位：日财神在'+dr.caishen+'方，宜作门面朝向/收银台/供桌朝向参考，不计入总分。');
+    } else {
+      out += '<div class="cf"><b>4）坐向'+(g.isMove?'（参考项，不计入总分）':' '+g.H+'/25')+'</b></div>';
+      var _sitW = (g.sitBad||[]).reduce(function(a,b){ return a+b.w; },0);
+      var _fsTxt = g.fuShan && g.fuShan.txt ? g.fuShan.txt : '未填坐向，无信号 0 计';
+      out += line('得分：'+_fsTxt+(_sitW>0 ? '；坐向凶忌 −'+_sitW+'（'+g.sitBad.map(function(b){return b.label;}).join('、')+'）' : '')+' ＝ '+g.H+'/25'+(g.isMove ? '（仅参考，不计入总分）' : ''));
+      out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌中，仅「日辰冲坐山」等真硬忌直扣（−15）；三煞/岁破/太岁/五黄等入宅提示类不扣分。未填坐向无扶山信号，按 0 计，不按中性作保。'+(g.isMove ? '搬家以择吉进门、避主事生肖冲合为主，坐向不计入总分，仅在总分相同时作排序参考。' : ''));
+    }
     /* 5）凶神直扣 */
     var _ded = g.badDet.filter(function(b){ return !b.remind; }), _rem = g.badDet.filter(function(b){ return b.remind; });
     out += '<div class="cf"><b>5）凶神直扣 '+g.F+'</b></div>';
@@ -4284,7 +4290,7 @@ function vInput(){
         '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
         '<div class="seg-item '+(S.method==="blend"?"on":"")+'" data-method="blend">综合择时法</div>'+
         '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
-      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25；时辰＝黄道20＋吉神15＋日时干支关系30＋家人生肖25。综合择时法：日课沿用一般法，时辰＝黄道20＋时辰吉神15＋日时干支关系10＋家人生肖10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。三套口径独立，分数不可跨算法直接比较。<br>「搬家（移徙）」另按：坐向剔出总分、仅作方位参考；家人匹配只看生肖年支；时辰放开辰时至亥时；计时以贵重物品第一次跨进新宅正门为准。「开业（开市）」另按：店主＋合伙人合参（家人不参），行业类目归五行、与日相生/比和并入吉神；坐向与日财神方位仅作门面参考、不计分；时辰放宽全天（含夜间特殊行业）。</p></div>';
+      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25；时辰＝黄道20＋吉神15＋日时干支关系30＋家人生肖25。综合择时法：日课沿用一般法，时辰＝黄道20＋时辰吉神15＋日时干支关系10＋家人生肖10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。三套口径独立，分数不可跨算法直接比较。<br>「搬家（移徙）」另按：坐向剔出总分、仅作方位参考；家人匹配只看生肖年支；时辰放开辰时至亥时；计时以贵重物品第一次跨进新宅正门为准。「开业（开市）」另按：店主＋合伙人合参（家人不参），行业类目归五行、与日干支相生/比和独立计「行业相合」25 分（替代坐山项）；坐向与日财神方位仅作门面参考、不计分；时辰放宽全天（含夜间特殊行业）。</p></div>';
     var wxSeg='<div class="field"><label class="field-lbl">坐山五行取用口径</label><div class="seg">'+
         '<div class="seg-item '+(S.sitWxMode!=="fangwei"?"on":"")+'" data-sitwx="zheng">本山正五行</div>'+
         '<div class="seg-item '+(S.sitWxMode==="fangwei"?"on":"")+'" data-sitwx="fangwei">按八方位五行</div>'+
@@ -4309,7 +4315,7 @@ function vInput(){
         (validDate(S.birthDate)?'<p class="hint">23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p>':'<p class="hint">不填生日则在下方手动选择生肖；时间精确到分钟。</p>')+'</div>'+
       '<div class="field"><label class="field-lbl">'+(_open?'店主生肖':'户主生肖')+'</label>'+
         (S.hostZhi!==""?'<select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select>':(validDate(S.birthDate)?'<div class="birth-derived">'+(hz!=null?"属"+zhiName(hz):"未能推算")+'（由生日推算）</div>':'<select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select>'))+'</div>'+
-      (_open ? '<div class="field"><label class="field-lbl">经营行业（可选；按类目归五行，与日干支相生/比和加分）</label><select class="input" id="f-industry">'+_indOpts+'</select>'+_indCustom+'<p class="hint">类目有限时可选「自定义五行」手动指定；行业五行作为求财参考维度之一。</p></div>' : '')+
+      (_open ? '<div class="field"><label class="field-lbl">经营行业（可选；按类目归五行，独立计「行业相合」25 分）</label><select class="input" id="f-industry">'+_indOpts+'</select>'+_indCustom+'<p class="hint">类目有限时可选「自定义五行」手动指定；行业五行与日干比和/生扶/为财为吉，泄气偏弱，未填则该项 0 起。</p></div>' : '')+
       '<div class="field"><label class="field-lbl">'+(_open?'合伙人（可选；可空，填生日并计日支与喜用）':'配偶（可选；填生日则并计日支与喜用，用于全家八字匹配）')+'</label>'+
         birthTriggerHtml("spouse", _open?"点击选择合伙人出生年月日时分":"点击选择配偶出生年月日时分")+
         (validDate(sp.date)?'<div class="birth-derived" style="margin-top:8px;">'+(spZ!=null?"属"+zhiName(spZ):"未能推算")+'（由生日推算）　<a href="javascript:void(0)" id="sp-clear" style="color:#A63A2B;">清除生日</a></div>':'<select class="input" id="f-sp-zhi" style="margin-top:8px;">'+zhiOpts(sp.zhi||"")+'</select>')+
@@ -4462,7 +4468,7 @@ function vInput(){
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：${S.scene==="interview"?"面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。":"择日择时先由日课（冲煞、建星、行嫁月、合婚、三煞与吉神忌日）圈定日子，再由时家奇门盘给当天各时辰排序，把每一分是怎么来的展开可追溯。"}</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
-      <p style="margin:0 0 8px;"><b>评分原则</b>：${isBridalGeneral()?"嫁娶·一般择时法：日课＝建除20＋吉神25（天德/月德/德合/天赦/天愿/天喜，无命中即 0、不设免费基数，封顶25）＋双方八字适配30（夫妻宫日支35%＋日主喜用30%＋调候15%＋原局年支月支合冲20%，男女各50%）＋婚嫁专用25（不将日、大利月/小利月、嫁娶周堂八位、日与新人年支合冲，无命中即 0）− 凶神直扣（不可用级：月破/岁破/四离四绝/周堂值夫妇；日冲新人年支降为提示−4、三娘煞·十恶大败·红沙·杨公忌等泛忌在一般法降为提示−6、月三煞−8、月刑月厌四废五墓−6、大时天吏往亡−5、八专四忌四穷月害厌对亥日−4~6、平收闭建除计0分）；时辰＝黄道20＋时神15＋日时干支关系30＋双方生肖适配25（只按新人年支与时支冲合，四维90归一100），实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌压到中档线下沿，且日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，女命行嫁月属民间通书模块可关闭，分值为工程权重、非吉凶概率。":(isGraveGeneral()?"阴宅·一般择时法（v1.2）：日课＝通书G／补龙L／扶山S／相主M 四维按事项加权归一（动土·破土·启攒 25/20/25/15、安葬 20/20/25/20、立碑 20/15/30/20、入殓 45/0/0/30；迁坟按启攒/破土/安葬分阶段取权），时辰另计（黄道20＋时神15＋日时关系20＋山龙命45，入殓25%）。不可用级（≤45）：月破、岁破、四离四绝、日辰冲坐山、日冲仙命、日冲祭主、重丧三丧、坐山犯三煞（占山）、安葬遇四忌四穷；取土/施工方位犯三煞、临岁破方属「占方」，只作重扣（可改方位避开）；八煞、劫煞在一般法降为重扣（奇门口径仍硬忌），且三煞命中时劫煞不重复扣。A 级凶神只判资格不重复扣分。红沙/十恶大败/杨公忌等泛忌降为提示，不封顶。缺来龙/坐山/仙命时该项标注未评估并剔权，不按0分计，另显评估覆盖率；硬忌日在不可用带内按忌项数量递减，排序为「不可用日→不可用辰→适配分」。分值为工程权重、非吉凶概率，与奇门择时法不可跨算法比较。":((isGeneral()||isHouseBlend()) ? (isHouseBlend()?(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业五行相生/比和加分，坐向与财神方位仅作参考；":""))+"综合择时法：日课沿用一般法＝建除20＋吉神25＋家人/八字匹配30＋坐向25；时辰＝黄道20＋时辰吉神15＋日时干支关系10＋家人生肖10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。实用便利分单列（不计入术数分），另避五不遇时/日时相冲/时冲家人；日/时按可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，奇门盘口为补充，分值为工程权重，非吉凶概率。":(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业五行相生/比和加分，坐向与财神方位仅作参考；":""))+"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收0分、闭日软扣−4）；坐向按扶山/克山五行取分（扶山/比和25、泄山10、山克日6、克山0），无扶山信号 0 起，仅日辰冲坐山从坐向项直扣，三煞/岁破/五黄等提示类不扣分。时辰＝黄道20＋吉神15＋日时干支关系30＋家人生肖25（只按年支与时支冲合，四维90归一到100），实用便利分单列（不计入术数分），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日/时可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。"):"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"))}</p>
+      <p style="margin:0 0 8px;"><b>评分原则</b>：${isBridalGeneral()?"嫁娶·一般择时法：日课＝建除20＋吉神25（天德/月德/德合/天赦/天愿/天喜，无命中即 0、不设免费基数，封顶25）＋双方八字适配30（夫妻宫日支35%＋日主喜用30%＋调候15%＋原局年支月支合冲20%，男女各50%）＋婚嫁专用25（不将日、大利月/小利月、嫁娶周堂八位、日与新人年支合冲，无命中即 0）− 凶神直扣（不可用级：月破/岁破/四离四绝/周堂值夫妇；日冲新人年支降为提示−4、三娘煞·十恶大败·红沙·杨公忌等泛忌在一般法降为提示−6、月三煞−8、月刑月厌四废五墓−6、大时天吏往亡−5、八专四忌四穷月害厌对亥日−4~6、平收闭建除计0分）；时辰＝黄道20＋时神15＋日时干支关系30＋双方生肖适配25（只按新人年支与时支冲合，四维90归一100），实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌压到中档线下沿，且日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，女命行嫁月属民间通书模块可关闭，分值为工程权重、非吉凶概率。":(isGraveGeneral()?"阴宅·一般择时法（v1.2）：日课＝通书G／补龙L／扶山S／相主M 四维按事项加权归一（动土·破土·启攒 25/20/25/15、安葬 20/20/25/20、立碑 20/15/30/20、入殓 45/0/0/30；迁坟按启攒/破土/安葬分阶段取权），时辰另计（黄道20＋时神15＋日时关系20＋山龙命45，入殓25%）。不可用级（≤45）：月破、岁破、四离四绝、日辰冲坐山、日冲仙命、日冲祭主、重丧三丧、坐山犯三煞（占山）、安葬遇四忌四穷；取土/施工方位犯三煞、临岁破方属「占方」，只作重扣（可改方位避开）；八煞、劫煞在一般法降为重扣（奇门口径仍硬忌），且三煞命中时劫煞不重复扣。A 级凶神只判资格不重复扣分。红沙/十恶大败/杨公忌等泛忌降为提示，不封顶。缺来龙/坐山/仙命时该项标注未评估并剔权，不按0分计，另显评估覆盖率；硬忌日在不可用带内按忌项数量递减，排序为「不可用日→不可用辰→适配分」。分值为工程权重、非吉凶概率，与奇门择时法不可跨算法比较。":((isGeneral()||isHouseBlend()) ? (isHouseBlend()?(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业相合独立 25 分、替代坐山项，坐向与财神方位仅作参考；":""))+"综合择时法：日课沿用一般法＝建除20＋吉神25＋家人/八字匹配30＋坐向25；时辰＝黄道20＋时辰吉神15＋日时干支关系10＋家人生肖10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。实用便利分单列（不计入术数分），另避五不遇时/日时相冲/时冲家人；日/时按可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，奇门盘口为补充，分值为工程权重，非吉凶概率。":(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业相合独立 25 分、替代坐山项，坐向与财神方位仅作参考；":""))+"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收0分、闭日软扣−4）；坐向按扶山/克山五行取分（扶山/比和25、泄山10、山克日6、克山0），无扶山信号 0 起，仅日辰冲坐山从坐向项直扣，三煞/岁破/五黄等提示类不扣分。时辰＝黄道20＋吉神15＋日时干支关系30＋家人生肖25（只按年支与时支冲合，四维90归一到100），实用便利分单列（不计入术数分），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日/时可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。"):"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"))}</p>
       <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
@@ -4976,8 +4982,8 @@ function bind(){
   document.querySelectorAll("[data-scene]").forEach(function(el){
     el.onclick = function(){
       S.scene = el.dataset.scene;
-      /* 入宅与嫁娶默认一般法，阴宅/面试沿用奇门 */
-      S.method = (S.scene==="house" || S.scene==="bridal" || S.scene==="grave") ? "general" : "qimen";
+      /* 入宅族默认综合择时法，嫁娶/阴宅默认一般法，面试沿用奇门 */
+      S.method = S.scene==="house" ? "blend" : ((S.scene==="bridal"||S.scene==="grave") ? "general" : "qimen");
       S.cand = (S.scene==="house" && S.houseAct==="搬家") ? [4,5,6,7,8,9,10,11] : ((S.scene==="house" && S.houseAct==="开业") ? [0,1,2,3,4,5,6,7,8,9,10,11] : SCENE_META[S.scene].morning.slice()); S.cands = []; _dayCache = {}; render(true);
     };
   });
@@ -5185,7 +5191,7 @@ function restoreRecord(id){
   S.role = r.role || "lead"; S.job = r.job || "mgr"; S.topic = r.topic || "cap"; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
   S.candDate = validDate(S.date) ? S.date : ""; S._prof = null;
   S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || ""; S.birthCal = r.birthCal || "solar"; S.birthLunar = r.birthLunar || null;
-  S.scene = r.scene || "interview"; S.method = r.method || ((r.scene==="house"||r.scene==="bridal"||r.scene==="grave") ? "general" : "qimen"); S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
+  S.scene = r.scene || "interview"; S.method = r.method || (r.scene==="house" ? "blend" : ((r.scene==="bridal"||r.scene==="grave") ? "general" : "qimen")); S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
   S.sitMount = r.sitMount || ""; S.parentBirth = (r.parentBirth||[]).slice();
   S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longDir = r.longDir || ""; S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || ""; S.workDir = r.workDir || ""; S.stage = r.stage || ""; S.steleType = r.steleType || ""; S.dst = !!r.dst;
