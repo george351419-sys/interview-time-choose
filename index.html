@@ -65,6 +65,15 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .wheel-pad{height:60px;}
 .wheel-item{height:30px;line-height:30px;text-align:center;font-size:12px;color:var(--ink3);cursor:pointer;white-space:nowrap;}
 .wheel-item.on{color:var(--ink);font-weight:600;background:#FBF0EC;}
+.birth-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper2);padding:12px 13px;font-size:13px;color:var(--ink2);cursor:pointer;}
+.birth-trigger .ph{color:var(--ink3);}
+.birth-trigger .arrow{color:var(--ink3);font-size:12px;}
+.birth-derived{border:1px dashed var(--line);border-radius:10px;background:#F7F3EC;padding:11px 13px;font-size:13px;color:var(--ink2);}
+.birth-mask{position:fixed;inset:0;background:rgba(30,26,20,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;}
+.birth-modal{background:var(--paper2);border-radius:16px;width:100%;max-width:400px;padding:18px;box-shadow:var(--shadow);}
+.birth-modal h3{font-size:14px;margin:0 0 12px;font-family:var(--serif);}
+.birth-modal .modal-actions{display:flex;gap:10px;margin-top:14px;}
+.birth-modal .modal-actions .btn{flex:1;justify-content:center;}
 .cal-nav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px;}
 .cal-nav button{border:1px solid var(--line);background:var(--paper2);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;color:var(--ink2);line-height:1;}
 .cal-nav span{font-size:13px;color:var(--ink);}
@@ -2075,7 +2084,7 @@ var SLOTS = [
 var DEFAULT_CAND = [4,5,6,7,8,9,10];
 
 var S = {
-  scene:"interview", method:"general", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
+  scene:"interview", method:"general", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, modal:null, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
   /* 阴宅：事项类型、仙命（亡者生年）、祭主（孝子）生肖、来龙方位（可选补龙，程序转五行） */
@@ -3364,6 +3373,45 @@ function parentPickersHtml(i){
     wheelCol("day",p.d,ds,function(v){return v+"日";},tgt)+
   '</div>';
 }
+/* 由出生年月日时分推算年支（生肖），失败返回 null */
+function zhiFromBirth(dateStr,timeStr,lon){
+  if(!validDate(dateStr)) return null;
+  var y=+dateStr.slice(0,4), m=+dateStr.slice(5,7), d=+dateStr.slice(8,10);
+  var bth=(timeStr||"").split(":"), h=bth.length===2?+bth[0]:12, mi=bth.length===2?+bth[1]:0;
+  if(isNaN(h)) h=12; if(isNaN(mi)) mi=0;
+  try{ var pr=birthProfile(Date.UTC(y,m-1,d,h-(S.tz==null?8:S.tz),mi), lon||120, S.tz==null?8:S.tz); return pr?pr.pillars.yIdx%12:null; }catch(e){ return null; }
+}
+/* 生日滚筒弹窗：打开时快照，取消回滚；滚筒内即时写回，确定保留 */
+function openBirthPicker(target){
+  var o=birthTarget(target);
+  S.modal={target:target, date:o.date, time:o.time};
+  render(true);
+}
+function closeBirthPicker(keep){
+  if(!S.modal) return;
+  var o=birthTarget(S.modal.target);
+  if(!keep){ o.date=S.modal.date; o.time=S.modal.time; }
+  S.modal=null; _dayCache={}; render(true);
+}
+function birthTriggerHtml(target, ph){
+  var o=birthTarget(target);
+  var txt=validDate(o.date)?o.date+(o.time?" "+o.time:""):"";
+  return '<div class="birth-trigger" onclick="openBirthPicker(\''+target+'\')">'+
+    '<span>'+(txt||'<span class="ph">'+ph+'</span>')+'</span><span class="arrow">选择 ▾</span></div>';
+}
+function birthModalHtml(){
+  if(!S.modal) return "";
+  var t=S.modal.target;
+  var title=t==="host"?"户主出生年月日时分":t==="spouse"?"配偶出生年月日时分":t.indexOf("parent")===0?"父母生日（月日）":"出生年月日时分";
+  var wheels=t.indexOf("parent")===0?parentPickersHtml(t==="parent1"?0:1):birthPickersHtml(t);
+  return '<div class="birth-mask" onclick="closeBirthPicker(true)">'+
+    '<div class="birth-modal" onclick="event.stopPropagation()">'+
+    '<h3>'+title+'</h3>'+wheels+
+    '<div class="modal-actions">'+
+      '<button class="btn ghost" type="button" onclick="closeBirthPicker(false)">取消</button>'+
+      '<button class="btn red" type="button" onclick="closeBirthPicker(true)">确定</button>'+
+    '</div></div></div>';
+}
 function syncBirth(){
   var p=birthParts(); writeBirth(p.y,p.m,p.d,p.h,p.mi);
 }
@@ -3839,51 +3887,52 @@ function vInput(){
     return ZHI.map(function(z,i){ var on=arr.indexOf(i)>=0; return '<div class="chip '+(on?'on':'')+'" data-'+attr+'="'+i+'">'+zhiName(i)+'</div>'; }).join("");
   }
   var extraBody = "";
+  var sp=(S.members||[])[0]||{};
   var birthFields = '<div class="field"><label class="field-lbl">父母生日（可选；生日当天民俗避办喜事，仅按公历月日比对，年份不参与计算）</label>'+
-    '<div style="margin-bottom:8px;">'+parentPickersHtml(0)+'</div>'+
-    '<div>'+parentPickersHtml(1)+'</div></div>';
+    '<div style="margin-bottom:8px;">'+birthTriggerHtml("parent1","点击选择父亲生日（月日）")+'</div>'+
+    '<div>'+birthTriggerHtml("parent2","点击选择母亲生日（月日）")+'</div></div>';
   var mountOpts = '<option value="">不填（仅用八方位）</option>'+MOUNTAINS.map(function(m){ return '<option value="'+m[0]+'"'+(S.sitMount===m[0]?' selected':'')+'>'+m[0]+'山 · '+m[2]+'</option>';}).join('');
+  var houseAdv = "";
   if (S.scene==="house") {
-    extraBody =
-      '<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
+    var hz=zhiFromBirth(S.birthDate,S.birthTime,S.lon);
+    var spZ=zhiFromBirth(sp.date,sp.time,S.lon);
+    var methodSeg='<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
         '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
         '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
-      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣；坐向含扶山/克山五行辅助与流年三煞/太岁/岁破/五黄、日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25（四维满分90，按比例归一100），实用便利分单列不入术数分，另避五不遇时/日时相冲/时冲家人；日/时合成比例可配（默认 65/35）。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>'+
-      '<div class="field"><label class="field-lbl">户主（主事人）生肖</label><select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select></div>'+
-      '<div class="field"><label class="field-lbl">户主出生年月日时分（可选；拨动滚轮后计入，用于八字喜用匹配）</label>'+birthPickersHtml()+
-        '<p class="hint">填了生日：户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块），生肖未选时按生日年支自动取；不拨动滚轮则只按生肖。23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p></div>'+
+      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣；坐向含扶山/克山五行辅助与流年三煞/太岁/岁破/五黄、日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25（四维满分90，按比例归一100），实用便利分单列不入术数分，另避五不遇时/日时相冲/时冲家人；日/时合成比例可配（默认 65/35）。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>';
+    var wxSeg='<div class="field"><label class="field-lbl">坐山五行取用口径</label><div class="seg">'+
+        '<div class="seg-item '+(S.sitWxMode!=="fangwei"?"on":"")+'" data-sitwx="zheng">本山正五行</div>'+
+        '<div class="seg-item '+(S.sitWxMode==="fangwei"?"on":"")+'" data-sitwx="fangwei">按八方位五行</div>'+
+      '</div><p class="hint">正五行按二十四山本气（如寅甲卯乙木、辰戌丑未土、乾亥壬子癸水），四维隅位的干支山与所在方位五行不同，扶山须用本山五行；按八方位则一律取方位五行，口径较粗，供对照。</p></div>';
+    var ymodeSeg='<div class="field"><label class="field-lbl">太岁换年口径</label><div class="seg">'+
+        '<div class="seg-item '+(S.yearMode!=="dongzhi"?"on":"")+'" data-ymode="lichun">立春（八字派）</div>'+
+        '<div class="seg-item '+(S.yearMode==="dongzhi"?"on":"")+'" data-ymode="dongzhi">冬至（择日派）</div>'+
+      '</div><p class="hint">八字年柱恒以立春换年；此开关只决定太岁/三煞/岁破/五黄用哪一年，两者在立春前与冬至后各差一岁，可对照取用。</p></div>';
+    var xiuSeg='<div class="field"><label class="field-lbl">二十八宿值日（民俗参考，默认关）</label><div class="seg">'+
+        '<div class="seg-item '+(S.optXiu?"on":"")+'" data-xiu="1">开启</div>'+
+        '<div class="seg-item '+(S.optXiu?"":"on")+'" data-xiu="0">关闭</div>'+
+      '</div><p class="hint">二十八宿值日不属《协纪辨方书》般移宜忌条目，属通书民俗。本工具按 2026-12-11＝亢宿 的锚点、28 日一轮推算，吉凶两说并存者记「平」不妄断；开启仅作 ±6 内软提示，不改变可用性判断。</p></div>';
+    houseAdv = methodSeg+wxSeg+ymodeSeg+xiuSeg+birthFields;
+    extraBody =
+      '<div class="field"><label class="field-lbl">本日事项（决定三煞/岁破按动土硬忌还是迁入提示）</label><div class="seg">'+
+        ["入宅","修造","安床"].map(function(a){ return '<div class="seg-item '+((S.houseAct||"入宅")===a?"on":"")+'" data-act="'+a+'">'+a+'</div>'; }).join("")+
+      '</div><p class="hint">修造＝真动土，三煞/岁破为硬忌；入宅、安床是迁入布置、不破土，故降为民俗提示（古籍「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言）。</p></div>'+
+      '<div class="field"><label class="field-lbl">户主出生年月日时分（可选；填后自动推算生肖）</label>'+birthTriggerHtml("host","点击选择出生年月日时分")+
+        (validDate(S.birthDate)?'<p class="hint">23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p>':'<p class="hint">不填生日则在下方手动选择生肖；时间精确到分钟。</p>')+'</div>'+
+      '<div class="field"><label class="field-lbl">户主生肖</label>'+
+        (S.hostZhi!==""?'<select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select>':(validDate(S.birthDate)?'<div class="birth-derived">'+(hz!=null?"属"+zhiName(hz):"未能推算")+'（由生日推算）</div>':'<select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select>'))+'</div>'+
       '<div class="field"><label class="field-lbl" for="p-bcity">户主出生城市（可选，按出生地经度校真太阳时）</label><select class="input" id="p-bcity">'+cityOptsHtml(S.birthCity)+'</select></div>'+
       '<div class="field"><label class="field-lbl">配偶（可选；填生日则并计日支与喜用，用于全家八字匹配）</label>'+
-        '<select class="input" id="f-sp-zhi" style="margin-bottom:8px;">'+zhiOpts((S.members[0]||{}).zhi||"")+'</select>'+
-        birthPickersHtml("spouse")+
-        '<p class="hint">不选生肖、只拨生日时，按生日年支自动取；时间精确到分钟。</p></div>'+
+        birthTriggerHtml("spouse","点击选择配偶出生年月日时分")+
+        (validDate(sp.date)?'<div class="birth-derived" style="margin-top:8px;">'+(spZ!=null?"属"+zhiName(spZ):"未能推算")+'（由生日推算）</div>':'<select class="input" id="f-sp-zhi" style="margin-top:8px;">'+zhiOpts(sp.zhi||"")+'</select>')+
+        '<p class="hint">不选生肖、只填生日时，按生日年支自动取；时间精确到分钟。</p></div>'+
       '<div class="field"><label class="field-lbl">子女属相（可多选；整档合计 20 分，档内均分）</label><div class="chips">'+zodiacChips(S.childZhi||[],"zc")+'</div></div>'+
       '<div class="field"><label class="field-lbl">其他同住人属相（可多选；整档合计 10 分）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div>'+
         '<p class="hint">全家匹配按固定角色权重：户主 40＋配偶 30＋子女 20＋其他 10。未填生辰的角色不按中性值计入（不凭空作保），而是剔除后对已填者重归一化；有生日的成员并计「年支 45%＋日支 25%＋喜用 30%」。</p></div>'+
       '<div class="field"><label class="field-lbl">房屋坐向（八方位，可选；用于查三煞/太岁/五黄）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>'+
-      '<div class="field"><label class="field-lbl">二十四山坐山（可选，填了优先于八方位）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
-      '<div class="field"><label class="field-lbl">坐山五行取用口径</label><div class="seg">'+
-        '<div class="seg-item '+(S.sitWxMode!=="fangwei"?"on":"")+'" data-sitwx="zheng">本山正五行</div>'+
-        '<div class="seg-item '+(S.sitWxMode==="fangwei"?"on":"")+'" data-sitwx="fangwei">按八方位五行</div>'+
-      '</div><p class="hint">正五行按二十四山本气（如寅甲卯乙木、辰戌丑未土、乾亥壬子癸水），四维隅位的干支山与所在方位五行不同，扶山须用本山五行；按八方位则一律取方位五行，口径较粗，供对照。</p></div>'+
-      '<div class="field"><label class="field-lbl">本日事项（决定三煞/岁破按动土硬忌还是迁入提示）</label><div class="seg">'+
-        ["入宅","修造","安床"].map(function(a){ return '<div class="seg-item '+((S.houseAct||"入宅")===a?"on":"")+'" data-act="'+a+'">'+a+'</div>'; }).join("")+
-      '</div><p class="hint">修造＝真动土，三煞/岁破为硬忌；入宅、安床是迁入布置、不破土，故降为民俗提示（古籍「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言）。</p></div>'+
-      '<div class="field"><label class="field-lbl">太岁换年口径</label><div class="seg">'+
-        '<div class="seg-item '+(S.yearMode!=="dongzhi"?"on":"")+'" data-ymode="lichun">立春（八字派）</div>'+
-        '<div class="seg-item '+(S.yearMode==="dongzhi"?"on":"")+'" data-ymode="dongzhi">冬至（择日派）</div>'+
-      '</div><p class="hint">八字年柱恒以立春换年；此开关只决定太岁/三煞/岁破/五黄用哪一年，两者在立春前与冬至后各差一岁，可对照取用。</p></div>'+
-      '<div class="field"><label class="field-lbl">二十八宿值日（民俗参考，默认关）</label><div class="seg">'+
-        '<div class="seg-item '+(S.optXiu?"on":"")+'" data-xiu="1">开启</div>'+
-        '<div class="seg-item '+(S.optXiu?"":"on")+'" data-xiu="0">关闭</div>'+
-      '</div><p class="hint">二十八宿值日不属《协纪辨方书》般移宜忌条目，属通书民俗。本工具按 2026-12-11＝亢宿 的锚点、28 日一轮推算，吉凶两说并存者记「平」不妄断；开启仅作 ±6 内软提示，不改变可用性判断。</p></div>'+
-      birthFields;
+      '<div class="field"><label class="field-lbl">二十四山坐山（可选，填了优先于八方位）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>';
   } else if (S.scene==="bridal") {
     extraBody =
-      '<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
-        '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
-        '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
-      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》卷十一「嫁娶」宜忌为骨架——建除 20＋吉神 25（天德/月德/德合/天赦/天愿/不将/大利月）＋双方八字适配 30（夫妻宫/日主喜用/调候/原局合冲）＋婚嫁专用 25（不将、周堂、行嫁月、日与新人年支合冲）− 凶神直扣；时辰同五维（黄道/时神/日时关系/双方适配）另列实用便利分。奇门择时法：以时家奇门盘面为基底叠加日课宜忌。两套口径独立，分数不可跨算法比较。</p></div>'+
       '<div class="field"><label class="field-lbl">新娘（择月以新娘为主）</label>'+
         '<select class="input" id="f-bride" style="margin-bottom:8px;">'+zhiOpts(S.brideZhi)+'</select>'+
         '<div style="display:flex;gap:8px;"><input class="input" type="date" id="f-bdate" value="'+(S.brideBirth.date||"")+'" style="flex:1;"><input class="input" type="time" id="f-btime" value="'+(S.brideBirth.time||"")+'" style="width:110px;"></div>'+
@@ -3940,6 +3989,10 @@ function vInput(){
     extraBody = '<div class="field"><label class="field-lbl">这一面主要是谁在面</label><div class="roles" id="f-roles">'+roleCards+'</div></div>';
   }
   var advInterview = S.scene==="interview";
+  var bridalMethod = S.scene==="bridal" ? '<div class="field"><label class="field-lbl">择时算法</label><div class="seg">'+
+        '<div class="seg-item '+(S.method==="general"?"on":"")+'" data-method="general">一般择时法</div>'+
+        '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
+      '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》卷十一「嫁娶」宜忌为骨架——建除 20＋吉神 25（天德/月德/德合/天赦/天愿/不将/大利月）＋双方八字适配 30（夫妻宫/日主喜用/调候/原局合冲）＋婚嫁专用 25（不将、周堂、行嫁月、日与新人年支合冲）− 凶神直扣；时辰同五维（黄道/时神/日时关系/双方适配）另列实用便利分。奇门择时法：以时家奇门盘面为基底叠加日课宜忌。两套口径独立，分数不可跨算法比较。</p></div>' : "";
   var switchBody = "";
   if(!advInterview){
     switchBody = '<div class="field"><label class="field-lbl">民俗避讳</label>'+
@@ -3963,6 +4016,7 @@ function vInput(){
       <div class="seg">${[[65,35,"传统 65/35"],[70,30,"重日课 70/30"],[60,40,"重时辰 60/40"]].map(function(w){ return '<div class="seg-item '+((S.dayW===w[0])?"on":"")+'" data-wh="'+w[0]+'">'+w[2]+'</div>'; }).join("")}</div>
       <p class="hint">仅切换合成权重，不改各维满分；比重只影响「日课好、时辰一般」这类分歧场景，可用于检验结论是否稳健。</p></div>`}`;
   var advBody = `
+    ${bridalMethod}
     <div class="field"><label class="field-lbl" for="f-city">所在城市（一般留空即可）</label>
       <select class="input" id="f-city">${cityOpts}</select>
       <p class="hint">仅用于按经度校准时辰交界（影响时柱与起局时辰）；白天办事、不贴着时辰边界时，留空按基准东经 120° 即可。</p></div>
@@ -3975,9 +4029,11 @@ function vInput(){
     <div class="field"><label class="field-lbl">岗位性质</label><div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一面主要谈什么</label><div class="seg">${TOPICS.map(function(t){return '<div class="seg-item '+(t.id===S.topic?'on':'')+'" data-topic="'+t.id+'">'+t.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一轮具体怎么安排？（可多选）</label><div class="chips">${noteChips}</div><p class="hint">勾选这一轮的实际安排，系统据此调整六个要素的权重。</p></div>
-    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthPickersHtml()}<p class="hint">配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
+    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthTriggerHtml("host","点击选择出生日期与时辰")}<p class="hint">配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
     <div class="field"><label class="field-lbl" for="p-bcity">出生城市（按出生地经度定时辰，勿与办事地混用）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
-    ` : ''}`;
+    ` : ''}
+    ${houseAdv}
+    ${switchBody}`;
   var meta = SCENE_META[S.scene];
   return `
   <h2 class="sect-title">${meta.title}</h2>
@@ -3992,7 +4048,6 @@ function vInput(){
     </div>
     ${S.timeMode==='fixed' ? fixedBody : rangeBody}
     ${extraBody}
-    ${switchBody}
   </div>
   <div class="fold adv-fold ${S.advOpen?'on':''}">
     <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置<span style="font-weight:400;color:#6B8AA6;font-size:11px;">　城市${(S.scene==="house"||S.scene==="bridal")?' · 时区 · 权重':(advInterview?' · 形式 · 岗位 · 议题 · 安排 · 生辰':'')}</span></span><span class="adv-tag">${S.advOpen?'收起 ▴':'展开 ▾'}</span></div>
@@ -4003,6 +4058,7 @@ function vInput(){
     </div>
   </div>
   <button class="btn red" onclick="submitPro()">出详细结果</button>
+  ${birthModalHtml()}
   <div class="fold" style="margin-top:22px;">
     <div class="fold-hd" onclick="fold(this)"><span>项目背景与设计原则</span><span>▾</span></div>
     <div class="fold-body">

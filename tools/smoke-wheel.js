@@ -1,4 +1,4 @@
-/* 冒烟：校验出生滚筒（含分钟列）与配偶滚筒在各场景正常渲染、无残留 date 输入 */
+/* 冒烟：校验出生滚筒经弹窗打开后渲染、触发按钮在位、无残留 date 输入 */
 const fs = require("fs"), vm = require("vm");
 const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
 const script = html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/<\/?script>/g, "");
@@ -18,34 +18,44 @@ vm.runInContext(script, sandbox);
 let bad = 0;
 function check(name, cond){ console.log((cond?"ok ":"BAD ")+name); if(!cond) bad++; }
 
+const S = sandbox.S;
+function openModal(target){ S.modal={target:target, date:"", time:""}; sandbox.render(true); return VIEW.innerHTML; }
+function closeModal(){ S.modal=null; sandbox.render(true); }
+
 for (const scene of ["house","bridal","interview","grave"]) {
-  const S = sandbox.S;
   S.scene = scene; S.method = (scene==="interview") ? "qimen" : "general";
   S.members = [{role:"spouse",zhi:"",date:"",time:""}];
+  S.parentBirth = [];
   sandbox.render(true);
   const h = VIEW.innerHTML;
-  const hostWheels = (h.match(/data-birth="year" data-target="host"/g)||[]).length;
-  const spWheels = (h.match(/data-birth="year" data-target="spouse"/g)||[]).length;
-  const minuteCols = (h.match(/data-birth="minute"/g)||[]).length;
-  const oldDateInput = h.includes("f-sp-date");
-  const parentMonth = (h.match(/data-birth="month" data-target="parent1"/g)||[]).length + (h.match(/data-birth="month" data-target="parent2"/g)||[]).length;
-  const parentDay = (h.match(/data-birth="day" data-target="parent1"/g)||[]).length + (h.match(/data-birth="day" data-target="parent2"/g)||[]).length;
-  console.log(`-- ${scene}: host=${hostWheels} spouse=${spWheels} minute=${minuteCols} oldDateInput=${oldDateInput} parentMonth=${parentMonth} parentDay=${parentDay}`);
-  if (scene==="house"){
-    check("house 户主滚筒存在", hostWheels===1);
-    check("house 配偶滚筒存在", spWheels===1);
-    check("house 分钟列存在(2 组)", minuteCols===2);
-    check("配偶旧 date 输入已移除", !oldDateInput);
-    check("父母月日滚筒存在(各 2 列)", parentMonth===2 && parentDay===2);
-  } else if (scene==="bridal"){
-    check("嫁娶父母月日滚筒存在(各 2 列)", parentMonth===2 && parentDay===2);
-  } else {
-    check(scene+" 无配偶滚筒(非入宅)", spWheels===0);
-  }
+  const triggers = (h.match(/birth-trigger/g)||[]).length;
+  check(scene+" 生日触发按钮在位", scene==="grave" ? triggers===0 : triggers>=1);
   check(scene+" 结果卡片无 undefined 文案", !h.includes("undefined"));
 }
 
-const S = sandbox.S;
+/* house：弹窗内户主滚筒含年/分钟列 */
+S.scene="house"; S.method="general"; S.modal=null;
+let h=openModal("host");
+check("户主弹窗滚筒年列", /data-birth="year" data-target="host"/.test(h));
+check("户主弹窗滚筒分钟列", /data-birth="minute" data-target="host"/.test(h));
+closeModal();
+h=openModal("spouse");
+check("配偶弹窗滚筒年列", /data-birth="year" data-target="spouse"/.test(h));
+check("配偶弹窗分钟列", /data-birth="minute" data-target="spouse"/.test(h));
+closeModal();
+h=openModal("parent1");
+check("父母弹窗月日滚筒", /data-birth="month" data-target="parent1"/.test(h) && /data-birth="day" data-target="parent1"/.test(h));
+closeModal();
+
+/* 无生日时生肖选择器在位；填生日后显示推算生肖 */
+S.birthDate=""; S.birthTime=""; S.hostZhi="";
+sandbox.render(true);
+check("未填生日显示户主生肖选择器", !!VIEW.innerHTML.match(/id="f-host"/));
+S.birthDate="1990-02-13"; S.birthTime="16:00";
+sandbox.render(true);
+check("填生日后隐藏生肖选择器", !VIEW.innerHTML.match(/id="f-host"/));
+check("填生日后显示推算生肖", VIEW.innerHTML.includes("由生日推算"));
+
 const t = sandbox.birthTarget("spouse");
 sandbox.writeBirthTo(t, 1992, 6, 15, 8, 40);
 check("配偶写回 date", S.members[0].date==="1992-06-15");
