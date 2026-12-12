@@ -13,7 +13,8 @@ var rows=evalDay("2026-12-12",120,false,null);
 var vals=[];
 rows.forEach(function(r){ var h=r.gDetail&&r.gDetail.hour; if(h&&h.T2>0) console.log(r.slot.name, "T2", h.T2, "bT2", h.bT2, "det", JSON.stringify(h.T2d)); vals.push(h?h.T2:0); });
 console.log("max T2", Math.max.apply(null,vals));
-// blend 模式 bT2 满分核对
+// blend 模式 bT2(/15) 与 T5(/45) 核对
 S.method="blend"; global._dayCache={};
 var rows2=evalDay("2026-12-12",120,false,null);
-console.log("blend max bT2", Math.max.apply(null,rows2.map(function(r){return r.gDetail&&r.gDetail.hour?r.gDetail.hour.bT2:0;})));
+console.log("blend max bT2(/15)", Math.max.apply(null,rows2.map(function(r){return r.gDetail&&r.gDetail.hour?r.gDetail.hour.bT2:0;})));
+console.log("blend max T5(/45)", Math.max.apply(null,rows2.map(function(r){return r.gDetail&&r.gDetail.hour?r.gDetail.hour.T5:0;})));
