@@ -1100,11 +1100,11 @@ function _isXing(a,b){
 }
 function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   var T1 = (shen && shen[1]) ? 20 : 0;          /* 黄道20；黑道不设免费基数，记 0 */
-  var T2 = 0, _t2n = [], _t2d = [];             /* 时辰吉神：无命中即 0，不设免费基数 */
+  var T2 = 0, _t2n = [], _t2d = [];             /* 时辰吉神：无命中即 0，不设免费基数；贵人/禄/旺支位互异，单辰最多命中一项，按命中最强神计 */
   if (dr.dayGan!=null){
-    if ((GUIREN[GAN[dr.dayGan]]||[]).indexOf(s.zhi)>=0){ T2+=6; _t2n.push("贵人时"); _t2d.push({name:"贵人时",w:6}); }
-    if (LU_ZHI[dr.dayGan]===s.zhi){ T2+=5; _t2n.push("日禄时"); _t2d.push({name:"日禄时",w:5}); }
-    if (EMPOWER_ZHI[dr.dayGan]===s.zhi){ T2+=4; _t2n.push("帝旺时"); _t2d.push({name:"帝旺时",w:4}); }
+    if ((GUIREN[GAN[dr.dayGan]]||[]).indexOf(s.zhi)>=0){ T2+=15; _t2n.push("贵人时"); _t2d.push({name:"贵人时",w:15}); }
+    if (LU_ZHI[dr.dayGan]===s.zhi){ T2+=12; _t2n.push("日禄时"); _t2d.push({name:"日禄时",w:12}); }
+    if (EMPOWER_ZHI[dr.dayGan]===s.zhi){ T2+=10; _t2n.push("帝旺时"); _t2d.push({name:"帝旺时",w:10}); }
   }
   T2 = Math.min(15,T2);
   /* 只由 T1/T2 推出的值神文案：阴宅展示用，避免把「扶龙时/三合时」这类走 slotAdj 的辅助标注
@@ -1494,7 +1494,7 @@ var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,6
 var TIER_CAL_SCENE = { house:[57,74], bridal:[60,77], grave:[58,76] };
 /* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v3 凶神分级直扣＋坐向含冲山＋奇门比例子分口径） */
 /* 嫁娶一般法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；G/M 维去免费基数后） */
-var TIER_CAL_GENERAL = { house:[32,44], houseMove:[34,45], houseOpen:[32,44], bridal:[32,43], grave:[52,62] };   /* houseMove＝搬家(移徙)、houseOpen＝开业(开市)：五年全量标定 p50/p85 */
+var TIER_CAL_GENERAL = { house:[33,45], houseMove:[35,45], houseOpen:[33,45], bridal:[31,45], grave:[52,62] };   /* houseMove＝搬家(移徙)、houseOpen＝开业(开市)：五年全量标定 p50/p85；grave 沿用 v1.2 阴宅专用标定 */
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 47），取 45 */
 var HARD_CAP = 45;
@@ -2071,7 +2071,7 @@ function calcBlock(r){
       var t2s = t.T2d && t.T2d.length ? t.T2d.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
       out += '<div class="cf"><b>2）时辰吉神 '+t.T2+'/15</b></div>';
       out += line('得分：'+t2s+' ＝ '+t.T2+'/15');
-      out += line('备注：天乙贵人时 +6、日禄时 +5、帝旺时 +4；无命中即 0，不设免费基数，封顶 15。');
+      out += line('备注：天乙贵人时 +15、日禄时 +12、帝旺时 +10；三神支位互异、单辰最多命中一项，按命中最强神计；无命中即 0，不设免费基数，封顶 15。');
       /* 3）日时干支关系 */
       out += '<div class="cf"><b>3）日时干支关系 '+t.T3+'/30</b></div>';
       out += line('得分：地支 '+t.T3z+'/20 ＋ 天干 '+t.T3g+'/10 ＝ '+t.T3+'/30');
@@ -2162,7 +2162,7 @@ function calcBlock(r){
     var t2s = t.T2d && t.T2d.length ? t.T2d.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
     out += '<div class="cf"><b>2）时辰吉神 '+t2show+'/'+t2cap+'</b></div>';
     out += line('得分：'+t2s+' ＝ '+t2show+'/'+t2cap);
-    out += line('备注：天乙贵人时 +6、日禄时 +5、帝旺时 +4；无命中即 0，不设免费基数。');
+    out += line('备注：天乙贵人时 +15、日禄时 +12、帝旺时 +10；三神支位互异、单辰最多命中一项，按命中最强神计；无命中即 0，不设免费基数。');
     /* 3）日时干支关系 */
     out += '<div class="cf"><b>3）日时干支关系 '+t3show+'/'+t3cap+'</b></div>';
     out += line('得分：地支 '+t.T3z+'/20 ＋ 天干 '+t.T3g+'/10 ＝ '+t.T3+'/30');

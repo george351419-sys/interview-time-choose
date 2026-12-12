@@ -121,13 +121,13 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   S.scene = "house"; S.method = "qimen"; sandbox.setCut();
   if (sandbox.T_MID !== 57 || sandbox.T_HI !== 74) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "house"; S.method = "general"; sandbox.setCut();
-  if (sandbox.T_MID !== 32 || sandbox.T_HI !== 44) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 33 || sandbox.T_HI !== 45) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "blend"; sandbox.setCut();
-  if (sandbox.T_MID !== 32 || sandbox.T_HI !== 44) { console.log("FAIL house 综合法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 33 || sandbox.T_HI !== 45) { console.log("FAIL house 综合法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "qimen";
-  /* 嫁娶默认一般法：32/43；奇门择时法 60/77 */
+  /* 嫁娶默认一般法：31/45；奇门择时法 60/77 */
   S.scene = "bridal"; S.method = "general"; sandbox.setCut();
-  if (sandbox.T_MID !== 32 || sandbox.T_HI !== 43) { console.log("FAIL bridal 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 31 || sandbox.T_HI !== 45) { console.log("FAIL bridal 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "qimen"; sandbox.setCut();
   if (sandbox.T_MID !== 60 || sandbox.T_HI !== 77) { console.log("FAIL bridal 奇门分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "general";
@@ -139,7 +139,7 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   sandbox.S.scene="grave"; sandbox.S.method="general";
   sandbox.setCut();
   if (sandbox.T_MID !== 52 || sandbox.T_HI !== 62) { console.log("FAIL grave 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house奇门 57/74、house一般 32/44、bridal一般 32/43、bridal奇门 60/77、grave奇门 58/76、grave一般 52/62、interview-lead 53/71");
+  console.log("分档线 ok：house奇门 57/74、house一般 33/45、bridal一般 31/45、bridal奇门 60/77、grave奇门 58/76、grave一般 52/62、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 
