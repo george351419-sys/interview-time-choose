@@ -1524,6 +1524,12 @@ var RISK = {
   low:["容易被追问到边界，答不上来会很被动。","对方情绪可能偏紧，别跟着急。","损失通常出在细节，不在大方向。"]
 };
 /* 盘面注意事项：把术语翻成面试里能做的动作 */
+/* 注意块只保留慎/忌/说明，不列吉神（吉项分散注意力）；去掉前缀，展示处按序号列出 */
+function cautionNotes(dr){
+  if (!dr || !dr.notes) return [];
+  return dr.notes.filter(function(n){ return n.indexOf("吉：") !== 0; })
+    .map(function(n){ return n.replace(/^(忌：|慎：|说明：)/, ""); });
+}
 function cautions(r){
   var out = [];
   var fc0 = r.detail.facts || {};
@@ -1719,14 +1725,14 @@ function givenBlock(arr){
       : (r.dayRule ? '<div class="slot-tip"><span>'+dayRuleHtml(r.dayRule)+'</span></div>' : '');
     var noteTxt = ivG
       ? (cautions(r)[0] || "盘面无明显硬伤，按准备好的顺序讲即可。")
-      : (r.dayRule ? r.dayRule.notes.join("；") : (cautions(r)[0] || "盘面无明显硬伤。"));
+      : (r.dayRule ? (function(){ var _c = cautionNotes(r.dayRule); return _c.length ? _c.map(function(x,i){ return (i+1)+"."+x; }).join("；") : "当日无慎忌提示。"; })() : (cautions(r)[0] || "盘面无明显硬伤。"));
     var clashTag = r.slotClash ? '<span style="color:#A63A2B;font-size:11px;"> 冲主事</span>' : '';
     if (r.dayClash) clashTag += '<span style="color:#A63A2B;font-size:11px;"> 日时相冲</span>';
     /* 辰注配色：黑道/相冲/伏吟/克泄龙 一律标红，其余标绿 */
     if (r.shen) clashTag += '<span style="color:'+(/黑道|相冲|伏吟|克龙|泄龙/.test(r.shen)?"#A63A2B":"#3E7D4F")+';font-size:11px;"> '+r.shen+'</span>';
     var noteTxt = ivG
       ? (cautions(r)[0] || "盘面无明显硬伤，按准备好的顺序讲即可。")
-      : (r.dayRule ? r.dayRule.notes.join("；") : (cautions(r)[0] || "盘面无明显硬伤。"));
+      : (r.dayRule ? (function(){ var _c = cautionNotes(r.dayRule); return _c.length ? _c.map(function(x,i){ return (i+1)+"."+x; }).join("；") : "当日无慎忌提示。"; })() : (cautions(r)[0] || "盘面无明显硬伤。"));
     return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag+dt+pillarsText(r)+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body"><div class="slot-say"><span>'+sceneHeadline(r)+'</span></div>'+
       tipHtml+
@@ -2172,7 +2178,7 @@ function calcBlock(r){
     } else {
       out += line('得分：'+(t.T4txt||'—')+' ＝ '+t4show+'/'+t4cap);
     }
-    out += line('备注：时辰地支与各家人年支比对，未填生辰不计入；合冲刑害破口径与日课家人适配一致。');
+    out += line('备注：时辰地支与各家人年支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相破 0.45、相害 0.4、相刑 0.35、相冲 0、其余 0.7；未填生辰不计入，不按中性作保。');
     /* 5）奇门遁甲评分（仅综合法）：沿用奇门择时法盘面，展开主事/对照宫六因子，便于追溯 T5 来源 */
     if (isHouseBlend() && r.detail){
       var c = r.calc, d = r.detail;
@@ -2711,7 +2717,7 @@ function vResult(){
         '<div class="read-line"><span class="read-k k2">风险</span><span class="read-v">'+pick(RISK[k], (r.date||S.date)+r.slot.name+'r')+'</span></div>'+
         '<div class="read-line"><span class="read-k k3">怎么说</span><span class="read-v">'+(k==="hot"? '主动把这一格定下来："'+line+'"' : '只能接受这一格时，把最想说的那句放在开场两分钟内。')+'</span></div>'+
         '<div class="read-line"><span class="read-k k4">注意</span><span class="read-v">'+cautions(r).join("<br>")+'</span></div>'
-      : '<div class="read-line"><span class="read-k k4">注意</span><span class="read-v">'+(r.dayRule ? r.dayRule.notes.join("；") : cautions(r).join("；"))+'</span></div>';
+      : '<div class="read-line"><span class="read-k k4">注意</span><span class="read-v">'+(r.dayRule ? (function(){ var _c = cautionNotes(r.dayRule); return _c.length ? _c.map(function(x,i){ return (i+1)+"."+x; }).join("；") : "当日无慎忌提示。"; })() : cautions(r).join("；"))+'</span></div>';
     var pillars = r.pillars ? r.pillars.year+'年 '+r.pillars.month+'月 '+r.pillars.day+'日 '+r.pillars.hour+'时' : '';
     return '<div class="card read">'+
       '<div class="read-t"><b>'+lbl+'　'+r.slot.name+' '+r.slot.t+'</b>'+dt+'<span>'+r.score+' 分</span></div>'+
@@ -2719,8 +2725,8 @@ function vResult(){
       '<div class="read-head">'+sceneHeadline(r)+(r.dayRule?'<div class="w-line" style="margin-top:4px;">'+dayRuleHtml(r.dayRule)+'</div>':'')+
         (r.conv!=null?'<div class="w-line" style="margin-top:2px;color:var(--ink3);">实用便利 '+r.conv+'/10（到场是否方便，不计入吉凶分）</div>':'')+'</div>'+
       readLines+
-      '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>这一格怎么用</span><span>▾</span></div><div class="fold-body">'+deepBlock(r)+'</div></div>'+
-      '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>分是怎么打的</span><span>▾</span></div><div class="fold-body">'+
+      '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>'+(ivR?'这一格怎么用':'该时辰概述')+'</span><span>▾</span></div><div class="fold-body">'+deepBlock(r)+'</div></div>'+
+      '<div class="fold"><div class="fold-hd" onclick="fold(this)"><span>'+(ivR?'分是怎么打的':'计分过程')+'</span><span>▾</span></div><div class="fold-body">'+
         calcBlock(r)+
         (r.gDetail
           ? '<div class="cf-h">四柱</div><div class="cf">'+r.pillars.year+' · '+r.pillars.month+' · '+r.pillars.day+' · '+r.pillars.hour+'</div>'
