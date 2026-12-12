@@ -1420,6 +1420,18 @@ function lunarMonthDays(y,m,d){
   }
   return 30;
 }
+/* 农历年月日 → 公历日期：在该年附近逐日反查 lunarFromDate，返回 {y,m,d} 或 null */
+function lunarToSolar(ly,lm,ld,leap){
+  leap = !!leap;
+  if(ly<1900||ly>2100) return null;
+  var start=Date.UTC(ly-1,11,20), end=Date.UTC(ly+1,1,10);
+  for(var ms=start; ms<=end; ms+=86400000){
+    var dt=new Date(ms), y=dt.getUTCFullYear(), m=dt.getUTCMonth()+1, d=dt.getUTCDate();
+    var l=lunarFromDate(y,m,d);
+    if(l.year===ly && l.month===lm && l.day===ld && !!l.leap===leap) return {y:y,m:m,d:d};
+  }
+  return null;
+}
 /* 周堂位索引：大月顺数、小月逆数，均自初一（夫）起 */
 function zhoutangIndex(y,m,d){
   var l=lunarFromDate(y,m,d);
@@ -2098,11 +2110,11 @@ var S = {
   /* v6 权重：日课/时辰合成比例，默认 65/35；流派预设一键切换 */
   dayW:65, hourW:35,
   /* v6 家人：结构化成员（角色＋生肖/生日），未知角色不按中性计入，做权重重归一 */
-  members:[{role:"spouse",zhi:"",date:"",time:""}],
+  members:[{role:"spouse",zhi:"",date:"",time:"",city:"",cal:"solar",lunar:null}],
   /* v6.2 嫁娶：双方生辰（date/time/city）、核心事项、翁姑在世（周堂回避条件） */
-  brideBirth:{date:"",time:"",city:""}, groomBirth:{date:"",time:"",city:""}, mact:"仪式", wengu:"both",
+  brideBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, groomBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, mact:"仪式", wengu:"both",
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
-  birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", gender:"f", job:"money", topic:"cap"
+  birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", birthCal:"solar", birthLunar:null, gender:"f", job:"money", topic:"cap"
 };
 
 /* ===================== 工具 ===================== */
@@ -2381,7 +2393,7 @@ function memberProfile(m){
   if (m.date){
     var y=+m.date.slice(0,4), mo=+m.date.slice(5,7), d=+m.date.slice(8,10);
     var t=(m.time||"").split(":"), h=t.length===2?+t[0]:12, mi=t.length===2?+t[1]:0;
-    var pr = birthProfile(Date.UTC(y,mo-1,d,h-(S.tz||8),mi||0), S.lon||120, S.tz||8);
+    var pr = birthProfile(Date.UTC(y,mo-1,d,h-(S.tz||8),mi||0), cityLon(m.city||""), S.tz||8);
     if (pr){ o.z = pr.pillars.yIdx%12; o.dayZ = pr.pillars.dIdx%12; o.xiyong = pr.xiyong; }
   }
   return o.z==null ? null : o;
@@ -2969,7 +2981,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc){
 function evalDay(dateStr, lon, light, only){
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
-  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time;}).join("-")].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.birthCal||"solar", JSON.stringify(S.birthLunar||null), candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time+":"+(m.city||"")+":"+(m.cal||"solar")+":"+JSON.stringify(m.lunar||null);}).join("-")].join("|");
   /* 本命盘：精算通道且填了出生日期才算；面试为求测人，入宅一般法为户主（复用同一套八字喜用模块）。
      出生地经度与办事地经度分开，不混用。放在缓存命中之前，保证结果页读 S._prof 时始终是最新命局。 */
   var prof = null;
@@ -3326,14 +3338,27 @@ function birthTarget(t){
   if(t==="bride") return S.brideBirth;
   if(t==="groom") return S.groomBirth;
   if(t==="spouse"){
-    if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""};
+    if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:"",city:"",cal:"solar",lunar:null};
     return S.members[0];
   }
-  return { get date(){return S.birthDate;}, set date(v){S.birthDate=v;}, get time(){return S.birthTime;}, set time(v){S.birthTime=v;} };
+  return {
+    get date(){return S.birthDate;}, set date(v){S.birthDate=v;},
+    get time(){return S.birthTime;}, set time(v){S.birthTime=v;},
+    get city(){return S.birthCity;}, set city(v){S.birthCity=v;},
+    get cal(){return S.birthCal||"solar";}, set cal(v){S.birthCal=v;},
+    get lunar(){return S.birthLunar;}, set lunar(v){S.birthLunar=v;}
+  };
 }
 function writeBirthTo(o,y,m,d,h,mi){
-  var dim=daysInMonth(y,m); if(d>dim) d=dim;
-  o.date=y+"-"+pad2(m)+"-"+pad2(d);
+  if(o.cal==="lunar"){
+    o.lunar={y:y,m:m,d:d};
+    var s=lunarToSolar(y,m,d,false);
+    o.date=s ? (s.y+"-"+pad2(s.m)+"-"+pad2(s.d)) : "";
+  } else {
+    o.lunar=null;
+    var dim=daysInMonth(y,m); if(d>dim) d=dim;
+    o.date=y+"-"+pad2(m)+"-"+pad2(d);
+  }
   o.time=pad2(h)+":"+pad2(mi);
 }
 function writeBirth(y,m,d,h,mi){
@@ -3345,10 +3370,18 @@ function wheelCol(col, cur, list, fmt, target){
   var items=list.map(function(v){ return '<div class="wheel-item'+(v===cur?" on":"")+'" data-col="'+col+'" data-target="'+target+'" data-v="'+v+'">'+fmt(v)+'</div>'; }).join("");
   return '<div class="wheel" data-birth="'+col+'" data-target="'+target+'"><div class="wheel-pad"></div>'+items+'<div class="wheel-pad"></div></div>';
 }
+function birthPickerParts(o){
+  if(o.cal==="lunar" && o.lunar){
+    var p=partsOf("",o.time||"");
+    p.y=o.lunar.y; p.m=o.lunar.m; p.d=o.lunar.d; return p;
+  }
+  return partsOf(o.date,o.time);
+}
 function birthPickersHtml(target){
   target=target||"host";
   var o=birthTarget(target);
-  var p=partsOf(o.date,o.time); var dim=daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
+  var p=birthPickerParts(o);
+  var dim=(o.cal==="lunar")?30:daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
   var ys=[],ms=[],ds=[],hs=[],mis=[];
   for(var y=1940;y<=2010;y++) ys.push(y);
   for(var m=1;m<=12;m++) ms.push(m);
@@ -3388,13 +3421,13 @@ function zhiFromBirth(dateStr,timeStr,lon){
 /* 生日滚筒弹窗：打开时快照，取消回滚；滚筒内即时写回，确定保留 */
 function openBirthPicker(target){
   var o=birthTarget(target);
-  S.modal={target:target, date:o.date, time:o.time};
+  S.modal={target:target, date:o.date, time:o.time, city:o.city, cal:o.cal, lunar:o.lunar?JSON.parse(JSON.stringify(o.lunar)):null};
   render(true);
 }
 function closeBirthPicker(keep){
   if(!S.modal) return;
   var o=birthTarget(S.modal.target);
-  if(!keep){ o.date=S.modal.date; o.time=S.modal.time; }
+  if(!keep){ o.date=S.modal.date; o.time=S.modal.time; o.city=S.modal.city; o.cal=S.modal.cal; o.lunar=S.modal.lunar?JSON.parse(JSON.stringify(S.modal.lunar)):null; }
   S.modal=null; _dayCache={}; render(true);
 }
 function birthTriggerHtml(target, ph){
@@ -3406,11 +3439,15 @@ function birthTriggerHtml(target, ph){
 function birthModalHtml(){
   if(!S.modal) return "";
   var t=S.modal.target;
+  var o=birthTarget(t);
   var title=t==="host"?"户主出生年月日时分":t==="spouse"?"配偶出生年月日时分":t==="bride"?"新娘出生年月日时分":t==="groom"?"新郎出生年月日时分":t.indexOf("parent")===0?"父母生日（月日）":"出生年月日时分";
   var wheels=t.indexOf("parent")===0?parentPickersHtml(t==="parent1"?0:1):birthPickersHtml(t);
+  var hasCity=t.indexOf("parent")!==0;
+  var calSeg=hasCity?'<div class="seg" style="margin:0 0 10px;"><div class="seg-item '+(o.cal==="solar"?"on":"")+'" data-cal="solar">阳历</div><div class="seg-item '+(o.cal==="lunar"?"on":"")+'" data-cal="lunar">农历</div></div>':"";
+  var citySel=hasCity?'<select class="input" id="modal-city" style="margin:10px 0;">'+cityOptsHtml(o.city)+'</select>':"";
   return '<div class="birth-mask" onclick="closeBirthPicker(true)">'+
     '<div class="birth-modal" onclick="event.stopPropagation()">'+
-    '<h3>'+title+'</h3>'+wheels+
+    '<h3>'+title+'</h3>'+calSeg+wheels+citySel+
     '<div class="modal-actions">'+
       '<button class="btn ghost" type="button" onclick="closeBirthPicker(false)">取消</button>'+
       '<button class="btn red" type="button" onclick="closeBirthPicker(true)">确定</button>'+
@@ -3926,7 +3963,6 @@ function vInput(){
         (validDate(S.birthDate)?'<p class="hint">23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p>':'<p class="hint">不填生日则在下方手动选择生肖；时间精确到分钟。</p>')+'</div>'+
       '<div class="field"><label class="field-lbl">户主生肖</label>'+
         (S.hostZhi!==""?'<select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select>':(validDate(S.birthDate)?'<div class="birth-derived">'+(hz!=null?"属"+zhiName(hz):"未能推算")+'（由生日推算）</div>':'<select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select>'))+'</div>'+
-      '<div class="field"><label class="field-lbl" for="p-bcity">户主出生城市（可选，按出生地经度校真太阳时）</label><select class="input" id="p-bcity">'+cityOptsHtml(S.birthCity)+'</select></div>'+
       '<div class="field"><label class="field-lbl">配偶（可选；填生日则并计日支与喜用，用于全家八字匹配）</label>'+
         birthTriggerHtml("spouse","点击选择配偶出生年月日时分")+
         (validDate(sp.date)?'<div class="birth-derived" style="margin-top:8px;">'+(spZ!=null?"属"+zhiName(spZ):"未能推算")+'（由生日推算）</div>':'<select class="input" id="f-sp-zhi" style="margin-top:8px;">'+zhiOpts(sp.zhi||"")+'</select>')+
@@ -3934,19 +3970,19 @@ function vInput(){
       '<div class="field"><label class="field-lbl">子女属相（可多选；整档合计 20 分，档内均分）</label><div class="chips">'+zodiacChips(S.childZhi||[],"zc")+'</div></div>'+
       '<div class="field"><label class="field-lbl">其他同住人属相（可多选；整档合计 10 分）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div>'+
         '<p class="hint">全家匹配按固定角色权重：户主 40＋配偶 30＋子女 20＋其他 10。未填生辰的角色不按中性值计入（不凭空作保），而是剔除后对已填者重归一化；有生日的成员并计「年支 45%＋日支 25%＋喜用 30%」。</p></div>'+
-      '<div class="field"><label class="field-lbl">房屋坐向（八方位，可选；用于查三煞/太岁/五黄）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>'+
-      '<div class="field"><label class="field-lbl">二十四山坐山（可选，填了优先于八方位）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>';
+      '<div class="field"><label class="field-lbl">二十四山坐山（可选；填了则八方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+      (S.sitMount
+        ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，房屋坐向（八方位）无需再填</div></div>'
+        : '<div class="field"><label class="field-lbl">房屋坐向（八方位，可选；用于查三煞/太岁/五黄）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>');
   } else if (S.scene==="bridal") {
     extraBody =
       '<div class="field"><label class="field-lbl">新娘（择月以新娘为主）</label>'+
         '<select class="input" id="f-bride" style="margin-bottom:8px;">'+zhiOpts(S.brideZhi)+'</select>'+
         birthTriggerHtml("bride","点击选择新娘出生年月日时分")+
-        '<select class="input" id="f-bcity" style="margin-top:8px;">'+cityOptsHtml(S.brideBirth.city||"")+'</select>'+
         '<p class="hint">生肖用于行嫁月与冲避；生日＋出生城市用于排四柱（出生地经度校真太阳时），算夫妻宫（日支）、日主喜用与调候。只填生肖也能算，只是命理维度会标注「未计」。</p></div>'+
       '<div class="field"><label class="field-lbl">新郎</label>'+
         '<select class="input" id="f-groom" style="margin-bottom:8px;">'+zhiOpts(S.groomZhi)+'</select>'+
-        birthTriggerHtml("groom","点击选择新郎出生年月日时分")+
-        '<select class="input" id="f-gcity" style="margin-top:8px;">'+cityOptsHtml(S.groomBirth.city||"")+'</select></div>'+
+        birthTriggerHtml("groom","点击选择新郎出生年月日时分")+'</div>'+
       '<div class="field"><label class="field-lbl">双方父母生肖（可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.parentsZhi,"zp")+'</div></div>'+
       '<div class="field"><label class="field-lbl">翁姑（丈夫的父亲和母亲）是否在世</label><div class="seg">'+
         '<div class="seg-item '+(S.wengu==="both"?"on":"")+'" data-wengu="both">都在世（回避）</div>'+
@@ -3986,8 +4022,10 @@ function vInput(){
         ? '<div class="field"><label class="field-lbl">墓地方位（本事项不参）</label><p class="hint">入殓属丧仪，不涉墓地坐向与来龙，坐向／来龙／分金不参与计算（补龙、扶山权重为 0），故此处不设输入；切到安葬、动土、立碑等事项后会自动出现。</p></div>'
         : ('<div class="field"><label class="field-lbl">来龙方位（可选，按现场罗经格定入首龙所在方位；程序自动转五行，判扶龙/泄龙/克龙）</label><select class="input" id="f-longdir"><option value="" '+(S.longDir===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+DIRS.map(function(x){ var wx=dirWx(x); return '<option value="'+x+'"'+(S.longDir===x?" selected":"")+'>'+x+'（'+wx+'）</option>'; }).join("")+'</select></div>'+
           '<div class="field"><label class="field-lbl">分金 / 透地龙干支（可选，罗经格定；取六十甲子纳音与来龙同参扶泄）</label><select class="input" id="f-fenjin"><option value="" '+(S.fenjin===""?"selected":"")+'>不填</option>'+GZ60.map(function(g){ return '<option value="'+g+'"'+(S.fenjin===g?" selected":"")+'>'+g+'</option>'; }).join("")+'</select></div>'+
-          '<div class="field"><label class="field-lbl">墓穴坐向（八方位，可选；用于查三煞/太岁/五黄/八煞/劫煞）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>'+
-          '<div class="field"><label class="field-lbl">二十四山坐山（可选，填了优先于八方位）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+          '<div class="field"><label class="field-lbl">二十四山坐山（可选；填了则八方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+          (S.sitMount
+            ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，墓穴坐向（八方位）无需再填</div></div>'
+            : '<div class="field"><label class="field-lbl">墓穴坐向（八方位，可选；用于查三煞/太岁/五黄/八煞/劫煞）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.sitDir===x?'on':'')+'" data-sitdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.sitDir===''?'on':'')+'" data-sitdir="">不填</div></div></div>')+
           '<p class="hint">输入精度边界：只填「八方位」时按方位粗判（三煞/岁破/五黄/八煞/劫煞按方位归支），不等于已定二十四山；填到二十四山才做山家判断；坐度、分金、入首龙实测度数属专业层，本工具只用其干支纳音，不代替罗经定盘。</p>'+
           (_workDirOn()
             ? '<div class="field"><label class="field-lbl">实际施工／取土方位（可选，按现场挖掘、取土所在方位填；查三煞方、岁破方）</label><div class="chips">'+DIRS.map(function(x){return '<div class="chip '+(S.workDir===x?'on':'')+'" data-workdir="'+x+'">'+x+'</div>';}).join('')+'<div class="chip '+(S.workDir===''?'on':'')+'" data-workdir="">不填</div></div></div>'
@@ -4036,8 +4074,7 @@ function vInput(){
     <div class="field"><label class="field-lbl">岗位性质</label><div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一面主要谈什么</label><div class="seg">${TOPICS.map(function(t){return '<div class="seg-item '+(t.id===S.topic?'on':'')+'" data-topic="'+t.id+'">'+t.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一轮具体怎么安排？（可多选）</label><div class="chips">${noteChips}</div><p class="hint">勾选这一轮的实际安排，系统据此调整六个要素的权重。</p></div>
-    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthTriggerHtml("host","点击选择出生日期与时辰")}<p class="hint">配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
-    <div class="field"><label class="field-lbl" for="p-bcity">出生城市（按出生地经度定时辰，勿与办事地混用）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
+    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthTriggerHtml("host","点击选择出生日期与时辰")}<p class="hint">出生城市在弹窗内选择，配合经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
     ` : ''}
     ${houseAdv}
     ${switchBody}`;
@@ -4050,8 +4087,8 @@ function vInput(){
     <div class="seg">${sceneSeg}</div>
     <div class="group-lbl">时间安排</div>
     <div class="seg">
-      <div class="seg-item ${S.timeMode==='range'?'on':''}" data-timemode="range">给定时间区间</div>
-      <div class="seg-item ${S.timeMode==='fixed'?'on':''}" data-timemode="fixed">给定几天范围</div>
+      <div class="seg-item ${S.timeMode==='range'?'on':''}" data-timemode="range">${S.scene==="interview"?"自己排时间":"给定时间区间"}</div>
+      <div class="seg-item ${S.timeMode==='fixed'?'on':''}" data-timemode="fixed">${S.scene==="interview"?"给定固定时段":"给定几天范围"}</div>
     </div>
     ${S.timeMode==='fixed' ? fixedBody : rangeBody}
     ${extraBody}
@@ -4175,8 +4212,7 @@ function vPro(){
   <h2 class="sect-title">再补几件事</h2>
   <p class="sect-sub">补完可以叠加命局喜忌</p>
   <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthTriggerHtml("host","点击选择出生日期与时辰")}</div>
-  <div class="field"><label class="field-lbl">出生城市（出生地经度，与面试地分开）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
-  <p class="hint">填出生证明上的钟表时间，配合出生城市经度换算真太阳时；23 点后出生日期填当天。这一步只算喜用与旺衰，不需要性别。</p>
+  <p class="hint">出生城市在弹窗内选择，配合经度换算真太阳时；23 点后出生日期填当天。这一步只算喜用与旺衰，不需要性别。</p>
   <div class="field"><label class="field-lbl">岗位性质</label>
     <div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
   <div class="field"><label class="field-lbl">这一面主要谈什么</label>
@@ -4556,8 +4592,19 @@ function bind(){
       },120);
     };
   });
-  var pbc = document.getElementById("p-bcity");
-  if (pbc) pbc.onchange = function(e){ S.birthCity = e.target.value; _dayCache = {}; render(true); };
+  document.querySelectorAll("[data-cal]").forEach(function(el){
+    el.onclick=function(){
+      var o=birthTarget(S.modal.target);
+      o.cal=el.dataset.cal;
+      if(o.cal==="lunar" && !o.lunar && validDate(o.date)){
+        var bp=partsOf(o.date,o.time); var l=lunarFromDate(bp.y,bp.m,bp.d);
+        if(l) o.lunar={y:l.year,m:l.month,d:l.day};
+      }
+      _dayCache={}; render(true);
+    };
+  });
+  var mc = document.getElementById("modal-city");
+  if (mc) mc.onchange = function(e){ birthTarget(S.modal.target).city = e.target.value; _dayCache = {}; render(true); };
   var bcl = document.getElementById("b-clear");
   if (bcl) bcl.onclick = function(){ S.birthDate = ""; S.birthTime = ""; S.birthHour = ""; _dayCache = {}; render(true); };
 
@@ -4595,10 +4642,6 @@ function bind(){
   });
   var ftz = document.getElementById("f-tz");
   if (ftz) ftz.onchange = function(e){ S.tz = +e.target.value; _dayCache = {}; render(true); };
-  var fbc = document.getElementById("f-bcity");
-  if (fbc) fbc.onchange = function(e){ S.brideBirth.city = e.target.value; _dayCache = {}; render(true); };
-  var fgc = document.getElementById("f-gcity");
-  if (fgc) fgc.onchange = function(e){ S.groomBirth.city = e.target.value; _dayCache = {}; render(true); };
   var fsp = document.getElementById("f-sp-zhi");
   if (fsp) fsp.onchange = function(e){ if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""}; S.members[0].zhi = e.target.value; _dayCache = {}; render(true); };
   document.querySelectorAll("[data-folk]").forEach(function(el){
@@ -4703,8 +4746,6 @@ function submitPro(){
   if (d && d.value) S.date = d.value;
   var dEnd = document.getElementById("f-dateEnd");
   if (dEnd) S.dateEnd = dEnd.value;
-  var pbc = document.getElementById("p-bcity");
-  if (pbc) S.birthCity = pbc.value;
   if (!validDate(S.date)) S.date = todayStr();
   if (S.timeMode === "fixed") {
     /* 尊重用户在候选日期框里选的值；仅当它非法时才回退到主表单日期 */
@@ -4743,7 +4784,7 @@ function saveRecord(){
     mact: S.mact, wengu: S.wengu||"both", ztStrict: S.ztStrict === true,
     dayW: S.dayW, hourW: S.hourW,
     job: S.job, topic: S.topic, noteTags: S.noteTags.slice(),
-    birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "",
+    birthDate: S.birthDate || "", birthTime: S.birthTime || "", birthHour: S.birthHour || "", birthCity: S.birthCity || "", birthCal: S.birthCal || "solar", birthLunar: S.birthLunar || null,
     best: { name: best.slot.name, t: best.slot.t, score: best.score, say: sceneHeadline(best), date: best.date || "" },
     rows: rows.slice(0,5).map(function(r){ return { name: r.slot.name, t: r.slot.t, score: r.score, date: r.date || "" }; }),
     accurate: "pending", passed: "pending", chosen: "", feeling: "", feedback: ""
@@ -4776,7 +4817,7 @@ function restoreRecord(id){
   S.cand = (r.cand && r.cand.length) ? r.cand.slice() : DEFAULT_CAND.slice(); S.timeMode = r.timeMode || "range"; S.city = r.city || ""; S.form = r.form || "remote";
   S.role = r.role || "lead"; S.job = r.job || "mgr"; S.topic = r.topic || "cap"; S.noteTags = (r.noteTags || []).slice(); S.dir = r.dir || ""; S.formTouched = true;
   S.candDate = validDate(S.date) ? S.date : ""; S._prof = null;
-  S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || "";
+  S.birthDate = r.birthDate || ""; S.birthTime = r.birthTime || ""; S.birthHour = r.birthHour || ""; S.birthCity = r.birthCity || ""; S.birthCal = r.birthCal || "solar"; S.birthLunar = r.birthLunar || null;
   S.scene = r.scene || "interview"; S.method = r.method || ((r.scene==="house"||r.scene==="bridal"||r.scene==="grave") ? "general" : "qimen"); S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
   S.sitMount = r.sitMount || ""; S.parentBirth = (r.parentBirth||[]).slice();

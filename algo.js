@@ -1232,6 +1232,18 @@ function lunarMonthDays(y,m,d){
   }
   return 30;
 }
+/* 农历年月日 → 公历日期：在该年附近逐日反查 lunarFromDate，返回 {y,m,d} 或 null */
+function lunarToSolar(ly,lm,ld,leap){
+  leap = !!leap;
+  if(ly<1900||ly>2100) return null;
+  var start=Date.UTC(ly-1,11,20), end=Date.UTC(ly+1,1,10);
+  for(var ms=start; ms<=end; ms+=86400000){
+    var dt=new Date(ms), y=dt.getUTCFullYear(), m=dt.getUTCMonth()+1, d=dt.getUTCDate();
+    var l=lunarFromDate(y,m,d);
+    if(l.year===ly && l.month===lm && l.day===ld && !!l.leap===leap) return {y:y,m:m,d:d};
+  }
+  return null;
+}
 /* 周堂位索引：大月顺数、小月逆数，均自初一（夫）起 */
 function zhoutangIndex(y,m,d){
   var l=lunarFromDate(y,m,d);

@@ -19,12 +19,12 @@ let bad = 0;
 function check(name, cond){ console.log((cond?"ok ":"BAD ")+name); if(!cond) bad++; }
 
 const S = sandbox.S;
-function openModal(target){ S.modal={target:target, date:"", time:""}; sandbox.render(true); return VIEW.innerHTML; }
+function openModal(target){ const o=sandbox.birthTarget(target); S.modal={target:target,date:o.date,time:o.time,city:o.city,cal:o.cal,lunar:o.lunar?JSON.parse(JSON.stringify(o.lunar)):null}; sandbox.render(true); return VIEW.innerHTML; }
 function closeModal(){ S.modal=null; sandbox.render(true); }
 
 for (const scene of ["house","bridal","interview","grave"]) {
   S.scene = scene; S.method = (scene==="interview") ? "qimen" : "general";
-  S.members = [{role:"spouse",zhi:"",date:"",time:""}];
+  S.members = [{role:"spouse",zhi:"",date:"",time:"",city:"",cal:"solar",lunar:null}];
   S.parentBirth = [];
   sandbox.render(true);
   const h = VIEW.innerHTML;
@@ -72,6 +72,16 @@ sandbox.writeBirthTo(sandbox.birthTarget("parent2"), 1990, 12, 31, 15, 0);
 check("父母生日写回(年占位)", S.parentBirth[0]==="1990-06-15" && S.parentBirth[1]==="1990-12-31");
 const mm = sandbox._birthMMDD(S.parentBirth);
 check("_birthMMDD 仅取月日", mm[0]==="06-15" && mm[1]==="12-31");
+
+/* 农历/公历互转往返一致 */
+const lp = sandbox.lunarFromDate(1990,2,13);
+const bs = sandbox.lunarToSolar(lp.year,lp.month,lp.day,lp.leap);
+check("农历转公历往返一致", bs && bs.y===1990 && bs.m===2 && bs.d===13);
+/* 弹窗内城市选择器在位 */
+S.modal=null; const mh=openModal("host");
+check("生日弹窗含出生城市", mh.includes('id="modal-city"'));
+check("弹窗含阳历/农历切换", mh.includes('data-cal="solar"') && mh.includes('data-cal="lunar"'));
+closeModal();
 
 console.log(bad?("BAD "+bad):"SMOKE_OK");
 process.exit(bad?1:0);
