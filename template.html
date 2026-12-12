@@ -495,7 +495,7 @@ function isBridalBlend(){ return S.scene==="bridal" && S.method==="blend"; }
 function isBridalAny(){ return isBridalGeneral()||isBridalBlend(); }
 function isGraveGeneral(){ return S.scene==="grave" && S.method==="general"; }
 var GEN_JIAN_B = {"成":20,"开":20,"定":15,"满":12,"除":10,"建":8,"执":6,"危":5,"收":0,"平":0,"破":0,"闭":0};
-var GEN_GOOD_W = {"天德贵人":8,"月德贵人":8,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"天喜临日":4};
+var GEN_GOOD_W = {"天德贵人":8,"月德贵人":8,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"天喜临日":4,"日与月建六合":4,"日与月建三合":3};
 /* 地支匹配度：冲0、六合1、三合局半合0.95、同支0.8、六破0.45、相害0.4、三刑0.35、其余0.7。
    注意：两支同属三合局只算「半合」，不论完整三合局成立、不论合化。 */
 function genZhiMatch(dz, z){
@@ -1497,7 +1497,7 @@ var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,6
 var TIER_CAL_SCENE = { house:[57,74], bridal:[60,77], grave:[58,76] };
 /* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v3 凶神分级直扣＋坐向含冲山＋奇门比例子分口径） */
 /* 嫁娶一般法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；G/M 维去免费基数后） */
-var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,41], houseMove:[34,45], houseMoveBlend:[30,43], houseOpen:[33,45], houseOpenBlend:[30,42], bridal:[31,45], bridalBlend:[30,41], grave:[55,65] };   /* houseMove＝搬家(移徙)、houseOpen＝开业(开市)；general/blend 分别按五年全量标定；grave 按正常日（未 block）终分 p50/p85，硬忌日压到递减带不进中档 */
+var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,41], houseMove:[34,45], houseMoveBlend:[30,43], houseOpen:[33,45], houseOpenBlend:[30,42], bridal:[31,45], bridalBlend:[30,42], grave:[55,65] };   /* houseMove＝搬家(移徙)、houseOpen＝开业(开市)；general/blend 分别按五年全量标定；grave 按正常日（未 block）终分 p50/p85，硬忌日压到递减带不进中档 */
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 47），取 45 */
 var HARD_CAP = 45;
@@ -2030,7 +2030,7 @@ function calcBlock(r){
       var gStr = g.goodDetail && g.goodDetail.length ? g.goodDetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
       out += '<div class="cf"><b>2）吉神 '+g.G+'/25</b></div>';
       out += line('得分：'+gStr+' ＝ '+g.G+'/25');
-      out += line('备注：天德/月德 +8、天德合/月德合/天赦 +6、天马/驿马 +5、天喜 +4；无命中即 0，不设免费基数，封顶 25。');
+      out += line('备注：天德/月德 +8、天德合/月德合/天赦 +6、天马/驿马 +5、天喜 +4、日与月建六合 +4、日与月建三合 +3；无命中即 0，不设免费基数，封顶 25。');
       /* 3）双方八字适配 */
       out += '<div class="cf"><b>3）双方八字适配 '+g.P+'/30</b></div>';
       if (g.Pdetail){
@@ -2058,7 +2058,7 @@ function calcBlock(r){
       var mStr = g.Mdetail && g.Mdetail.length ? g.Mdetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
       out += '<div class="cf"><b>4）婚嫁专用 '+g.M+'/25</b></div>';
       out += line('得分：'+mStr+' ＝ '+g.M+'/25');
-      out += line('备注：不将日 +8、新娘大利月 +6（小利月 +3）、周堂值堂/厨/灶/第 +4、日与新人年支六合 +4/人（三合局半合 +2/人）；无命中即 0，不设免费基数；日冲新人年支计入凶神直扣，不在此重复。');
+      out += line('备注：不将日 +8、新娘大利月 +6（小利月 +3）、周堂值堂/厨/灶/第 +4、日与新人年支六合 +4/人（三合局半合 +2/人）；无命中即 0，不设免费基数；日冲新人年支计入凶神直扣，不在此重复。年支六合/三合分别对新郎、新娘各判一次，双六合需两人同年支，常规现实上限约 24。');
       var wengAlive=S.wengu==="both"||S.wengu==="gu", guAlive=S.wengu==="both"||S.wengu==="weng";
       var _ztName=g.zt?g.zt.name:'—', _ztTxt='';
       if(_ztName==='翁'||_ztName==='姑'){
