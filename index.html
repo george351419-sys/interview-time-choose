@@ -3299,8 +3299,19 @@ function partsOf(dateStr,timeStr){
 }
 function birthParts(){ return partsOf(S.birthDate, S.birthTime); }
 function daysInMonth(y,m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
-/* 出生选择器目标：host 映射到 S.birthDate/S.birthTime；spouse 映射到 S.members[0] */
+/* 父母生日：仅取公历月日做民俗软忌，年份为占位、不参与计算；time 不用 */
+function parentTarget(i){
+  return {
+    get date(){ return S.parentBirth[i]||""; },
+    set date(v){ S.parentBirth[i]=v; },
+    get time(){ return ""; },
+    set time(v){}
+  };
+}
+/* 出生选择器目标：host 映射到 S.birthDate/S.birthTime；spouse 映射到 S.members[0]；parent1/2 映射到 S.parentBirth */
 function birthTarget(t){
+  if(t==="parent1") return parentTarget(0);
+  if(t==="parent2") return parentTarget(1);
   if(t==="spouse"){
     if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""};
     return S.members[0];
@@ -3339,6 +3350,18 @@ function birthPickersHtml(target){
     wheelCol("day",p.d,ds,function(v){return v+"日";},target)+
     wheelCol("hour",p.h,hs,hf,target)+
     wheelCol("minute",p.mi,mis,mf,target)+
+  '</div>';
+}
+function parentPickersHtml(i){
+  var tgt = i===0?"parent1":"parent2";
+  var o=birthTarget(tgt);
+  var p=partsOf(o.date,""); var dim=daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
+  var ms=[],ds=[];
+  for(var m=1;m<=12;m++) ms.push(m);
+  for(var d=1;d<=dim;d++) ds.push(d);
+  return '<div class="wheel-row">'+
+    wheelCol("month",p.m,ms,function(v){return v+"月";},tgt)+
+    wheelCol("day",p.d,ds,function(v){return v+"日";},tgt)+
   '</div>';
 }
 function syncBirth(){
@@ -3815,9 +3838,9 @@ function vInput(){
     return ZHI.map(function(z,i){ var on=arr.indexOf(i)>=0; return '<div class="chip '+(on?'on':'')+'" data-'+attr+'="'+i+'">'+zhiName(i)+'</div>'; }).join("");
   }
   var extraBody = "";
-  var birthFields = '<div class="field"><label class="field-lbl">父母生日（可选；生日当天民俗避办喜事，按公历月日比对）</label>'+
-    '<input class="input" type="date" id="p-birth1" value="'+(S.parentBirth[0]||'')+'" style="margin-bottom:8px;">'+
-    '<input class="input" type="date" id="p-birth2" value="'+(S.parentBirth[1]||'')+'"></div>';
+  var birthFields = '<div class="field"><label class="field-lbl">父母生日（可选；生日当天民俗避办喜事，仅按公历月日比对，年份不参与计算）</label>'+
+    '<div style="margin-bottom:8px;">'+parentPickersHtml(0)+'</div>'+
+    '<div>'+parentPickersHtml(1)+'</div></div>';
   var mountOpts = '<option value="">不填（仅用八方位）</option>'+MOUNTAINS.map(function(m){ return '<option value="'+m[0]+'"'+(S.sitMount===m[0]?' selected':'')+'>'+m[0]+'山 · '+m[2]+'</option>';}).join('');
   if (S.scene==="house") {
     extraBody =
@@ -4570,9 +4593,6 @@ function bind(){
   document.querySelectorAll("[data-zm]").forEach(function(el){
     el.onclick = function(){ toggleZhi(S.mournerZhi, +el.dataset.zm); _dayCache = {}; render(true); };
   });
-  var pb1 = document.getElementById("p-birth1"), pb2 = document.getElementById("p-birth2");
-  if (pb1) pb1.onchange = function(e){ S.parentBirth[0] = e.target.value; _dayCache = {}; render(true); };
-  if (pb2) pb2.onchange = function(e){ S.parentBirth[1] = e.target.value; _dayCache = {}; render(true); };
   document.querySelectorAll("#f-roles .role").forEach(function(el){
     el.onclick = function(){
       S.role = el.dataset.role;
