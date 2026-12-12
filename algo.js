@@ -1088,11 +1088,13 @@ function scoreMoment(ms, lon, opts) {
   /* 局面修正：以宫论宫（日干落宫 vs 用神落宫，主流取法：宫为地、为体）
      另取天盘干做一层校验：干同向则加固，干与宫相反则减半 */
   var relType = relation(WUXING_OF[fuPal], WUXING_OF[myPal]);
-  var REL_ADJ = { "生": 4, "被克": 3, "同": 0, "被生": -3, "克": -5 };
+  var REL_ADJ = { "生": 4, "被克": 3, "同": 1, "被生": -3, "克": -5 };
   var relAdj = REL_ADJ[relType] || 0;
   var fuStem = (q.tianStems || {})[fuPal] || "";
   var stemRel = (fuStem && GAN_WX[fuStem]) ? relation(GAN_WX[fuStem], GAN_WX[myStem]) : "";
-  if (stemRel === relType) relAdj = relAdj + (relAdj >= 0 ? 2 : -2);
+  /* 干与宫同向：只对正向关系加固（吉上加吉 +2）；负向同向仅作印证，不再把泄气/受克放大，
+     避免「我生事」被抬到「事克我」的档次；干与宫相反则基础分 ×0.6 折半。 */
+  if (stemRel === relType) { if (relAdj > 0) relAdj += 2; }
   else if (stemRel) relAdj = Math.round(relAdj * 0.6);
   score += relAdj;
 
