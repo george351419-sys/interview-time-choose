@@ -169,7 +169,7 @@ for(var k=0;k<40 && !_blk;k++){
 chk(!!_blk, "能取到带硬忌的样本日");
 var _gA=(_blk.gDetail.day.badDet||[]).filter(function(b){return b.level==="A";});
 chk(_gA.length>0 && _gA.every(function(b){return b.w===0 && b.eligibility===true;}), "A 级凶神只判资格（w=0，不再 −12 重复扣）");
-chk((_blk.gDetail.day.G>=(50-36)), "G 不因 A 级重复扣分跌破 50−36 的下限");
+chk((_blk.gDetail.day.G>=0 && _blk.gDetail.day.G<=20), "G 为 0–20 直接加减分，A 级只判资格不重复扣分");
 
 /* 17) L：地支层与纳音层分开加权，月支按月令双权；补年月柱纳音 */
 var _gd=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
