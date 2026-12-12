@@ -206,6 +206,16 @@ for(var q=0;q<366 && !_sh;q++){
 chk(!!_sh && !_sh.hasJ, "申山遇年三煞且逢劫煞日时，劫煞并入三煞计（不重复扣分）");
 chk(_sh && (_sh.dr.notes||[]).some(function(n){return /并入三煞/.test(n);}), "说明里明确「已按三煞计，劫煞不重复扣」");
 
+/* 21b) 三煞只论地支山＋坐煞两干，四维卦山（乾坤艮巽）正线不坐支煞 */
+(function(){
+  function dr(mount){ return sb.dayRules("grave","2026-12-06",120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬",sitMount:mount,sitDir:""}); }
+  var qian=dr("乾"), kun=dr("坤"), hai=dr("亥"), ren=dr("壬");
+  chk(!(qian.bad||[]).some(function(x){return /三煞/.test(x);}), "乾山（卦山）不因兼亥判三煞");
+  chk(!(kun.bad||[]).some(function(x){return /三煞/.test(x);}), "坤山（卦山）不因兼未/申判三煞");
+  chk((hai.bad||[]).some(function(x){return /三煞/.test(x);}), "亥山（北煞支山）仍命中三煞");
+  chk((ren.bad||[]).some(function(x){return /三煞/.test(x);}), "壬山（北煞坐干）仍命中三煞");
+})();
+
 /* 22) 占方：施工/取土方位落在三煞方＝可避重扣，不判全天不可用 */
 setup({deed:"动土",sitMount:"子",workDir:"东北"});
 var _wd=null;

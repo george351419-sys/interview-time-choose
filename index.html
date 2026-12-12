@@ -1482,6 +1482,15 @@ var SISHA_ZHI = {
   2:[11,0,1],6:[11,0,1],10:[11,0,1],
   5:[2,3,4],9:[2,3,4],1:[2,3,4]
 };
+/* 三煞所忌二十四山：劫煞/灾煞/岁煞（三支）＋ 坐煞（两干）。
+   四维卦山乾坤艮巽不在三煞山列——三煞起于地支三合冲局，正线卦宫不坐支煞；
+   兼针（兼戌/兼亥）才随所兼之支论，工具不录兼针度数，故卦山不判三煞。 */
+var SISHA_MOUNT = {
+  0:["巳","午","未","丙","丁"], 8:["巳","午","未","丙","丁"], 4:["巳","午","未","丙","丁"],
+  11:["申","酉","戌","庚","辛"], 3:["申","酉","戌","庚","辛"], 7:["申","酉","戌","庚","辛"],
+  2:["亥","子","丑","壬","癸"], 6:["亥","子","丑","壬","癸"], 10:["亥","子","丑","壬","癸"],
+  5:["寅","卯","辰","甲","乙"], 9:["寅","卯","辰","甲","乙"], 1:["寅","卯","辰","甲","乙"]
+};
 /* 三煞「所在方位」文案（煞在这一方，不是坐向方） */
 function _sanshaDir(yearZ){
   var g=(SISHA_ZHI[yearZ]||[])[0];
@@ -1898,18 +1907,27 @@ function dayRules(scene, dateStr, lon, opts){
     /* 入殓属丧仪、不涉墓地方位：即使表单里残留坐山值，也不进入方位类忌（否则会误判三煞/岁破/冲山） */
     var noGeom = (scene==="grave" && opts.graveGeneral && opts.matter==="入殓");
     var sitZ=[];
+    var mountName="";
     if(!noGeom){
-      if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
+      if(opts.sitMount){ mountName=opts.sitMount; var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
       else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
     }
     var forbid=SISHA_ZHI[yearZ]||[];
+    var mountForbid=SISHA_MOUNT[yearZ]||[];
     var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
     /* 事项分级：修造＝真动土，三煞/岁破为硬忌；入宅/安床＝迁入布置，非破土，降为民俗提示。
        古籍原意「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言，入宅不宜按动土论硬忌。 */
     var act = opts.houseAct || "入宅";
     var isXiu = (scene==="grave" && !(opts.graveGeneral && opts.matter==="入殓")) || (scene==="house" && act==="修造");
     var sanshaHit = false;
-    if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
+    if(opts.sitMount){
+      /* 二十四山：按山名查三煞山列（三支＋两干）；卦山兼支不参与命中 */
+      if(mountForbid.indexOf(opts.sitMount)>=0){
+        sanshaHit = true;
+        if(isXiu) hard("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
+        else soft("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
+      }
+    } else if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
       sanshaHit = true;
       if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
       else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
@@ -3864,11 +3882,13 @@ function calcBlock(r){
       else _cvTxt += '（分项均已评估）';
       out += line(_cvTxt+'；覆盖率只表示信息完整程度，不参与打分，也不因此移动分档线。');
       out += line(g.Stxt+'；'+g.Ltxt+'；'+g.Mtxt+'。');
+      out += line('备注：补龙——扶（比和/支生龙）100、平（与龙无涉）60、泄（龙生支/龙克支）45、克（支克龙）15，地支层与纳音层分开加权；扶山——课五行生山 100、比和 85、山生课 60、山克课 40、课克山 20、其余 70，再乘月令旺衰系数（同月令 1.2、月令生我 1.1、我生月令 0.95、月令克我 0.9、我克月令 0.85、其余 1），权重日干3·月支3·日支2·年干1·年支1；相主——年支六合 100、三合局半合 95、同支 80、自刑 50、相破 45、相害 40、相刑 35、相冲 0、其余 70，仙命 60%＋主祭人 25%＋其他孝属 15%，缺项剔权。');
       if (g.badDet && g.badDet.length) out += line('凶神逐条：'+g.badDet.map(function(b){ return b.label+(b.eligibility?'（判资格，不扣分）':' −'+b.w); }).join('；')+'。');
       if (g.good && g.good.length) out += line('吉神命中：'+g.good.join('、')+'。');
       out += '<div class="cf-h1">时辰（占 '+_gh+'%）</div>';
       out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/20（地支 '+t.T3z+'/20 与天干 '+t.T3g+'/10 按 2:1 合成后再归一到 20）＋ 山龙命适配 '+t.T4+'/45 ＝ <b>'+t.St+'</b>／100');
       out += line('山龙命：'+(t.T4txt||'—')+'；'+(g.matter==="入殓"?"入殓不参山/龙，只按仙命与日时关系判（时支冲仙命仍不可用）。":"时支冲坐山或冲仙命即该辰判不可用，压到分档地板 30 并在排序里后置。"));
+      out += line('备注：山龙命——山 20 按坐山五行与课中五行关系（课生山 100、比和 85、山生课 60、山克课 40、课克山 20、其余 70；≥85 扶山、≥60 平山、<60 克山）；龙 15 按来龙五行与课五行（扶 100、平 60、泄 45、克 15）；命 10 按仙命/祭主年支与时支冲合（六合 100、三合局半合 95、同支 80、自刑 50、相破 45、相害 40、相刑 35、相冲 0、其余 70）。');
       out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲祭主；':'')+(t.wubu?'五不遇时；':'')+((t.ghost&&t.ghost.hard)?'时冲坐山/仙命；':'')+(t.hourHard?'命中即压到不可用带（≤45；冲山冲命为 30 并后置）。':'无。'));
       out += '<div class="cf-h">合成</div>';
       out += line(Math.round((1-(t.hourW||0.15))*100)/100+' × '+g.total+' ＋ '+(t.hourW||0.15)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.dead?'（时辰冲山/冲仙命，压到 30 并后置）':(t.hourHard?'（时辰硬忌封顶 45）':''))+(dr.blocked?'（当日硬忌：按忌项数压入 25–45 不可用带）':''));
@@ -3911,7 +3931,7 @@ function calcBlock(r){
       } else {
         out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
       }
-      out += line('备注：夫妻宫（日支）与当日日支冲合——冲 0、六合 1、三合 0.95、同支 0.8、自刑 0.5、相破 0.45、相害 0.4、相刑 0.35、其余 0.7；日主喜用与调候均对照「当日日干五行」（不看日支）：临喜用 1、日干生喜用 0.75、日干克喜用 0、泄喜用 0.35、其余 0.5；调候取命中最佳五行，调候与喜用同五行时并入喜用；未填一方不计入，双方都未填才按中性 0.7。');
+      out += line('备注：夫妻宫日支、年支、月支均与当日日支比对，冲合同一口径——冲 0、六合 1、三合 0.95、同支 0.8、自刑 0.5、相破 0.45、相害 0.4、相刑 0.35、其余 0.7；日主喜用与调候均对照「当日日干五行」（不看日支）：临喜用 1、日干生喜用 0.75、日干克喜用 0、泄喜用 0.35、其余 0.5；调候取命中最佳五行，调候与喜用同五行时并入喜用；未填一方不计入，双方都未填才按中性 0.7。');
       /* 4）婚嫁专用 */
       var mStr = g.Mdetail && g.Mdetail.length ? g.Mdetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
       out += '<div class="cf"><b>4）婚嫁专用 '+g.M+'/25</b></div>';

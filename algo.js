@@ -1291,6 +1291,15 @@ var SISHA_ZHI = {
   2:[11,0,1],6:[11,0,1],10:[11,0,1],
   5:[2,3,4],9:[2,3,4],1:[2,3,4]
 };
+/* 三煞所忌二十四山：劫煞/灾煞/岁煞（三支）＋ 坐煞（两干）。
+   四维卦山乾坤艮巽不在三煞山列——三煞起于地支三合冲局，正线卦宫不坐支煞；
+   兼针（兼戌/兼亥）才随所兼之支论，工具不录兼针度数，故卦山不判三煞。 */
+var SISHA_MOUNT = {
+  0:["巳","午","未","丙","丁"], 8:["巳","午","未","丙","丁"], 4:["巳","午","未","丙","丁"],
+  11:["申","酉","戌","庚","辛"], 3:["申","酉","戌","庚","辛"], 7:["申","酉","戌","庚","辛"],
+  2:["亥","子","丑","壬","癸"], 6:["亥","子","丑","壬","癸"], 10:["亥","子","丑","壬","癸"],
+  5:["寅","卯","辰","甲","乙"], 9:["寅","卯","辰","甲","乙"], 1:["寅","卯","辰","甲","乙"]
+};
 /* 三煞「所在方位」文案（煞在这一方，不是坐向方） */
 function _sanshaDir(yearZ){
   var g=(SISHA_ZHI[yearZ]||[])[0];
@@ -1707,18 +1716,27 @@ function dayRules(scene, dateStr, lon, opts){
     /* 入殓属丧仪、不涉墓地方位：即使表单里残留坐山值，也不进入方位类忌（否则会误判三煞/岁破/冲山） */
     var noGeom = (scene==="grave" && opts.graveGeneral && opts.matter==="入殓");
     var sitZ=[];
+    var mountName="";
     if(!noGeom){
-      if(opts.sitMount){ var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
+      if(opts.sitMount){ mountName=opts.sitMount; var mz=_mountainZhi(opts.sitMount); if(mz) sitZ=mz; }
       else if(opts.sitDir){ sitZ=DIR_ZHI[opts.sitDir]||[]; }
     }
     var forbid=SISHA_ZHI[yearZ]||[];
+    var mountForbid=SISHA_MOUNT[yearZ]||[];
     var faceZ=sitZ.map(function(z){ return CHONG_ZHI[z]; });   /* 坐山的朝向 */
     /* 事项分级：修造＝真动土，三煞/岁破为硬忌；入宅/安床＝迁入布置，非破土，降为民俗提示。
        古籍原意「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言，入宅不宜按动土论硬忌。 */
     var act = opts.houseAct || "入宅";
     var isXiu = (scene==="grave" && !(opts.graveGeneral && opts.matter==="入殓")) || (scene==="house" && act==="修造");
     var sanshaHit = false;
-    if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
+    if(opts.sitMount){
+      /* 二十四山：按山名查三煞山列（三支＋两干）；卦山兼支不参与命中 */
+      if(mountForbid.indexOf(opts.sitMount)>=0){
+        sanshaHit = true;
+        if(isXiu) hard("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
+        else soft("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
+      }
+    } else if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
       sanshaHit = true;
       if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
       else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
@@ -1864,5 +1882,5 @@ function dayRules(scene, dateStr, lon, opts){
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, zhoutangIndex, lunarMonthDays, ZHOUTANG, BAZHUAN, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, zhoutangIndex, lunarMonthDays, ZHOUTANG, BAZHUAN, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, SISHA_MOUNT, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS };
 }
