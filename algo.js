@@ -1092,9 +1092,12 @@ function scoreMoment(ms, lon, opts) {
   var relAdj = REL_ADJ[relType] || 0;
   var fuStem = (q.tianStems || {})[fuPal] || "";
   var stemRel = (fuStem && GAN_WX[fuStem]) ? relation(GAN_WX[fuStem], GAN_WX[myStem]) : "";
-  /* 干与宫同向：只对正向关系加固（吉上加吉 +2）；负向同向仅作印证，不再把泄气/受克放大，
-     避免「我生事」被抬到「事克我」的档次；干与宫相反则基础分 ×0.6 折半。 */
-  if (stemRel === relType) { if (relAdj > 0) relAdj += 2; }
+  /* 干与宫同向：正向关系加固 +2（吉上加吉）；负向关系按 ×1.4 比例放大（凶象被印证、更确定），
+     用乘法而非固定扣分，弱负向（泄气）不会跳到受克档；干与宫相反则基础分 ×0.6 折半。 */
+  if (stemRel === relType) {
+    if (relAdj > 0) relAdj += 2;
+    else if (relAdj < 0) relAdj = Math.round(relAdj * 1.4);
+  }
   else if (stemRel) relAdj = Math.round(relAdj * 0.6);
   score += relAdj;
 

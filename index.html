@@ -1283,9 +1283,12 @@ function scoreMoment(ms, lon, opts) {
   var relAdj = REL_ADJ[relType] || 0;
   var fuStem = (q.tianStems || {})[fuPal] || "";
   var stemRel = (fuStem && GAN_WX[fuStem]) ? relation(GAN_WX[fuStem], GAN_WX[myStem]) : "";
-  /* 干与宫同向：只对正向关系加固（吉上加吉 +2）；负向同向仅作印证，不再把泄气/受克放大，
-     避免「我生事」被抬到「事克我」的档次；干与宫相反则基础分 ×0.6 折半。 */
-  if (stemRel === relType) { if (relAdj > 0) relAdj += 2; }
+  /* 干与宫同向：正向关系加固 +2（吉上加吉）；负向关系按 ×1.4 比例放大（凶象被印证、更确定），
+     用乘法而非固定扣分，弱负向（泄气）不会跳到受克档；干与宫相反则基础分 ×0.6 折半。 */
+  if (stemRel === relType) {
+    if (relAdj > 0) relAdj += 2;
+    else if (relAdj < 0) relAdj = Math.round(relAdj * 1.4);
+  }
   else if (stemRel) relAdj = Math.round(relAdj * 0.6);
   score += relAdj;
 
@@ -2267,7 +2270,7 @@ function topicBias(id, h){
 }
 /* 第三层两项修正的口径备注：分值来源逐条写清，便于在结果页复核 */
 function relAdjNote(){
-  return '局面修正口径：以用神落宫（事体）对日干落宫（我）的五行生克定基础分——事体生我 +4、我克事体 +3、比和 +1（同气平顺，不等于生助）、我生事体 −3、事体克我 −5；再以天盘干校验：天干生克与宫关系同向时，只对正向关系加固 +2，负向同向仅作印证、不再加码；天干关系与宫相反则基础分 ×0.6 折半，天干无另一种关系则不校验。';
+  return '局面修正口径：以用神落宫（事体）对日干落宫（我）的五行生克定基础分——事体生我 +4、我克事体 +3、比和 +1（同气平顺，不等于生助）、我生事体 −3、事体克我 −5；再以天盘干校验：天干生克与宫关系同向时，正向关系加固 +2，负向关系 ×1.4 比例放大（凶象被印证、更确定）；天干关系与宫相反则基础分 ×0.6 折半，天干无另一种关系则不校验。';
 }
 function biasNote(){
   if (S.scene==="interview"){
