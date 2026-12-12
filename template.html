@@ -381,6 +381,19 @@ function topicBias(id, h){
   if (id==="will") return h<12 ? 1 : 1;
   return 0;
 }
+/* 第三层两项修正的口径备注：分值来源逐条写清，便于在结果页复核 */
+function relAdjNote(){
+  return '局面修正口径：以用神落宫（事体）对日干落宫（我）的五行生克定基础分——事体生我 +4、我克事体 +3、比和 0、我生事体 −3、事体克我 −5；再以天盘干校验：天干生克与宫关系同向则加固（正 +2／负 −2），天干关系与宫相反则基础分 ×0.6 折半，天干无另一种关系则不校验。';
+}
+function biasNote(){
+  if (S.scene==="interview"){
+    return '时段经验修正口径：角色分按时辰上午/下午取值——HR 上午 +4／下午 −2；用人经理 上午 −1／下午 +3；高管 10–13 点 +3；谈薪 上午 −3／下午 +4；同级 上午 +1；群面 上午 +2／下午 −1；非纯线上场再叠加岗位与议题时段分。';
+  }
+  if (S.scene==="grave") return '时段经验修正口径：阴宅为阴事，不按上午阳气加权——6–12 点 0、14–20 点 −2、其余时段 −1。';
+  if (S.scene==="house" && S.houseAct==="搬家") return '时段经验修正口径：搬家白天完成即可——7–12 点 +2、13–16 点 0、其余时段 −1。';
+  if (S.scene==="house" && S.houseAct==="开业") return '时段经验修正口径：开业放宽全天——8–18 点 +2、6–20 点 0、其余时段 −1。';
+  return '时段经验修正口径：入宅/嫁娶按上午阳气加权——6–12 点 +3、14–20 点 −2、其余夜间 −1。';
+}
 
 var FORM_TXT = { remote:"远程面试，你和对方不在同一空间，地利基本作废（城市仍填你所在的地方）", onsite:"面对面见面，场所与奔波算进去" };
 
@@ -494,7 +507,7 @@ function isBridalGeneral(){ return S.scene==="bridal" && S.method==="general"; }
 function isBridalBlend(){ return S.scene==="bridal" && S.method==="blend"; }
 function isBridalAny(){ return isBridalGeneral()||isBridalBlend(); }
 function isGraveGeneral(){ return S.scene==="grave" && S.method==="general"; }
-var GEN_JIAN_B = {"成":20,"开":20,"定":15,"满":12,"除":10,"建":8,"执":6,"危":5,"收":0,"平":0,"破":0,"闭":0};
+var GEN_JIAN_B = {"成":20,"开":20,"定":20,"满":12,"除":10,"建":8,"执":6,"危":5,"收":0,"平":0,"破":0,"闭":0};
 var GEN_GOOD_W = {"天德贵人":8,"月德贵人":8,"天德合":6,"月德合":6,"天赦日（四季大吉）":6,"日天马（月将驿马临日）":5,"天喜临日":4,"日与月建六合":4,"日与月建三合":3};
 /* 地支匹配度：冲0、六合1、三合局半合0.95、同支0.8、六破0.45、相害0.4、三刑0.35、其余0.7。
    注意：两支同属三合局只算「半合」，不论完整三合局成立、不论合化。 */
@@ -1497,7 +1510,7 @@ var TIER_CAL = { hr:[55,68], lead:[53,71], peer:[54,72], exec:[52,69], pay:[54,6
 var TIER_CAL_SCENE = { house:[57,74], bridal:[60,77], grave:[58,76] };
 /* 入宅·一般择时法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；v3 凶神分级直扣＋坐向含冲山＋奇门比例子分口径） */
 /* 嫁娶一般法独立标定（2026-12~2031-12 全量 22284 格，p50/p85；G/M 维去免费基数后） */
-var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,41], houseMove:[34,45], houseMoveBlend:[30,43], houseOpen:[33,45], houseOpenBlend:[30,42], bridal:[31,45], bridalBlend:[30,42], grave:[55,65] };   /* houseMove＝搬家(移徙)、houseOpen＝开业(开市)；general/blend 分别按五年全量标定；grave 按正常日（未 block）终分 p50/p85，硬忌日压到递减带不进中档 */
+var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,42], houseMove:[35,45], houseMoveBlend:[31,44], houseOpen:[33,45], houseOpenBlend:[30,43], bridal:[31,45], bridalBlend:[30,43], grave:[55,65] };   /* houseMove＝搬家(移徙)、houseOpen＝开业(开市)；general/blend 分别按五年全量标定；grave 按正常日（未 block）终分 p50/p85，硬忌日压到递减带不进中档 */
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 47），取 45 */
 var HARD_CAP = 45;
@@ -2025,7 +2038,7 @@ function calcBlock(r){
       /* 1）建除 */
       out += '<div class="cf"><b>1）建除 '+g.B+'/20</b></div>';
       out += line('得分：'+(g.Bjian||'—')+' ＝ '+g.B+'/20');
-      out += line('备注：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5；平/收/闭建除计 0 分，嫁娶不另出软扣。');
+      out += line('备注：成/开/定 20、满 12、除 10、建 8、执 6、危 5；平/收/闭建除计 0 分，嫁娶不另出软扣。');
       /* 2）吉神 */
       var gStr = g.goodDetail && g.goodDetail.length ? g.goodDetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
       out += '<div class="cf"><b>2）吉神 '+g.G+'/25</b></div>';
@@ -2132,8 +2145,10 @@ function calcBlock(r){
         out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
         var _rsem = REL_SEM_G;
         if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (_rsem[c.relType] ? _rsem[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
+        out += line(relAdjNote());
         if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
         if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
+        out += line(biasNote());
         if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
         out += line('＝ 盘口分 <b>' + c.final + ' 分</b>');
         out += '<div class="cf-h">主事宫 · 六因子逐项</div>';
@@ -2155,7 +2170,7 @@ function calcBlock(r){
     /* 1）建除 */
     out += '<div class="cf"><b>1）建除 '+g.B+'/20</b></div>';
     out += line('得分：'+(g.Bjian||'—')+' ＝ '+g.B+'/20');
-    out += line('备注：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5；平/收计 0 分、闭日作软忌 −4；破＝月破已硬忌。');
+    out += line('备注：成/开/定 20、满 12、除 10、建 8、执 6、危 5；平/收计 0 分、闭日作软忌 −4；破＝月破已硬忌。');
     /* 2）吉神 */
     var gStr = g.goodDetail && g.goodDetail.length ? g.goodDetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
     out += '<div class="cf"><b>2）吉神 '+g.G+'/25</b></div>';
@@ -2250,8 +2265,10 @@ function calcBlock(r){
       out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
       var _rsem = REL_SEM_G;
       if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (_rsem[c.relType] ? _rsem[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
+      out += line(relAdjNote());
       if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
       if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
+      out += line(biasNote());
       if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
       out += line('＝ 盘口分 <b>' + c.final + ' 分</b>');
       out += '<div class="cf-h">主事宫 · 六因子逐项</div>';
@@ -2330,8 +2347,10 @@ function calcBlock(r){
   out += line('基准 55 ＋ (raw − 55) × 1.55 = ' + Math.round((55 + (c.raw - 55) * 1.55) * 10) / 10);
   var _rsem = (S.scene==="interview") ? REL_SEM : REL_SEM_G;
   if (c.relAdj) out += line('局面修正 ' + (c.relAdj > 0 ? '+' : '') + c.relAdj + '（宫论：' + (_rsem[c.relType] ? _rsem[c.relType].t : c.relType) + (c.stemRel ? '；天盘干' + (c.stemRel === c.relType ? '同向，加固' : '与宫相反，减半') : '') + '）');
+  out += line(relAdjNote());
   if (c.hardAdj) out += line('结构硬伤 ' + c.hardAdj + '（真空亡全扣、半假空亡折半，真入墓扣，假空/假墓不另扣；直接扣不计权重）');
   if (c.bias) out += line('角色与时段经验修正 ' + (c.bias > 0 ? '+' : '') + c.bias);
+  out += line(biasNote());
   if (c.xiyongAdj) out += line('命局喜忌 ' + (c.xiyongAdj > 0 ? '+' : '') + c.xiyongAdj + '（时支' + d.hourWX + '，' + (c.xiyongAdj >= 8 ? '正是你的喜用' : (c.xiyongAdj > 0 ? '生助你的喜用' : (c.xiyongAdj <= -8 ? '克你的喜用' : '被你喜用所泄'))) + '）');
   out += line('＝ <b>' + c.final + ' 分</b>');
 
