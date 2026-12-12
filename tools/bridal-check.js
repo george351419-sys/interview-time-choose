@@ -145,7 +145,9 @@ chk(!doublePenalty, "嫁娶一般法平/收/闭不在 F 维重复扣分");
   chk(!!hit, "能找到不将日");
   if(hit){
     const g=sb.brideDayScore(hit.dr);
-    chk(g.M>=17, "不将日使婚嫁专用维加分（M="+g.M+"）");
+    var mSum=(g.Mdetail||[]).reduce((a,x)=>a+x.w,0);
+    chk(g.M===mSum, "婚嫁专用仅累加命中项、无免费基数（M="+g.M+"）");
+    chk((g.Mdetail||[]).some(x=>x.name==="不将日"), "不将日计入婚嫁专用维");
     chk(g.G<=18, "不将日不在吉神维重复计（G="+g.G+"）");
   }
 }
@@ -189,9 +191,9 @@ chk(/wengu.{0,6}none/.test(dump), "记录留存含翁姑状态");
   chk((VIEW.innerHTML.match(/id="f-tz"/g)||[]).length===1, "入宅页时区未被移除且不重复");
 }
 
-/* 9) 分档线：一般法 46/60，奇门 58/75 */
+/* 9) 分档线：一般法 33/43，奇门 58/75 */
 S.scene="bridal"; S.method="general"; sb.setCut();
-chk(sb.T_MID===46&&sb.T_HI===60, "嫁娶一般法分档 46/60");
+chk(sb.T_MID===33&&sb.T_HI===43, "嫁娶一般法分档 33/43");
 S.method="qimen"; sb.setCut();
 chk(sb.T_MID===58&&sb.T_HI===75, "嫁娶奇门分档 58/75");
 
