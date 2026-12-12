@@ -869,27 +869,27 @@ function palaceScore(q, p, pal, useWX, w) {
   var ren = doorBase;
 
   var shen = GOD_JI[god] || 50;
-  var geNote = [];
+  var shenNote = [], geNote = [];
   var zhiList = palZhis(pal);
 
   /* 天乙贵人：日干贵人地支临本宫 → 神助加分并标注 */
   var dayGanName = GAN[p.dIdx % 10];
   var guiZhi = GUIREN[dayGanName] || [];
   var hasGuiren = zhiList.some(function (z) { return guiZhi.indexOf(z) >= 0; });
-  if (hasGuiren) { shen += 8; geNote.push("天乙贵人临宫"); }
+  if (hasGuiren) { shen += 8; shenNote.push("天乙贵人临宫"); }
   /* 文昌：日干文昌地支临本宫，利文书、表达 */
   var wcZhi = WENCHANG[dayGanName];
   var hasWenchang = wcZhi != null && zhiList.indexOf(wcZhi) >= 0;
-  if (hasWenchang) { shen += 5; geNote.push("文昌临宫"); }
+  if (hasWenchang) { shen += 5; shenNote.push("文昌临宫"); }
   /* 天德（地支部分）：月建天德为地支时，临本宫即命中；天干部分须等三干定义后再判，见下方 */
   var td = TIANDE_PAL[p.mZhi];
   var hasTiande = false;
   if (typeof td === "number") hasTiande = zhiList.indexOf(td) >= 0;
-  if (hasTiande) { shen += 5; geNote.push("天德临宫"); }
+  if (hasTiande) { shen += 5; shenNote.push("天德临宫"); }
   /* 天马（月马）临宫：主变动、远方之机 */
   var tianmaPal = MA[ZHI[p.mZhi]];
   var hasTianma = (tianmaPal === pal);
-  if (hasTianma) { shen += 4; geNote.push("天马临宫（月马）"); }
+  if (hasTianma) { shen += 4; shenNote.push("天马临宫（月马）"); }
 
   /* 格局：三奇临宫、三奇得使（三奇临值使门）、经典吉/凶格 */
   var ge = 50;
@@ -899,7 +899,7 @@ function palaceScore(q, p, pal, useWX, w) {
   var earthGan = (q.earth || {})[pal] || "";
   /* 天德（天干部分）：月建天德为天干时，本宫天盘干/地盘干/寄干任一为该干即命中 */
   if (!hasTiande && td && (tianGan === td || earthGan === td || extraGan === td)) {
-    shen += 5; geNote.push("天德临宫");
+    shen += 5; shenNote.push("天德临宫");
   }
   if (shen > 96) shen = 96;
   var pats = palacePatterns(tianGan, earthGan);
@@ -920,7 +920,7 @@ function palaceScore(q, p, pal, useWX, w) {
   /* 三奇得使：《奇门法窍》——三奇在天盘、所临之门正是值使门（并非「三奇临值符宫」） */
   if (door === q.fuDoor && (sanQi.indexOf(tianGan) >= 0 || sanQi.indexOf(extraGan) >= 0)) { ge += 8; geNote.push("三奇得使"); }
   pats.forEach(function (pt) {
-    geNote.push(pt.n);
+    geNote.push(pt.n + (pt.v === "吉" ? "（吉）" : "（凶）"));
     ge += (pt.v === "吉" ? 10 : -12);
   });
   if (ge > 92) ge = 92; if (ge < 10) ge = 10;
@@ -980,7 +980,9 @@ function palaceScore(q, p, pal, useWX, w) {
     star: star, door: door, god: god, gan: tianGan, notes: geNote.concat(zhouNote),
     doorRel: doorRel, diParts: diParts, pats: pats, cs: cs,
     jixing: jixingHere, kongStatus: kongStatus, muStatus: muStatus,
-    tianma: hasTianma, wenchang: hasWenchang, tiande: hasTiande
+    tianma: hasTianma, wenchang: hasWenchang, tiande: hasTiande, guiren: hasGuiren,
+    tianParts: { star: star, starBase: Math.round(STAR_JI[star]||50), month: Math.round(monthStateScore(mWX, starWX)) },
+    shenBase: GOD_JI[god]||50, shenNote: shenNote, geNote: geNote, zhouNote: zhouNote
   };
 }
 

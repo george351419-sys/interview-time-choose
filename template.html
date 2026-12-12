@@ -2156,6 +2156,24 @@ function calcBlock(r){
       return k+' '+f[k]+'×'+((wt[k]||0)*100).toFixed(0)+'%';
     }).join(' ＋ ');
   }
+  function factorDetail(pal, drop){
+    var L=[];
+    var tp=pal.tianParts||{};
+    L.push(line('天时 '+pal.f['天时']+'：星「'+(tp.star||pal.star||'—')+'」星基 '+(tp.starBase!=null?tp.starBase:50)+'×65% ＋ 月令旺衰 '+(tp.month!=null?tp.month:50)+'×35%'));
+    var dp=pal.diParts;
+    if (dp){
+      var dseg = dp.dir!=null ? '宫生克 '+dp.rel+'×40% ＋ 月令 '+dp.month+'×35% ＋ 方位 '+dp.dir+'×25%' : '宫生克 '+dp.rel+'×55% ＋ 月令 '+dp.month+'×45%';
+      L.push(line('地利 '+pal.f['地利']+'：'+dseg));
+    }
+    if (drop==='人和') L.push(line('人和：用神项，已从对照宫剔除不计分'));
+    else { var doorBase=DOOR_JI[pal.door]||50; L.push(line('人和 '+pal.f['人和']+'：门「'+pal.door+'」基 '+doorBase+(pal.doorRel?'，'+pal.doorRel+'调整':'，门宫无克无生'))); }
+    if (drop==='神助') L.push(line('神助：用神项，已从对照宫剔除不计分'));
+    else L.push(line('神助 '+pal.f['神助']+'：神「'+pal.god+'」基 '+(pal.shenBase!=null?pal.shenBase:50)+((pal.shenNote&&pal.shenNote.length)?'；命中 '+pal.shenNote.join('、'):'，无贵人/文昌/天德/天马命中')));
+    if (drop==='格局') L.push(line('格局：用神项，已剔除不计分'));
+    else L.push(line('格局 '+pal.f['格局']+'：基 50'+((pal.geNote&&pal.geNote.length)?'；命中 '+pal.geNote.join('、'):'，无三奇/吉格凶格命中')));
+    L.push(line('周期 '+pal.f['周期']+'：基 62'+((pal.zhouNote&&pal.zhouNote.length)?'；'+pal.zhouNote.join('；'):'，无空亡/伏吟/入墓/击刑命中')));
+    return L;
+  }
   var useDrop = c.use ? c.use.drop : null;
   var dropLab = useDrop==="神助" ? '神助（神即用神）' : (useDrop==="人和" ? '人和（门即用神）' : '无（干不落项）');
   out += '<div class="cf-h">第一层：两个宫各自合成</div>';
@@ -2164,6 +2182,10 @@ function calcBlock(r){
   out += line('其中人和取门：' + d.mine.door + ' 基础 ' + (DOOR_JI[d.mine.door] || 50) + '，' + (d.mine.doorRel ? d.mine.doorRel + '后 ' + d.mine.f["人和"] : '门宫无克无生，' + d.mine.f["人和"]) + '（迫/制/和/义四等，按《奇门法窍》口径）');
   out += line((ivC?'对方宫':'对照宫')+'（'+d.fuPal+'宫）&nbsp; ' + factorSeg(d.other.f, c.ow, useDrop) + ' ＝ ' + c.otherTotal + ' 分');
   out += line('其中对照宫取'+useTxt()+'落宫，'+dropLab+'，该用神项已从对照宫剔除、不计分，余项按原比例归一。');
+  out += '<div class="cf-h">主事宫 · 六因子逐项</div>';
+  factorDetail(d.mine, null).forEach(function(x){ out += x; });
+  out += '<div class="cf-h">对照宫 · 六因子逐项</div>';
+  factorDetail(d.other, useDrop).forEach(function(x){ out += x; });
   out += '<div class="cf-h">第二层：两宫合成</div>';
   out += (d.myPal === d.fuPal)
     ? line((ivC?'你与对方':'主事与对照')+'同落一宫，直接取该宫 ' + c.mineTotal + ' 分（不再按 0.62／0.38 拆分，拆了也是同一个数）')
