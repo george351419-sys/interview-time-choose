@@ -122,6 +122,8 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   if (sandbox.T_MID !== 57 || sandbox.T_HI !== 74) { console.log("FAIL house 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "house"; S.method = "general"; sandbox.setCut();
   if (sandbox.T_MID !== 47 || sandbox.T_HI !== 63) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  S.method = "blend"; sandbox.setCut();
+  if (sandbox.T_MID !== 47 || sandbox.T_HI !== 63) { console.log("FAIL house 综合法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "qimen";
   /* 嫁娶默认一般法：46/60；奇门择时法保留原口径 58/75 */
   S.scene = "bridal"; S.method = "general"; sandbox.setCut();
