@@ -3165,7 +3165,9 @@ function fmtDate(s){
   return a[0]+" 年 "+Number(a[1])+" 月 "+Number(a[2])+" 日 "+weekDay(s);
 }
 
-window.addEventListener("hashchange", render);
+/* 注意：不能直接把 render 挂成 hashchange 监听，否则事件对象会被当成 stay（真值），
+   跳过 scrollTo(0,0)，结果页就停留在上一屏的滚动位置、看起来「被拉到下方」。 */
+window.addEventListener("hashchange", function(){ render(false); });
 render();
 </script>
 </body>
