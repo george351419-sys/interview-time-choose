@@ -2112,7 +2112,7 @@ var S = {
   /* v6 家人：结构化成员（角色＋生肖/生日），未知角色不按中性计入，做权重重归一 */
   members:[{role:"spouse",zhi:"",date:"",time:"",city:"",cal:"solar",lunar:null}],
   /* v6.2 嫁娶：双方生辰（date/time/city）、核心事项、翁姑在世（周堂回避条件） */
-  brideBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, groomBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, mact:"仪式", wengu:"both",
+  brideBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, groomBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, mact:"拜堂", wengu:"both",
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", birthCal:"solar", birthLunar:null, gender:"f", job:"money", topic:"cap"
 };
@@ -3431,10 +3431,12 @@ function parentPickersHtml(i){
   var tgt = i===0?"parent1":"parent2";
   var o=birthTarget(tgt);
   var p=partsOf(o.date,""); var dim=daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
-  var ms=[],ds=[];
+  var ys=[],ms=[],ds=[];
+  for(var y=1940;y<=2010;y++) ys.push(y);
   for(var m=1;m<=12;m++) ms.push(m);
   for(var d=1;d<=dim;d++) ds.push(d);
   return '<div class="wheel-row">'+
+    wheelCol("year",p.y,ys,function(v){return v+"年";},tgt)+
     wheelCol("month",p.m,ms,function(v){return v+"月";},tgt)+
     wheelCol("day",p.d,ds,function(v){return v+"日";},tgt)+
   '</div>';
@@ -3469,7 +3471,7 @@ function birthModalHtml(){
   if(!S.modal) return "";
   var t=S.modal.target;
   var o=birthTarget(t);
-  var title=t==="host"?"户主出生年月日时分":t==="spouse"?"配偶出生年月日时分":t==="bride"?"新娘出生年月日时分":t==="groom"?"新郎出生年月日时分":t.indexOf("parent")===0?"父母生日（月日）":"出生年月日时分";
+  var title=t==="host"?"户主出生年月日时分":t==="spouse"?"配偶出生年月日时分":t==="bride"?"新娘出生年月日时分":t==="groom"?"新郎出生年月日时分":t.indexOf("parent")===0?"父母生日（年月日）":"出生年月日时分";
   var wheels=t.indexOf("parent")===0?parentPickersHtml(t==="parent1"?0:1):birthPickersHtml(t);
   var hasCity=t.indexOf("parent")!==0;
   var calSeg=hasCity?'<div class="seg" style="margin:0 0 10px;"><div class="seg-item '+(o.cal==="solar"?"on":"")+'" data-cal="solar">阳历</div><div class="seg-item '+(o.cal==="lunar"?"on":"")+'" data-cal="lunar">农历</div></div>':"";
@@ -3802,6 +3804,8 @@ function calcBlock(r){
       out += '<div class="cf-h">时辰评分（占 '+_hw+'%）</div>';
       out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/30 ＋ 双方生肖适配 '+t.T4+'/25 ＝ '+((t.T1+t.T2+t.T3+t.T4))+'/90 → 归一 <b>'+t.St+'</b>／100');
       out += line('双方生肖适配：'+(t.T4txt||'—')+'；实用便利分 '+t.conv+'/10（单列，不计入术数分）。');
+      out += line('日时干支关系（30）：地支 '+t.T3z+'/20（六合 20、三合局半合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12）＋天干 '+t.T3g+'/10（时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2），用时法以帮扶日辰为重。');
+      out += line('双方生肖适配（25）：时辰地支分别与新娘、新郎年支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相害 0.4、相破 0.45、相刑 0.35、相冲 0、其余 0.7；两人各占 50%，未填生辰按中性 70%、单方填则按单方计。');
       out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲新人/父母；':'')+(t.wubu?'五不遇时；':'')+(t.hourHard?'命中即封顶 45。':'无。'));
       out += '<div class="cf-h">合成</div>';
       out += line((t.dayW!=null?t.dayW:0.65)+' × '+g.total+' ＋ '+(t.hourW!=null?t.hourW:0.35)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.hourHard?'（时辰带冲忌/五不遇时，封顶 45）':'')+(dr.blocked?'（当日带硬忌，封顶 45）':''));
@@ -3978,11 +3982,12 @@ function vInput(){
   }
   var extraBody = "";
   var sp=(S.members||[])[0]||{};
-  var birthFields = '<div class="field"><label class="field-lbl">父母生日（可选；生日当天民俗避办喜事，仅按公历月日比对，年份不参与计算）</label>'+
-    '<div style="margin-bottom:8px;">'+birthTriggerHtml("parent1","点击选择父亲生日（月日）")+'</div>'+
-    '<div>'+birthTriggerHtml("parent2","点击选择母亲生日（月日）")+'</div></div>';
+  var birthFields = '<div class="field"><label class="field-lbl">父母生日（可选；生日当天民俗避办喜事，按公历月日比对，年份仅作记录不参与计算）</label>'+
+    '<div style="margin-bottom:8px;">'+birthTriggerHtml("parent1","点击选择父亲生日（年月日）")+'</div>'+
+    '<div>'+birthTriggerHtml("parent2","点击选择母亲生日（年月日）")+'</div></div>';
   var mountOpts = '<option value="">不填（仅用八方位）</option>'+MOUNTAINS.map(function(m){ return '<option value="'+m[0]+'"'+(S.sitMount===m[0]?' selected':'')+'>'+m[0]+'山 · '+m[2]+'</option>';}).join('');
   var houseAdv = "";
+  var bridalAdv = "";
   if (S.scene==="house") {
     var hz=zhiFromBirth(S.birthDate,S.birthTime,S.lon);
     var spZ=zhiFromBirth(sp.date,sp.time,S.lon);
@@ -4042,11 +4047,11 @@ function vInput(){
       '<div class="field"><label class="field-lbl">严格周堂（民俗旧法，默认关）</label><div class="seg">'+
         '<div class="seg-item '+(S.ztStrict?"on":"")+'" data-ztstrict="1">开启（值夫/妇回避）</div>'+
         '<div class="seg-item '+(S.ztStrict?"":"on")+'" data-ztstrict="0">协纪口径（不拘忌）</div>'+
-      '</div><p class="hint">《协纪辨方书》卷三十五按语谓「遇翁姑夫妇则凶，殊为非理……第勿拘忌可耳」，默认周堂不作硬忌；开启后按民俗旧法把值夫/妇列为硬忌。</p></div>'+
-      '<div class="field"><label class="field-lbl">核心择时环节</label><div class="seg">'+
-        ["仪式","迎亲","出门","拜堂","登记"].map(function(a){ return '<div class="seg-item '+((S.mact||"仪式")===a?"on":"")+'" data-mact="'+a+'">'+a+'</div>'; }).join("")+
-      '</div><p class="hint">只影响「实用便利分」的时段取舍（登记取办公时段、迎亲/出门取清晨、仪式/拜堂取上午到中午），不改变术数分。</p></div>'+
-      birthFields;
+      '</div><p class="hint">《协纪辨方书》卷三十五按语谓「遇翁姑夫妇则凶，殊为非理……第勿拘忌可耳」，默认周堂不作硬忌；开启后按民俗旧法把值夫/妇列为硬忌。</p></div>';
+    var mactSeg='<div class="field"><label class="field-lbl">核心择时环节</label><div class="seg">'+
+      ["仪式","迎亲","出门","拜堂","登记"].map(function(a){ return '<div class="seg-item '+((S.mact||"拜堂")===a?"on":"")+'" data-mact="'+a+'">'+a+'</div>'; }).join("")+
+    '</div><p class="hint">只影响「实用便利分」的时段取舍（登记取办公时段、迎亲/出门取清晨、仪式/拜堂取上午到中午），不改变术数分。</p></div>';
+    var bridalAdv = mactSeg + birthFields;
   } else if (S.scene==="grave") {
     var DEEDS = ["动土","破土","安葬","迁坟","立碑","入殓"];
     var GZ60 = Array.from({length:60}, function(_, i){ return ganzhiName(i); });
@@ -4126,6 +4131,7 @@ function vInput(){
     <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthTriggerHtml("host","点击选择出生日期与时辰")}<p class="hint">出生城市在弹窗内选择，配合经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
     ` : ''}
     ${houseAdv}
+    ${bridalAdv}
     ${switchBody}`;
   var meta = SCENE_META[S.scene];
   return `
@@ -4878,7 +4884,7 @@ function restoreRecord(id){
   S.sitWxMode = r.sitWxMode || "zheng"; S.optXiu = !!r.optXiu;
   S.brideBirth = r.brideBirth || {date:"",time:"",city:""};
   S.groomBirth = r.groomBirth || {date:"",time:"",city:""};
-  S.mact = r.mact || "仪式"; S.wengu = r.wengu || (r.wenguAlive===false ? "none" : "both"); S.ztStrict = r.ztStrict === true;
+  S.mact = r.mact || "拜堂"; S.wengu = r.wengu || (r.wenguAlive===false ? "none" : "both"); S.ztStrict = r.ztStrict === true;
   S.dayW = (r.dayW==null?65:r.dayW); S.hourW = (r.hourW==null?35:r.hourW);
   S._savedId = null;
   S.lon = cityLon(S.city); _dayCache = {};
