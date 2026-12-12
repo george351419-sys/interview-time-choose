@@ -569,22 +569,24 @@ function memberProfile(m){
   }
   return o.z==null ? null : o;
 }
-/* 单人匹配度（0..1）与文字说明 */
+/* 单人匹配度（0..1）与文字说明，附逐子项比值与权重 */
 function matchOne(p, dz, wx){
   var m1 = genZhiMatch(dz, p.z);
   var t1 = "属"+ZHI[p.z]+(m1===0?"相冲":(m1>=0.95?"相合":(m1<=0.4?"相害":(m1===0.8?"同支":"无冲"))));
-  var m, t;
+  var m, t, parts;
   if (p.dayZ!=null && p.xiyong && wx){
     var m2 = genZhiMatch(dz, p.dayZ), m3 = genXiyongMatch(wx, p.xiyong);
     m = 0.45*m1 + 0.25*m2 + 0.30*m3;
+    parts = [{k:"年支",v:m1,w:0.45},{k:"日支",v:m2,w:0.25},{k:"喜用",v:m3,w:0.30}];
     t = t1 + "／日支" + ZHI[p.dayZ] + (m2===0?"冲":(m2>=0.95?"合":(m2<=0.4?"害":"平"))) + "／喜" + p.xiyong + genXiyongTxt(wx, p.xiyong);
   } else if (p.dayZ!=null){
     var m2b = genZhiMatch(dz, p.dayZ);
     m = 0.6*m1 + 0.4*m2b;
+    parts = [{k:"年支",v:m1,w:0.6},{k:"日支",v:m2b,w:0.4}];
     t = t1 + "／日支" + ZHI[p.dayZ] + (m2b===0?"冲":(m2b>=0.95?"合":(m2b<=0.4?"害":"平")));
-  } else { m = m1; t = t1; }
+  } else { m = m1; parts = [{k:"年支",v:m1,w:1}]; t = t1; }
   if (m1 === 0) m = 0;      /* 日支冲生肖：直接判 0，不因其他维度稀释 */
-  return { m:m, t:t };
+  return { m:m, t:t, parts:parts };
 }
 /* dz＝待匹配地支（日支或时支）；wx＝该日干/时支五行；
    hourOnly＝时辰层专用：只取年支（生肖）冲合，不计日支宫位与喜用（贴近传统择时口径）。 */
@@ -607,15 +609,16 @@ function genPersonScore(dz, wx, hourOnly){
   pushGroup(others, ROLE_W.other);
   if (hourOnly) ps.forEach(function(p){ p.dayZ=null; p.xiyong=null; });   /* 时辰层：只留生肖年支 */
   if (!ps.length) return { score:0.7, txt:"未填户主信息与众人生辰，家人匹配按中性 70% 计（权重不加成）", known:0, total:0 };
-  var sw=0, acc=0, det=[];
+  var sw=0, acc=0, det=[], pdet=[];
   ps.forEach(function(p){
     var r = matchOne(p, dz, wx);
     sw += p.w; acc += p.w*r.m;
     det.push((ROLE_N[p.role]||"家人")+r.t);
+    pdet.push({role:p.role, name:ROLE_N[p.role]||"家人", z:p.z, dayZ:p.dayZ, xiyong:p.xiyong, w:p.w, m:r.m, parts:r.parts, txt:r.t});
   });
   var missing = (S.members||[]).filter(function(m){ return (m.role==="spouse"||m.role==="child") && !memberProfile(m); }).length;
   var tail = missing ? "（"+missing+" 位家人未填生辰，未计入、按已填者重归一化）" : "";
-  return { score: sw ? acc/sw : 0.7, txt: det.join("、")+tail, known:ps.length, total:ps.length+missing };
+  return { score: sw ? acc/sw : 0.7, txt: det.join("、")+tail, known:ps.length, total:ps.length+missing, detail:pdet, rawW:sw };
 }
 /* ===== 双方八字适配（嫁娶一般法 D 维）=====
    单人＝夫妻宫 0.35 ＋ 日主喜用 0.30 ＋ 调候 0.15 ＋ 干支关系 0.20，双方各 50%。
@@ -833,7 +836,7 @@ function generalDayScore(dr){
   var P = genPersonScore(dr.dayZhi, dayWX);
   var Pscore = Math.round(P.score*30*10)/10;
   var total = Math.max(0, Math.round((B+G+Pscore+H-F)*10)/10);
-  return {B:B,Bjian:(dr.jian&&dr.jian.name)||"",G:G,F:F,P:Pscore,H:H,PTxt:P.txt,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs,blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
+  return {B:B,Bjian:(dr.jian&&dr.jian.name)||"",G:G,F:F,P:Pscore,H:H,PTxt:P.txt,PScore:P.score,PDetail:P.detail,PRawW:P.rawW,total:total,dayWX:dayWX,badDet:badDet,fuShan:fs,sitBad:badDet.filter(function(b){return b.sit;}),blocked:byBlocked,byGood:by.good,goodDetail:goodDetail};
 }
 /* ===== 嫁娶一般法·日课评分 =====
    B 建除20 ＋ G 吉神25 ＋ P 双方八字30 ＋ M 婚嫁专用25 − F 凶神直扣
@@ -2074,11 +2077,22 @@ function calcBlock(r){
     out += line('备注：天德/月德/天愿 +8、德合/天赦 +6、天马/驿马/月恩/四相/时德 +5、天喜/民日 +4；无命中即 0，不设免费基数，封顶 25。');
     /* 3）家人/八字匹配 */
     out += '<div class="cf"><b>3）家人/八字匹配 '+g.P+'/30</b></div>';
-    out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
-    out += line('备注：固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）。');
+    if (g.PDetail && g.PDetail.length){
+      g.PDetail.forEach(function(p){
+        var pw = g.PRawW ? (p.w/g.PRawW*100).toFixed(0) : (p.w*100).toFixed(0);
+        var seg = p.parts.map(function(q){ return q.k+' '+q.v.toFixed(2)+'×'+(q.w*100).toFixed(0)+'%'; }).join(' ＋ ');
+        out += line('得分：'+p.name+'（权重 '+pw+'%）'+seg+' ＝ '+p.m.toFixed(2));
+      });
+      out += line('得分：加权均值 '+g.PScore.toFixed(2)+' ×30 ＝ '+g.P+'/30');
+    } else {
+      out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
+    }
+    out += line('备注：固定角色权重——户主 40＋配偶 30＋子女 20＋其他 10；未填生辰的角色不计入（不按中性作保），剔除后对已填者重归一化。单人匹配＝年支冲合，有生日者并计日支（25%）与喜用（30%）；喜用对照当日日干五行。');
     /* 4）坐向 */
     out += '<div class="cf"><b>4）坐向 '+g.H+'/25</b></div>';
-    out += line('得分：'+(g.fuShan && g.fuShan.txt ? g.fuShan.txt : '未填坐向，无信号 0 计')+' ＝ '+g.H+'/25');
+    var _sitW = (g.sitBad||[]).reduce(function(a,b){ return a+b.w; },0);
+    var _fsTxt = g.fuShan && g.fuShan.txt ? g.fuShan.txt : '未填坐向，无信号 0 计';
+    out += line('得分：'+_fsTxt+(_sitW>0 ? '；坐向凶忌 −'+_sitW+'（'+g.sitBad.map(function(b){return b.label;}).join('、')+'）' : '')+' ＝ '+g.H+'/25');
     out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌（流年三煞/太岁/岁破/五黄、日辰冲坐山）硬 −15、慎 −8，直接从坐向项扣；未填坐向无扶山信号，按 0 计，不按中性作保。');
     /* 5）凶神直扣 */
     out += '<div class="cf"><b>5）凶神直扣 '+g.F+'</b></div>';
