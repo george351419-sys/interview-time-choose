@@ -191,9 +191,9 @@ chk(/wengu.{0,6}none/.test(dump), "记录留存含翁姑状态");
   chk((VIEW.innerHTML.match(/id="f-tz"/g)||[]).length===1, "入宅页时区未被移除且不重复");
 }
 
-/* 9) 分档线：一般法 33/43，奇门 58/75 */
+/* 9) 分档线：一般法 32/43，奇门 58/75 */
 S.scene="bridal"; S.method="general"; sb.setCut();
-chk(sb.T_MID===33&&sb.T_HI===43, "嫁娶一般法分档 33/43");
+chk(sb.T_MID===32&&sb.T_HI===43, "嫁娶一般法分档 32/43");
 S.method="qimen"; sb.setCut();
 chk(sb.T_MID===58&&sb.T_HI===75, "嫁娶奇门分档 58/75");
 
