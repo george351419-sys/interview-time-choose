@@ -42,6 +42,7 @@ for (const scene of ["house","bridal","interview","grave"]) {
   } else {
     check(scene+" 无配偶滚筒(非入宅)", spWheels===0);
   }
+  check(scene+" 结果卡片无 undefined 文案", !h.includes("undefined"));
 }
 
 const S = sandbox.S;

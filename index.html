@@ -3531,7 +3531,8 @@ function sceneHeadline(r){
     return "这一天带硬忌（"+dr.bad.join("、")+"），能换日子就换；只能用的话挑上午阳气时段"+act+"。";
   }
   var good=(dr&&dr.good.length)?("得宜："+dr.good.join("、")+"。"):"";
-  if(S.scene==="grave") return good+(r.score>=T_HI?"日课与时辰都顺，可优先守这一格。":(r.score>=T_MID?"日课可用、时辰中等，靠日课托底。":"日课偏紧，建议另择日期。"));
+  var tail=r.score>=T_HI?"日课与时辰都顺，可优先守这一格。":(r.score>=T_MID?"日课可用、时辰中等，靠日课托底。":"日课偏紧，建议另择日期。");
+  return good+tail;
 }
 
 
