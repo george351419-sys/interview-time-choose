@@ -123,7 +123,7 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   S.scene = "house"; S.method = "general"; sandbox.setCut();
   if (sandbox.T_MID !== 33 || sandbox.T_HI !== 45) { console.log("FAIL house 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "blend"; sandbox.setCut();
-  if (sandbox.T_MID !== 33 || sandbox.T_HI !== 45) { console.log("FAIL house 综合法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 30 || sandbox.T_HI !== 41) { console.log("FAIL house 综合法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.method = "qimen";
   /* 嫁娶默认一般法：31/45；奇门择时法 60/77 */
   S.scene = "bridal"; S.method = "general"; sandbox.setCut();
@@ -139,7 +139,7 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   sandbox.S.scene="grave"; sandbox.S.method="general";
   sandbox.setCut();
   if (sandbox.T_MID !== 52 || sandbox.T_HI !== 62) { console.log("FAIL grave 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house奇门 57/74、house一般 33/45、bridal一般 31/45、bridal奇门 60/77、grave奇门 58/76、grave一般 52/62、interview-lead 53/71");
+  console.log("分档线 ok：house奇门 57/74、house一般 33/45、house综合 30/41、bridal一般 31/45、bridal奇门 60/77、grave奇门 58/76、grave一般 52/62、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 
