@@ -3809,7 +3809,7 @@ function calcBlock(r){
       out += line('黄道 '+t.T1+'/20 ＋ 时辰吉神 '+t.T2+'/15 ＋ 日时干支关系 '+t.T3+'/30 ＋ 双方生肖适配 '+t.T4+'/25 ＝ '+((t.T1+t.T2+t.T3+t.T4))+'/90 → 归一 <b>'+t.St+'</b>／100');
       out += line('双方生肖适配：'+(t.T4txt||'—')+'；实用便利分 '+t.conv+'/10（单列，不计入术数分）。');
       out += line('日时干支关系（30）：地支 '+t.T3z+'/20（六合 20、三合局半合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12）＋天干 '+t.T3g+'/10（时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2），用时法以帮扶日辰为重。');
-      out += line('双方生肖适配（25）：时辰地支分别与新娘、新郎年支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相害 0.4、相破 0.45、相刑 0.35、相冲 0、其余 0.7；两人各占 50%，未填生辰按中性 70%、单方填则按单方计。');
+      out += line('双方生肖适配（25）：时辰地支分别与新娘、新郎年支比对——六合 1、三合局半合 0.95、同支 0.8（辰午酉亥自刑 0.5）、相害 0.4、相破 0.45、相刑 0.35、相冲 0、其余 0.7；两人各占 50%，未填生辰按中性 70%、单方填则按单方计。合冲刑害破为传统吉凶定性，0.95/0.45/0.35 等数值是在该层级上做的工程映射，非古籍原值；25 分为时辰维度权重，与一般法家人适配项同口径。');
       out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲新人/父母；':'')+(t.wubu?'五不遇时；':'')+(t.hourHard?'命中即封顶 45。':'无。'));
       out += '<div class="cf-h">合成</div>';
       out += line((t.dayW!=null?t.dayW:0.65)+' × '+g.total+' ＋ '+(t.hourW!=null?t.hourW:0.35)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.hourHard?'（时辰带冲忌/五不遇时，封顶 45）':'')+(dr.blocked?'（当日带硬忌，封顶 45）':''));
@@ -4160,7 +4160,7 @@ function vInput(){
   </div>
   <div class="fold adv-fold ${S.advOpen?'on':''}">
     <div class="fold-hd" onclick="toggleAdv(this)"><span>高级设置<span style="font-weight:400;color:#6B8AA6;font-size:11px;">　城市${(S.scene==="house"||S.scene==="bridal")?' · 时区 · 权重':(advInterview?' · 形式 · 岗位 · 议题 · 安排 · 生辰':'')}</span></span><span class="adv-tag">${S.advOpen?'收起 ▴':'展开 ▾'}</span></div>
-    <div class="fold-body">
+    <div class="fold-body ${S.advOpen?'on':''}">
       <div class="form-card" style="margin-top:12px;">
         ${advBody}
       </div>
