@@ -3763,7 +3763,7 @@ function deepBlock(r){
       parts.push({k:"婚嫁", v: "婚嫁专用 "+g.M+"/25"+(g.zt?("；周堂值「"+g.zt.name+"」"):"")+"；行嫁月与不将见上。"});
     } else if (!_gr) {
       parts.push({k:g.isOpen?"店主/合伙人":(g.isMove?"生肖":"家人"), v: g.PTxt+"（匹配 "+g.P+"/30）。"});
-      parts.push({k:"坐向", v: (g.isMove||g.isOpen) ? "坐向 "+g.H+"/25（参考项，不计入总分；"+(g.isOpen?"开业":"搬家")+"坐向仅作方位参考"+(g.isOpen&&dr.caishen?"，日财神在"+dr.caishen+"方":"")+"）。" : ((S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（仅日辰冲坐山硬忌直扣；三煞/岁破等为提示不扣分）。" : "未填坐向，无扶山信号，按 0/25。")});
+      parts.push({k:"坐向", v: (g.isMove||g.isOpen) ? "坐向 "+g.H+"/25（参考项，不计入总分，总分相同时作排序参考；"+(g.isOpen?"开业":"搬家")+"坐向仅作方位参考"+(g.isOpen&&dr.caishen?"，日财神在"+dr.caishen+"方":"")+"）。" : ((S.sitDir||S.sitMount) ? ((g.fuShan&&g.fuShan.txt)?g.fuShan.txt+"；":"")+"坐向 "+g.H+"/25（仅日辰冲坐山硬忌直扣；三煞/岁破等为提示不扣分）。" : "未填坐向，无扶山信号，按 0/25。")});
     }
     var _br = isBridalGeneral();
     if (!_gr){
@@ -4000,7 +4000,7 @@ function calcBlock(r){
     var _fsTxt = g.fuShan && g.fuShan.txt ? g.fuShan.txt : '未填坐向，无信号 0 计';
     out += line('得分：'+_fsTxt+(_sitW>0 ? '；坐向凶忌 −'+_sitW+'（'+g.sitBad.map(function(b){return b.label;}).join('、')+'）' : '')+' ＝ '+g.H+'/25'+((g.isMove||g.isOpen) ? '（仅参考，不计入总分）' : ''));
     if (g.isOpen && dr.caishen) out += line('财神方位：日财神在'+dr.caishen+'方，宜作门面朝向/收银台/供桌朝向参考，不计入总分。');
-    out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌中，仅「日辰冲坐山」等真硬忌直扣（−15）；三煞/岁破/太岁/五黄等入宅提示类不扣分。未填坐向无扶山信号，按 0 计，不按中性作保。'+(g.isMove ? '搬家以择吉进门、避主事生肖冲合为主，坐向不参与总分排序。' : (g.isOpen ? '开业以求财、避店主/合伙人冲合为主，坐向与财神方位仅作门面参考，不参与总分排序。' : '')));
+    out += line('备注：扶山/比和 25、泄山（山生日干）10、山克日 6、克山（日克山）0；坐向类凶忌中，仅「日辰冲坐山」等真硬忌直扣（−15）；三煞/岁破/太岁/五黄等入宅提示类不扣分。未填坐向无扶山信号，按 0 计，不按中性作保。'+(g.isMove ? '搬家以择吉进门、避主事生肖冲合为主，坐向不计入总分，仅在总分相同时作排序参考。' : (g.isOpen ? '开业以求财、避店主/合伙人冲合为主，坐向与财神方位仅作门面参考、不计入总分，总分相同时坐向分作排序参考。' : '')));
     /* 5）凶神直扣 */
     var _ded = g.badDet.filter(function(b){ return !b.remind; }), _rem = g.badDet.filter(function(b){ return b.remind; });
     out += '<div class="cf"><b>5）凶神直扣 '+g.F+'</b></div>';
@@ -4292,7 +4292,7 @@ function vInput(){
       (_open ? '<div class="field"><label class="field-lbl">经营行业（可选；按类目归五行，与日干支相生/比和加分）</label><select class="input" id="f-industry">'+_indOpts+'</select>'+_indCustom+'<p class="hint">类目有限时可选「自定义五行」手动指定；行业五行作为求财参考维度之一。</p></div>' : '')+
       '<div class="field"><label class="field-lbl">'+(_open?'合伙人（可选；可空，填生日并计日支与喜用）':'配偶（可选；填生日则并计日支与喜用，用于全家八字匹配）')+'</label>'+
         birthTriggerHtml("spouse", _open?"点击选择合伙人出生年月日时分":"点击选择配偶出生年月日时分")+
-        (validDate(sp.date)?'<div class="birth-derived" style="margin-top:8px;">'+(spZ!=null?"属"+zhiName(spZ):"未能推算")+'（由生日推算）</div>':'<select class="input" id="f-sp-zhi" style="margin-top:8px;">'+zhiOpts(sp.zhi||"")+'</select>')+
+        (validDate(sp.date)?'<div class="birth-derived" style="margin-top:8px;">'+(spZ!=null?"属"+zhiName(spZ):"未能推算")+'（由生日推算）　<a href="javascript:void(0)" id="sp-clear" style="color:#A63A2B;">清除生日</a></div>':'<select class="input" id="f-sp-zhi" style="margin-top:8px;">'+zhiOpts(sp.zhi||"")+'</select>')+
         '<p class="hint">不选生肖、只填生日时，按生日年支自动取；时间精确到分钟。</p></div>'+
       (_open ? '' : '<div class="field"><label class="field-lbl">子女属相（可多选；整档合计 20 分，档内均分）</label><div class="chips">'+zodiacChips(S.childZhi||[],"zc")+'</div></div>'+
       '<div class="field"><label class="field-lbl">其他同住人属相（可多选；整档合计 10 分）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div></div>')+
@@ -4527,6 +4527,11 @@ function byScore(a,b){
   var ad = (a.gDetail && a.gDetail.day) ? a.gDetail.day.total : null;
   var bd = (b.gDetail && b.gDetail.day) ? b.gDetail.day.total : null;
   if (ad!=null && bd!=null && ad!==bd) return bd - ad;
+  /* 搬家/开业：坐向剔出总分，日课总分相同时再按坐向分高低作次级排序 */
+  var aMv = (a.gDetail && a.gDetail.day) ? !!(a.gDetail.day.isMove || a.gDetail.day.isOpen) : false;
+  var aH = (a.gDetail && a.gDetail.day) ? a.gDetail.day.H : null;
+  var bH = (b.gDetail && b.gDetail.day) ? b.gDetail.day.H : null;
+  if (aMv && aH!=null && bH!=null && aH!==bH) return bH - aH;
   return (b.rawScore||0) - (a.rawScore||0);
 }
 
@@ -4942,6 +4947,8 @@ function bind(){
   if (mc) mc.onchange = function(e){ birthTarget(S.modal.target).city = e.target.value; _dayCache = {}; render(true); };
   var bcl = document.getElementById("b-clear");
   if (bcl) bcl.onclick = function(){ S.birthDate = ""; S.birthTime = ""; S.birthHour = ""; _dayCache = {}; render(true); };
+  var scl = document.getElementById("sp-clear");
+  if (scl) scl.onclick = function(){ var m = S.members[0]; if (m){ m.date = ""; m.time = ""; m.city = ""; m.lunar = null; m.cal = "solar"; } _dayCache = {}; render(true); };
 
   document.querySelectorAll("[data-timemode]").forEach(function(el){
     el.onclick = function(){ S.timeMode = el.dataset.timemode; if (validDate(S.date)) S.candDate = S.date; _dayCache = {}; render(true); };
