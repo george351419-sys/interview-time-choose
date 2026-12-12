@@ -2915,7 +2915,7 @@ function graveHourScore(dr, s){
   var hwx = MONTH_WX[hz];
   if(sw){ var r=_shanRel(sw,hwx); parts.push({v:r/100, w:20}); txt.push("时支"+hwx+(r>=85?"扶山":(r>=60?"平山":"克山"))); }
   if(lw){ var lr=longRel(lw,hz); parts.push({v:_longScore(lw,lr)/100, w:15}); txt.push("时支"+(lr==="扶"?"扶龙":(lr==="泄"?"泄龙":(lr==="克"?"克龙":"平龙")))); }
-  if(im!=null){ parts.push({v:genZhiMatch(hz,im), w:10}); }
+  if(im!=null){ parts.push({v:genZhiMatch(hz,im), w:10}); txt.push("仙命"+ZHI[im]); }
   if(!parts.length) return {score:22.5, txt:(isLian?"入殓不参山/龙，且未填仙命":"未填坐山/来龙/仙命")+"，按中性占位 22.5/45 计", hard:false, neutral:true};
   var tw=0,tv=0; parts.forEach(function(x){ tw+=x.w; tv+=x.v*x.w; });
   /* 45 分整项按「已填项归一」分配：全缺才回落到 22.5 的中性占位（=45×0.5），
@@ -3838,7 +3838,7 @@ function calcBlock(r){
       out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 双方八字适配 '+g.P+'/30 ＋ 婚嫁专用 '+g.M+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
       /* 1）建除 */
       out += '<div class="cf"><b>1）建除 '+g.B+'/20</b></div>';
-      out += line('得分：'+(g.Bjian||'—')+' − '+g.B+'/20');
+      out += line('得分：'+(g.Bjian||'—')+' ＝ '+g.B+'/20');
       out += line('备注：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5；平/收/闭建除计 0 分，嫁娶不另出软扣。');
       /* 2）吉神 */
       var gStr = g.goodDetail && g.goodDetail.length ? g.goodDetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
@@ -3929,7 +3929,7 @@ function calcBlock(r){
     out += line('建除 '+g.B+'/20 ＋ 吉神 '+g.G+'/25 ＋ 家人/八字匹配 '+g.P+'/30 ＋ 坐向 '+g.H+'/25 − 凶神直扣 '+g.F+' ＝ <b>'+g.total+'</b>');
     /* 1）建除 */
     out += '<div class="cf"><b>1）建除 '+g.B+'/20</b></div>';
-    out += line('得分：'+(g.Bjian||'—')+' − '+g.B+'/20');
+    out += line('得分：'+(g.Bjian||'—')+' ＝ '+g.B+'/20');
     out += line('备注：成/开 20、定 15、满 12、除 10、建 8、执 6、危 5；平/收计 0 分、闭日作软忌 −4；破＝月破已硬忌。');
     /* 2）吉神 */
     var gStr = g.goodDetail && g.goodDetail.length ? g.goodDetail.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('＋') : '无命中';
