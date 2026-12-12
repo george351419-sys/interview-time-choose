@@ -2538,11 +2538,8 @@ function coupleScore(dz, wx){
 }
 /* 嫁娶·时辰层双方适配（hourOnly）：只取新人年支（生肖）与时支冲合，不计夫妻宫/喜用/调候/年月支。 */
 function coupleHourScore(dz){
-  var c = S._cprof || {};
-  function yz(p){ return (p && p.pillars) ? p.pillars.yIdx%12 : null; }
-  var ay = yz(c.bride), by = yz(c.groom);
   function one(z){ if (z==null) return null; var m=genZhiMatch(dz,z); return { hz:dz, z:z, m:m, label:ZHI_REL_LABEL[m]||"无特殊关系" }; }
-  var a = one(ay), b = one(by);
+  var a = one(_brideZhi()), b = one(_groomZhi());
   function lbl(x){ return "属"+ZHI[x.z]+(x.m===0?"相冲":(x.m>=0.95?"相合":(x.m<=0.4?"相害":"无冲"))); }
   if (a==null && b==null) return { score:0.7, txt:"未填双方生辰，双方时辰适配按中性 70% 计（不加成、不惩罚）", known:0, detail:null };
   if (a!=null && b==null) return { score:a.m, txt:"仅填新娘生肖，按新娘单方适配计（新郎未填，不计入）", known:1, detail:{bride:a,groom:null} };
@@ -3950,7 +3947,7 @@ function calcBlock(r){
         ["bride","groom"].forEach(function(k){
           var d=det[k]; if(!d) return;
           var who=k==="bride"?"新娘":"新郎";
-          out += line('得分：'+who+'年支「'+zhiName(d.z)+'」与时辰地支「'+zhiName(d.hz)+'」'+d.label+' '+d.m.toFixed(2)+(both?'×50%':'×100%'));
+          out += line('得分：'+who+'年支「'+zhiName(d.z)+'」与时辰地支「'+zhiName(d.hz)+'」'+d.label+' '+d.m.toFixed(2)+(both?'':'（单方 ×100%）'));
         });
         out += line('得分：双方生肖适配得分：'+(both?'(新娘 + 新郎)/2':'单方')+' ×25 ＝ '+t.T4+'/25');
       } else {
@@ -4100,6 +4097,17 @@ function calcBlock(r){
   factorDetail(d.mine, null).forEach(function(x){ out += x; });
   out += '<div class="cf-h">对照宫 · 六因子逐项</div>';
   factorDetail(d.other, useDrop).forEach(function(x){ out += x; });
+  /* 六因子基数与取值口径：一次性列全，避免两个宫各重复一遍 */
+  var _starTxt = Object.keys(STAR_JI).map(function(k){ return k+STAR_JI[k]; }).join("、");
+  var _doorTxt = Object.keys(DOOR_JI).map(function(k){ return k+DOOR_JI[k]; }).join("、");
+  var _godTxt  = Object.keys(GOD_JI).map(function(k){ return k+GOD_JI[k]; }).join("、");
+  out += '<div class="cf-h">六因子基数与取值口径</div>';
+  out += line('天时：九星基数——'+_starTxt+'；月令旺衰：同五行 100、月令生我 90、我生月令 50、月令克我 0、其余 30；合成＝星基×65% ＋ 月令×35%。');
+  out += line('地利：宫生克——宫生我 92、比和 78、我克宫 62、我生宫 26、宫克我 8；月令旺衰同上天时口径；现场填前往方位时再加方位分（门基 60% ＋ 星基 40%），权重＝生克 40% ＋ 月令 35% ＋ 方位 25%；未填方位＝生克 55% ＋ 月令 45%。');
+  out += line('人和：八门基数——'+_doorTxt+'；门宫四等调整：门迫（门克宫）×0.62、宫制（宫克门）向 50 收敛×0.74、和（门生宫）×1.10、义（宫生门）×1.05。');
+  out += line('神助：八神基数——'+_godTxt+'；命中天乙贵人 +8、文昌 +5、天德 +5、天马（月马）+4，封顶 96。');
+  out += line('格局：基 50；三奇临宫 +12（对照宫减半 +6）、三奇得使 +8、吉格 +10、凶格 −12，封顶 92、保底 10。');
+  out += line('周期：基 62；真空亡 −12、半假空 −8、假空 −4，伏吟 −6，真入墓 −8、假墓 −3，六仪击刑 −8，保底 10。');
   out += '<div class="cf-h">第二层：两宫合成</div>';
   out += (d.myPal === d.fuPal)
     ? line((ivC?'你与对方':'主事与对照')+'同落一宫，直接取该宫 ' + c.mineTotal + ' 分（不再按 0.62／0.38 拆分，拆了也是同一个数）')
