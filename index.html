@@ -60,10 +60,10 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .w-line{font-size:11px;color:var(--ink3);line-height:1.6;margin-top:6px;max-width:420px;}
 .hint{font-size:11px;color:var(--ink3);line-height:1.6;margin-top:8px;}
 .wheel-row{display:flex;gap:8px;}
-.wheel{flex:1;height:150px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper2);scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.wheel{flex:1;min-width:0;height:150px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper2);scrollbar-width:none;-webkit-overflow-scrolling:touch;}
 .wheel::-webkit-scrollbar{display:none;}
 .wheel-pad{height:60px;}
-.wheel-item{height:30px;line-height:30px;text-align:center;font-size:13px;color:var(--ink3);cursor:pointer;white-space:nowrap;}
+.wheel-item{height:30px;line-height:30px;text-align:center;font-size:12px;color:var(--ink3);cursor:pointer;white-space:nowrap;}
 .wheel-item.on{color:var(--ink);font-weight:600;background:#FBF0EC;}
 .cal-nav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px;}
 .cal-nav button{border:1px solid var(--line);background:var(--paper2);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;color:var(--ink2);line-height:1;}
@@ -2239,10 +2239,10 @@ function ruleOpts(){
   return { persons:[] };
 }
 var SCENE_META = {
-  interview:{ title:"面试择时", sub:"填完直接出详细结果，生辰用于叠命局喜忌", morning:[4,5,6] },
-  house:{ title:"入宅择日", sub:"避冲、扶山、挑上午吉时，先圈主事人再看坐向", morning:[3,4,5,6] },
-  bridal:{ title:"嫁娶择日", sub:"以《协纪辨方书》嫁娶宜忌为骨，合双方八字挑日子与时辰", morning:[5,6] },
-  grave:{ title:"阴宅择日", sub:"动土/安葬/迁坟/立碑/入殓，默认一般择时法（造葬日课），可切奇门择时法", morning:[4,5,6] }
+  interview:{ title:"面试择时", sub:"填完直接出详细结果，生辰用于叠命局喜忌", morning:DEFAULT_CAND.slice() },
+  house:{ title:"入宅择日", sub:"避冲、扶山、挑上午吉时，先圈主事人再看坐向", morning:DEFAULT_CAND.slice() },
+  bridal:{ title:"嫁娶择日", sub:"以《协纪辨方书》嫁娶宜忌为骨，合双方八字挑日子与时辰", morning:DEFAULT_CAND.slice() },
+  grave:{ title:"阴宅择日", sub:"动土/安葬/迁坟/立碑/入殓，默认一般择时法（造葬日课），可切奇门择时法", morning:DEFAULT_CAND.slice() }
 };
 function sceneRuleDay(dateStr, lon){
   if (S.scene==="interview") return null;
@@ -3290,41 +3290,59 @@ function cautions(r){
   return out.slice(0, 2);
 }
 
-function birthParts(){
-  var y=1990, m=2, d=13, h=15;
-  if(validDate(S.birthDate)){ y=+S.birthDate.slice(0,4); m=+S.birthDate.slice(5,7); d=+S.birthDate.slice(8,10); }
-  if(S.birthTime){ var b=(S.birthTime||"").split(":"); h=+b[0]||0; }
-  return { y:y, m:m, d:d, h:h };
+function pad2(n){ return String(n).padStart(2,"0"); }
+function partsOf(dateStr,timeStr){
+  var y=1990, m=2, d=13, h=15, mi=0;
+  if(validDate(dateStr)){ y=+dateStr.slice(0,4); m=+dateStr.slice(5,7); d=+dateStr.slice(8,10); }
+  if(timeStr){ var b=(timeStr||"").split(":"); h=+b[0]||0; mi=+(b[1]||0)||0; }
+  return { y:y, m:m, d:d, h:h, mi:mi };
 }
+function birthParts(){ return partsOf(S.birthDate, S.birthTime); }
 function daysInMonth(y,m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
-function writeBirth(y,m,d,h){
+/* 出生选择器目标：host 映射到 S.birthDate/S.birthTime；spouse 映射到 S.members[0] */
+function birthTarget(t){
+  if(t==="spouse"){
+    if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""};
+    return S.members[0];
+  }
+  return { get date(){return S.birthDate;}, set date(v){S.birthDate=v;}, get time(){return S.birthTime;}, set time(v){S.birthTime=v;} };
+}
+function writeBirthTo(o,y,m,d,h,mi){
   var dim=daysInMonth(y,m); if(d>dim) d=dim;
-  S.birthDate=y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
-  S.birthTime=String(h).padStart(2,"0")+":00";
+  o.date=y+"-"+pad2(m)+"-"+pad2(d);
+  o.time=pad2(h)+":"+pad2(mi);
+}
+function writeBirth(y,m,d,h,mi){
+  writeBirthTo(birthTarget("host"),y,m,d,h,mi);
   S.birthHour="";
   _dayCache={}; render(true);
 }
-function wheelCol(col, cur, list, fmt){
-  var items=list.map(function(v){ return '<div class="wheel-item'+(v===cur?" on":"")+'" data-col="'+col+'" data-v="'+v+'">'+fmt(v)+'</div>'; }).join("");
-  return '<div class="wheel" data-birth="'+col+'"><div class="wheel-pad"></div>'+items+'<div class="wheel-pad"></div></div>';
+function wheelCol(col, cur, list, fmt, target){
+  var items=list.map(function(v){ return '<div class="wheel-item'+(v===cur?" on":"")+'" data-col="'+col+'" data-target="'+target+'" data-v="'+v+'">'+fmt(v)+'</div>'; }).join("");
+  return '<div class="wheel" data-birth="'+col+'" data-target="'+target+'"><div class="wheel-pad"></div>'+items+'<div class="wheel-pad"></div></div>';
 }
-function birthPickersHtml(){
-  var p=birthParts(); var dim=daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
-  var ys=[],ms=[],ds=[],hs=[];
+function birthPickersHtml(target){
+  target=target||"host";
+  var o=birthTarget(target);
+  var p=partsOf(o.date,o.time); var dim=daysInMonth(p.y,p.m); if(p.d>dim) p.d=dim;
+  var ys=[],ms=[],ds=[],hs=[],mis=[];
   for(var y=1940;y<=2010;y++) ys.push(y);
   for(var m=1;m<=12;m++) ms.push(m);
   for(var d=1;d<=dim;d++) ds.push(d);
   for(var h=0;h<24;h++) hs.push(h);
-  var hf=function(h){ var sl=SLOTS[Math.floor(((h+1)%24)/2)]; return String(h).padStart(2,"0")+":00 "+sl.name; };
+  for(var q=0;q<60;q++) mis.push(q);
+  var hf=function(h){ var sl=SLOTS[Math.floor(((h+1)%24)/2)]; return pad2(h)+"时 "+sl.name; };
+  var mf=function(q){ return pad2(q)+"分"; };
   return '<div class="wheel-row">'+
-    wheelCol("year",p.y,ys,function(v){return v+"年";})+
-    wheelCol("month",p.m,ms,function(v){return v+"月";})+
-    wheelCol("day",p.d,ds,function(v){return v+"日";})+
-    wheelCol("hour",p.h,hs,hf)+
+    wheelCol("year",p.y,ys,function(v){return v+"年";},target)+
+    wheelCol("month",p.m,ms,function(v){return v+"月";},target)+
+    wheelCol("day",p.d,ds,function(v){return v+"日";},target)+
+    wheelCol("hour",p.h,hs,hf,target)+
+    wheelCol("minute",p.mi,mis,mf,target)+
   '</div>';
 }
 function syncBirth(){
-  var p=birthParts(); writeBirth(p.y,p.m,p.d,p.h);
+  var p=birthParts(); writeBirth(p.y,p.m,p.d,p.h,p.mi);
 }
 function pillarsText(r){
   if(!r.pillars) return "";
@@ -3808,12 +3826,13 @@ function vInput(){
         '<div class="seg-item '+(S.method==="qimen"?"on":"")+'" data-method="qimen">奇门择时法</div>'+
       '</div><p class="hint">一般择时法（默认）：以《协纪辨方书》般移宜忌为基础，日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣；坐向含扶山/克山五行辅助与流年三煞/太岁/岁破/五黄、日辰冲坐山。时辰＝黄道20＋吉神15＋日时干支关系30＋家人25（四维满分90，按比例归一100），实用便利分单列不入术数分，另避五不遇时/日时相冲/时冲家人；日/时合成比例可配（默认 65/35）。奇门择时法：以时家奇门盘面为基底，叠加日课宜忌。两套口径独立，分数不可跨算法直接比较。</p></div>'+
       '<div class="field"><label class="field-lbl">户主（主事人）生肖</label><select class="input" id="f-host">'+zhiOpts(S.hostZhi)+'</select></div>'+
-      '<div class="field"><label class="field-lbl">户主出生年月日时（可选；拨动滚轮后计入，用于八字喜用匹配）</label>'+birthPickersHtml()+
+      '<div class="field"><label class="field-lbl">户主出生年月日时分（可选；拨动滚轮后计入，用于八字喜用匹配）</label>'+birthPickersHtml()+
         '<p class="hint">填了生日：户主匹配＝生肖冲合 60%＋八字喜用 40%（喜用复用扶抑/调候模块），生肖未选时按生日年支自动取；不拨动滚轮则只按生肖。23 点后出生日期填当天。'+(S.birthDate?'　<a href="javascript:void(0)" id="b-clear" style="color:#A63A2B;">清除生日</a>':'')+'</p></div>'+
       '<div class="field"><label class="field-lbl" for="p-bcity">户主出生城市（可选，按出生地经度校真太阳时）</label><select class="input" id="p-bcity">'+cityOptsHtml(S.birthCity)+'</select></div>'+
       '<div class="field"><label class="field-lbl">配偶（可选；填生日则并计日支与喜用，用于全家八字匹配）</label>'+
         '<select class="input" id="f-sp-zhi" style="margin-bottom:8px;">'+zhiOpts((S.members[0]||{}).zhi||"")+'</select>'+
-        '<input class="input" type="date" id="f-sp-date" value="'+(((S.members[0]||{}).date)||"")+'"></div>'+
+        birthPickersHtml("spouse")+
+        '<p class="hint">不选生肖、只拨生日时，按生日年支自动取；时间精确到分钟。</p></div>'+
       '<div class="field"><label class="field-lbl">子女属相（可多选；整档合计 20 分，档内均分）</label><div class="chips">'+zodiacChips(S.childZhi||[],"zc")+'</div></div>'+
       '<div class="field"><label class="field-lbl">其他同住人属相（可多选；整档合计 10 分）</label><div class="chips">'+zodiacChips(S.familyZhi,"zf")+'</div>'+
         '<p class="hint">全家匹配按固定角色权重：户主 40＋配偶 30＋子女 20＋其他 10。未填生辰的角色不按中性值计入（不凭空作保），而是剔除后对已填者重归一化；有生日的成员并计「年支 45%＋日支 25%＋喜用 30%」。</p></div>'+
@@ -3932,7 +3951,7 @@ function vInput(){
     <div class="field"><label class="field-lbl">岗位性质</label><div class="seg">${JOBS.map(function(j){return '<div class="seg-item '+(j.id===S.job?'on':'')+'" data-job="'+j.id+'">'+j.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一面主要谈什么</label><div class="seg">${TOPICS.map(function(t){return '<div class="seg-item '+(t.id===S.topic?'on':'')+'" data-topic="'+t.id+'">'+t.n+'</div>';}).join("")}</div></div>
     <div class="field"><label class="field-lbl">这一轮具体怎么安排？（可多选）</label><div class="chips">${noteChips}</div><p class="hint">勾选这一轮的实际安排，系统据此调整六个要素的权重。</p></div>
-    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时）</label>${birthPickersHtml()}<p class="hint">配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
+    <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthPickersHtml()}<p class="hint">配合出生城市经度换算真太阳时；23 点后出生日期填当天。只算喜用与旺衰。</p></div>
     <div class="field"><label class="field-lbl" for="p-bcity">出生城市（按出生地经度定时辰，勿与办事地混用）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
     ` : ''}`;
   var meta = SCENE_META[S.scene];
@@ -4068,7 +4087,7 @@ function vPro(){
   <span class="back" onclick="go('#/input')">← 返回</span>
   <h2 class="sect-title">再补几件事</h2>
   <p class="sect-sub">补完可以叠加命局喜忌</p>
-  <div class="field"><label class="field-lbl">出生日期与时辰（年月日时）</label>${birthPickersHtml()}</div>
+  <div class="field"><label class="field-lbl">出生日期与时辰（年月日时分）</label>${birthPickersHtml()}</div>
   <div class="field"><label class="field-lbl">出生城市（出生地经度，与面试地分开）</label><select class="input" id="p-bcity">${cityOptsHtml(S.birthCity)}</select></div>
   <p class="hint">填出生证明上的钟表时间，配合出生城市经度换算真太阳时；23 点后出生日期填当天。这一步只算喜用与旺衰，不需要性别。</p>
   <div class="field"><label class="field-lbl">岗位性质</label>
@@ -4416,17 +4435,25 @@ function bind(){
   var c = document.getElementById("f-city");
   if (c) c.onchange = function(e){ S.city = e.target.value; S.lon = cityLon(S.city); _dayCache = {}; render(true); };
   document.querySelectorAll(".wheel").forEach(function(w){
-    var col=w.dataset.birth;
+    var col=w.dataset.birth, tgt=w.dataset.target||"host";
     var on=w.querySelector(".wheel-item.on");
-    if(on) on.scrollIntoView({block:"center"});
+    /* 仅在滚筒容器内部滚动定位选中项，不调用 scrollIntoView，避免连带把整页跳到中间 */
+    if(on){
+      var items=w.querySelectorAll(".wheel-item");
+      var oi=[].indexOf.call(items,on);
+      w.scrollTop=Math.max(0, oi*30-15);
+    }
+    function apply(v){
+      var o=birthTarget(tgt), p=partsOf(o.date,o.time);
+      if(col==="year") writeBirthTo(o,v,p.m,p.d,p.h,p.mi);
+      else if(col==="month") writeBirthTo(o,p.y,v,p.d,p.h,p.mi);
+      else if(col==="day") writeBirthTo(o,p.y,p.m,v,p.h,p.mi);
+      else if(col==="hour") writeBirthTo(o,p.y,p.m,p.d,v,p.mi);
+      else writeBirthTo(o,p.y,p.m,p.d,p.h,v);
+      _dayCache={}; render(true);
+    }
     w.querySelectorAll(".wheel-item").forEach(function(it){
-      it.onclick=function(){
-        var p=birthParts(), v=+it.dataset.v;
-        if(col==="year") writeBirth(v,p.m,p.d,p.h);
-        else if(col==="month") writeBirth(p.y,v,p.d,p.h);
-        else if(col==="day") writeBirth(p.y,p.m,v,p.h);
-        else writeBirth(p.y,p.m,p.d,v);
-      };
+      it.onclick=function(){ apply(+it.dataset.v); };
     });
     var wt=null;
     w.onscroll=function(){
@@ -4435,11 +4462,9 @@ function bind(){
         var items=w.querySelectorAll(".wheel-item");
         var idx=Math.max(0,Math.round(w.scrollTop/30));
         if(items[idx]){
-          var v=+items[idx].dataset.v, p=birthParts();
-          if(col==="year"&&v!==p.y) writeBirth(v,p.m,p.d,p.h);
-          else if(col==="month"&&v!==p.m) writeBirth(p.y,v,p.d,p.h);
-          else if(col==="day"&&v!==p.d) writeBirth(p.y,p.m,v,p.h);
-          else if(col==="hour"&&v!==p.h) writeBirth(p.y,p.m,p.d,v);
+          var v=+items[idx].dataset.v, p=partsOf(birthTarget(tgt).date, birthTarget(tgt).time);
+          var changed=(col==="year"&&v!==p.y)||(col==="month"&&v!==p.m)||(col==="day"&&v!==p.d)||(col==="hour"&&v!==p.h)||(col==="minute"&&v!==p.mi);
+          if(changed) apply(v);
         }
       },120);
     };
@@ -4489,8 +4514,6 @@ function bind(){
   if (fgc) fgc.onchange = function(e){ S.groomBirth.city = e.target.value; _dayCache = {}; render(true); };
   var fsp = document.getElementById("f-sp-zhi");
   if (fsp) fsp.onchange = function(e){ if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""}; S.members[0].zhi = e.target.value; _dayCache = {}; render(true); };
-  var fspd = document.getElementById("f-sp-date");
-  if (fspd) fspd.onchange = function(e){ if(!S.members[0]) S.members[0]={role:"spouse",zhi:"",date:"",time:""}; S.members[0].date = e.target.value; _dayCache = {}; render(true); };
   document.querySelectorAll("[data-folk]").forEach(function(el){
     el.onclick = function(){ S.optFolk = el.dataset.folk==="1"; _dayCache = {}; render(true); };
   });
