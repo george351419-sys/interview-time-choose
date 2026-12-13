@@ -82,9 +82,9 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 
 /* 8) 分档与封顶：grave 一般法按「事项」各自标定正常日 p50/p85，封顶 45 低于所有中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
-chk(sb.T_MID===58 && sb.T_HI===70, "阴宅一般法分档 58/70（默认安葬）");
+chk(sb.T_MID===55 && sb.T_HI===68, "阴宅一般法分档 55/68（默认安葬）");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[57,69],破土:[57,69],启攒:[57,69],安葬:[58,70],立碑:[52,64],入殓:[52,62]};
+var _tiers={动土:[55,68],破土:[55,68],启攒:[55,68],安葬:[55,68],立碑:[51,63],入殓:[50,62]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -92,10 +92,10 @@ Object.keys(_tiers).forEach(function(k){
 });
 S.deed="安葬"; sb.setCut();
 
-/* 8b) 迁坟按阶段取分档线（不沿用统一 58/70） */
+/* 8b) 迁坟按阶段取分档线（不沿用统一兜底线） */
 S.deed="迁坟";
-S.stage="启攒"; sb.setCut(); chk(sb.T_MID===57 && sb.T_HI===69, "迁坟·启攒阶段分档 57/69");
-S.stage="安葬"; sb.setCut(); chk(sb.T_MID===58 && sb.T_HI===70, "迁坟·安葬阶段分档 58/70");
+S.stage="启攒"; sb.setCut(); chk(sb.T_MID===55 && sb.T_HI===68, "迁坟·启攒阶段分档 55/68");
+S.stage="安葬"; sb.setCut(); chk(sb.T_MID===55 && sb.T_HI===68, "迁坟·安葬阶段分档 55/68");
 S.stage="安葬"; S.deed="安葬"; sb.setCut();
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */

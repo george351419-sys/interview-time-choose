@@ -1606,7 +1606,13 @@ function dayRules(scene, dateStr, lon, opts){
   /* 建星「破」即月破（日支冲月令），上文已按硬忌计，不重复扣分 */
   /* 建除吉凶由 B 维建除分承担（平/收/闭 已计 0 分），不再在 F 维重复软扣；
      「破」即月破，已按硬忌计。嫁娶场景不再另出平/收/闭的 B 级扣分项。 */
-  if(jian.bad && jian.name!=="破" && scene!=="bridal") soft(jian.name+"日","jian_"+jian.name);
+  /* 阴宅一般法没有独立建除维度，建除吉凶只能落在通书层：黑道五日（建满平收闭）全部计软扣，
+     权重由 UI 侧 _graveSoftW 按等第给定；破即月破，已作硬忌，不重复计。
+     入宅/嫁娶有独立建除分（GEN_JIAN_B），保持原口径，不在此加扣。 */
+  var JIAN_HEI = {建:1,满:1,平:1,收:1,闭:1};
+  if(jian.name==="破"){ /* 月破硬忌已计 */ }
+  else if(opts && opts.graveGeneral && JIAN_HEI[jian.name]) soft(jian.name+"日","jian_"+jian.name);
+  else if(jian.bad && scene!=="bridal") soft(jian.name+"日","jian_"+jian.name);
   else if(jian.ji) good_(jian.name+"日");
 
   /* 4) 民俗忌日（opts.folk 关闭后不再计入；四离四绝属术数，始终保留） */
@@ -1823,7 +1829,8 @@ function dayRules(scene, dateStr, lon, opts){
       }
       /* 破土 / 动土：月建、土府为动土所忌（P2 扣分），启攒同破土口径 */
       if(opts.graveGeneral && (opts.matter==="破土"||opts.matter==="动土"||opts.matter==="迁坟"||opts.matter==="启攒")){
-        if(dayZ===monthZ) soft("建日动土（月建当值，宜慎）","tufu_jian");
+        /* 建日＝日支与月建同支，建除层已按「建日」计扣（动土类升为重忌 8），此处只留说明不重复扣分 */
+        if(dayZ===monthZ) notes.push("建日动土：月建当值，建除层已按建日计扣，不重复扣分");
       }
       /* 阴府太岁：坐山所忌合化对，年/月/日三干同见两干为犯化气全（单干有制，作软提示） */
       if(!noGeom && opts.sitMount && YINFU_PAIR[opts.sitMount]){
