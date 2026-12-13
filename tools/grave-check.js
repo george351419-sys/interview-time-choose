@@ -198,6 +198,15 @@ chk(_xm && _xm.members && _xm.members.length===3, "孝属逐人入明细（3 人
 var _avg=Math.round(_xm.members.reduce(function(s,m){ return s+m.score; },0)/_xm.members.length);
 chk(_xm.score===_avg, "孝属分组分＝逐人评分均值");
 
+/* 19b) 时辰 T4 山龙命：结构化明细 山/龙/命 三层 + baseT4 公式行 */
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",mournerZhi:[],longDir:"东北"});
+var _t4=sb.evalDay("2027-06-01",120,true)[0].gDetail.hour;
+chk(Array.isArray(_t4.t4Items) && _t4.t4Items.length===3, "T4 明细含山/龙/命三层");
+chk(/baseT4＝/.test(_t4.t4Line) && /T4＝round\(45×/.test(_t4.t4Line), "T4 得分行含 baseT4 与归一公式");
+var _lay={}; _t4.t4Items.forEach(function(x){ _lay[x.layer]=x; });
+chk(_lay["山"] && _lay["龙"] && _lay["命"], "T4 三层标签齐全");
+chk(_lay["山"].w===20 && _lay["龙"].w===15 && _lay["命"].w===10, "T4 权重 山20/龙15/命10");
+
 /* 20) 覆盖率：只填通书层＝权重占比，全填＝100% */
 setup({deed:"安葬"});
 var _cv1=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;

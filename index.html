@@ -3026,25 +3026,27 @@ function graveDayScore(dr){
 /* 时辰·山龙命适配（T4，45 分）：先避时支冲山/冲仙命（命中即硬忌），再按 山20＋龙15＋命10 归一
    入殓属丧仪、不涉墓地方位：不参山/龙，也不能因「时支冲坐山」废掉时辰，只按仙命（缺则中性） */
 function graveHourScore(dr, s){
-  var hz = s.zhi, parts=[], txt=[];
+  var hz = s.zhi, parts=[], t4Items=[], txt=[];
   var isLian = (S.deed==="入殓");
   var sitZ = isLian ? [] : _sitZhiList();
   var im = (S.immortalZhi!==""?+S.immortalZhi:null);
   var hitShan = sitZ.length && sitZ.some(function(z){ return CHONG_ZHI[hz]===z; });
   var hitImm = (im!=null && CHONG_ZHI[hz]===im);
-  if(hitShan || hitImm) return {score:0, txt:"时支"+ZHI[hz]+"冲"+(hitShan?"坐山":"仙命")+"，此辰不可用", hard:true, hitShan:hitShan, hitImm:hitImm};
+  if(hitShan || hitImm) return {score:0, txt:"时支"+ZHI[hz]+"冲"+(hitShan?"坐山":"仙命")+"，此辰不可用", hard:true, hitShan:hitShan, hitImm:hitImm, t4Items:[], t4Line:""};
   var sw = (!isLian && (S.sitDir || S.sitMount)) ? sitWuxing() : "";
   var lw = isLian ? "" : (S.longWuxing || dirWx(S.longDir));
   var hwx = MONTH_WX[hz];
-  if(sw){ var r=_shanRel(sw,hwx); parts.push({v:r/100, w:20}); txt.push("时支"+hwx+(r>=85?"扶山":(r>=60?"平山":"克山"))); }
-  if(lw){ var lr=longRel(lw,hz); parts.push({v:_longScore(lw,lr)/100, w:15}); txt.push("时支"+(lr==="扶"?"扶龙":(lr==="泄"?"泄龙":(lr==="克"?"克龙":"平龙")))); }
-  if(im!=null){ parts.push({v:genZhiMatch(hz,im), w:10}); txt.push("仙命"+ZHI[im]); }
-  if(!parts.length) return {score:22.5, txt:(isLian?"入殓不参山/龙，且未填仙命":"未填坐山/来龙/仙命")+"，按中性占位 22.5/45 计", hard:false, neutral:true};
-  var tw=0,tv=0; parts.forEach(function(x){ tw+=x.w; tv+=x.v*x.w; });
-  /* 45 分整项按「已填项归一」分配：全缺才回落到 22.5 的中性占位（=45×0.5），
-     不再用「10 分底分 + 35 分比例」——那会让全缺(22.5)低于中性评估(27.5)，语义上矛盾 */
-  var sc = Math.round(45*(tv/tw)*10)/10;
-  return {score:Math.min(45,sc), txt:txt.join("／")||"仅按仙命计", hard:false, neutral:false};
+  var relShan = function(r){ return r===100?"课生山":r===85?"比和":r===60?"山生课":r===40?"山克课":r===20?"课克山":"无明显生克"; };
+  if(sw){ var r=_shanRel(sw,hwx); parts.push({v:r/100, w:20}); t4Items.push({layer:"山", wx:hwx, rel:relShan(r), score:r, w:20}); txt.push("时支"+hwx+(r>=85?"扶山":(r>=60?"平山":"克山"))); }
+  if(lw){ var lr=longRel(lw,hz); var sc=_longScore(lw,lr); var lrel=lr==="扶"?"扶龙":lr==="泄"?"泄龙":lr==="克"?"克龙":"平龙"; parts.push({v:sc/100, w:15}); t4Items.push({layer:"龙", wx:hwx, rel:lrel, score:sc, w:15}); txt.push("时支"+lrel); }
+  if(im!=null){ var mv=genZhiMatch(hz,im); var msc=Math.round(mv*100); parts.push({v:mv, w:10}); t4Items.push({layer:"命", zhi:ZHI[im], rel:ZHI_REL_LABEL[mv]||"无特殊关系", score:msc, w:10}); txt.push("仙命"+ZHI[im]); }
+  if(!parts.length) return {score:22.5, txt:(isLian?"入殓不参山/龙，且未填仙命":"未填坐山/来龙/仙命")+"，按中性占位 22.5/45 计", hard:false, neutral:true, t4Items:[], t4Line:""};
+  var acc=0, wt=0; parts.forEach(function(x){ wt+=x.w; acc+=x.v*x.w; });
+  var base=acc/wt*100;   /* 0–100，与补龙/扶山 base 同量纲 */
+  var sc = Math.min(45, Math.round(45*base/100*10)/10);
+  var _sum=t4Items.map(function(x){ return x.score+"×"+x.w; }).join("＋");
+  var t4Line="山20·龙15·命10；baseT4＝（"+_sum+"）÷ "+wt+" ＝ "+base.toFixed(1)+"；T4＝round(45×"+base.toFixed(1)+"/100) ＝ <b>"+sc+"</b>/45";
+  return {score:sc, txt:txt.join("／")||"仅按仙命计", hard:false, neutral:false, t4Items:t4Items, t4Line:t4Line};
 }
 /* 地支六破 / 三刑（用时法增补） */
 var LIUPO = {0:9,9:0,1:4,4:1,2:11,11:2,3:6,6:3,5:8,8:5,7:10,10:7};
@@ -3171,7 +3173,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     var _gap = isGraveGeneral() ? Math.min(6, Math.max(0, Math.round((tierLo - gd.total) * 0.25))) : 0;
     final = Math.min(final, tierLo - 1 - _gap);
   }
-  return {T1:T1,T2:T2,T2d:_t2d,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,T4det:T4det,T5:T5,qRaw:qRaw,bT2:bT2,bT3:bT3,bT4:bT4,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,ghost:ghost,dead:dead,shenTxt:shenTxt,dayTotal:(gd?gd.total:null),dayW:dw,hourW:hw,
+  return {T1:T1,T2:T2,T2d:_t2d,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,T4det:T4det,t4Items:(ghost&&ghost.t4Items)||null,t4Line:(ghost&&ghost.t4Line)||null,T5:T5,qRaw:qRaw,bT2:bT2,bT3:bT3,bT4:bT4,conv:conv,St:St,raw:raw,final:final,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,ghost:ghost,dead:dead,shenTxt:shenTxt,dayTotal:(gd?gd.total:null),dayW:dw,hourW:hw,
     dateStatus:((dr&&dr.blocked)||(gd&&gd.blocked))?"BLOCKED":"OK",
     hourStatus:(hourHard?"BLOCKED":"OK")};
 }
@@ -4040,8 +4042,13 @@ function calcBlock(r){
       out += line('备注：地支——六合 20、三合局半合 18、同支 8（辰午酉亥自刑 5）、相害 5、相破 4、相刑 2、相冲 0、其余 12；天干——比和/时干生日干 10、日干生时干 6、日干克时干 4、时干克日干 2（五不遇时另作硬忌）。');
       /* 4）山龙命 */
       out += '<div class="cf"><b>4）山龙命适配 '+t.T4+'/45</b></div>';
-      out += line('得分：'+(t.T4txt||'—')+' ＝ '+t.T4+'/45');
-      out += line('备注：山 20 按坐山五行与时支五行（课生山 100、比和 85、山生课 60、山克课 40、课克山 20、其余 70；≥85 扶山、≥60 平山、<60 克山）；龙 15 按来龙五行与时支（扶 100、平 60、泄 45、克 15）；命 10 按仙命/祭主年支与时支冲合（六合 100、三合局半合 95、同支 80、自刑 50、相破 45、相害 40、相刑 35、相冲 0、其余 70）；已填项归一，全缺回落到中性占位 22.5/45。'+(g.matter==="入殓"?"入殓不参山/龙，只按仙命与日时关系判（时支冲仙命仍不可用）。":"时支冲坐山或冲仙命即该辰判不可用，压到分档地板 30 并在排序里后置。"));
+      if(t.t4Line){
+        out += line('得分：'+t.t4Line);
+        out += line('明细：'+t.t4Items.map(function(x){ return x.layer+(x.zhi?("「"+x.zhi+"」"):"")+(x.wx?("·"+x.wx):"")+"（"+x.rel+" "+x.score+"×"+x.w+"）"; }).join("；"));
+      } else {
+        out += line('得分：'+(t.T4txt||'—')+' ＝ '+t.T4+'/45');
+      }
+      out += line('备注：山 20 按坐山五行与时支五行（课生山 100·比和 85·山生课 60·山克课 40·课克山 20·其余 70；≥85 扶山、≥60 平山、<60 克山）；龙 15 按来龙五行与时支（扶 100·平 60·泄 45·克 15）；命 10 按仙命年支与时支冲合（六合 100·三合局半合 95·同支 80·自刑 50·相破 45·相害 40·相刑 35·相冲 0·其余 70）。①baseT4＝Σ(分项分×权重)÷Σ权重；②T4＝round(45×baseT4/100)，已填项归一，全缺回落到中性占位 22.5/45。'+(g.matter==="入殓"?"入殓不参山/龙，只按仙命与时支关系判（时支冲仙命仍不可用）；":"时支冲坐山或冲仙命即该辰判不可用，压到分档地板 30 并在排序里后置；时冲主祭/孝属由时辰硬忌另判。"));
       /* 时辰硬忌 */
       out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲祭主；':'')+(t.wubu?'五不遇时；':'')+((t.ghost&&t.ghost.hard)?'时冲坐山/仙命；':'')+(t.hourHard?'命中即压到不可用带（≤45；冲山冲命为 30 并后置）。':'无。'));
       out += '<div class="cf">合成</div>';
