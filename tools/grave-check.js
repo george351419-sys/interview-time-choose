@@ -464,6 +464,17 @@ chk(!(_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==
 chk(!(_rGai.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·改向：三煞占山只作提示");
 chk((_rXiu.notes||[]).some(function(x){return /三煞占山不忌/.test(x);}) && !(_rXiu.items||[]).some(function(x){return /三煞/.test(x.label);}), "立碑·修碑：三煞声明为不忌、不进分值（提示≠扣分）");
 
+/* 34b) 迁坟两套坐山：启攒按旧墓、破土/安葬按新墓，不得共用一格 */
+setup({deed:"迁坟",stage:"启攒",sitMount:"子",sitMountOld:"午"});
+chk(sb.activeMount()==="午", "迁坟·启攒取旧墓坐山");
+S.stage="破土"; chk(sb.activeMount()==="子", "迁坟·破土取新墓坐山");
+S.sitMountOld=""; chk(sb.activeMount()==="子", "旧墓坐山未填则沿用新墓坐山");
+/* 2028 戊申年三煞在巳午未：启攒用旧午山须判占山，破土用新子山不判 */
+var _q1=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"启攒",persons:[],deed:"启攒",sitMount:"午",sitDir:"",steleType:"",repairType:"修整"});
+chk((_q1.bad||[]).some(function(x){return /「午」山犯三煞/.test(x);}), "迁坟·启攒：旧墓坐山犯三煞判占山");
+var _q2=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"破土",persons:[],deed:"破土",sitMount:"子",sitDir:"",steleType:"",repairType:"修整"});
+chk(!(_q2.bad||[]).some(function(x){return /三煞/.test(x);}), "迁坟·破土：新墓坐山不因旧墓犯煞");
+
 /* 35) 分金随坐山限定：每山 5 个，换山清错配，界面只列本山 5 个 */
 chk(sb.fenjinOfMount("子").join(",")==="甲子,丙子,戊子,庚子,壬子", "子山分金：甲子丙子戊子庚子壬子");
 chk(sb.fenjinOfMount("辰").join(",")==="壬申,甲申,丙申,戊申,庚申", "辰山分金：壬申甲申丙申戊申庚申");

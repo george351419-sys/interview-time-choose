@@ -2219,7 +2219,7 @@ var S = {
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
   /* 阴宅：事项类型、仙命（亡者生年）、主祭人/其他孝属生肖、来龙方位（可选补龙，程序转五行） */
-  deed:"安葬", immortalZhi:"", graveHostZhi:"", mournerZhi:[], longDir:"", longWuxing:"", fenjin:"", workDir:"", stage:"", steleType:"", steleNewMount:"", repairType:"修整",
+  deed:"安葬", immortalZhi:"", graveHostZhi:"", mournerZhi:[], longDir:"", longWuxing:"", fenjin:"", workDir:"", stage:"", steleType:"", steleNewMount:"", sitMountOld:"", repairType:"修整",
   /* 口径开关：民俗避讳（三娘煞/杨公忌/鬼月/朔望）、嫁娶大利月与妨月，默认开启 */
   optFolk:true, optLiyue:true, childZhi:[],
   /* v6 口径：时区（真太阳时基准经线）、年柱流派（太岁换年）、事项、坐山五行口径、二十八宿民俗参考 */
@@ -2389,7 +2389,8 @@ function ruleOpts(){
     softFang:isBridalAny(), softMarryMinor:isBridalAny(), softBrideClash:isBridalAny(), wengu:S.wengu||"both",
     ztStrict:S.ztStrict===true
   });
-  if (S.scene==="grave") return Object.assign(base, { persons:rulePersons(), immortal: (function(){var v=(S.immortalZhi===""||S.immortalZhi==null)?null:+S.immortalZhi;return v==null||isNaN(v)?null:v;})(), sitDir:S.sitDir, sitMount:S.sitMount, deed:graveMatter(), longWuxing:S.longWuxing || dirWx(S.longDir), fenjin:S.fenjin,
+  if (S.scene==="grave") return Object.assign(base, { persons:rulePersons(), immortal: (function(){var v=(S.immortalZhi===""||S.immortalZhi==null)?null:+S.immortalZhi;return v==null||isNaN(v)?null:v;})(), sitDir:S.sitDir, sitMount:activeMount(), deed:graveMatter(), longWuxing:S.longWuxing || dirWx(S.longDir),
+    fenjin:(activeMount() && (fenjinOfMount(activeMount())||[]).indexOf(S.fenjin)>=0) ? S.fenjin : "",
     /* 取土方位只在「动土/破土/迁坟」表单里出现；切到安葬/立碑时必须不再带进来，否则会变成看不见的扣分 */
     workDir:_workDirOn() ? S.workDir : "", steleType:S.steleType, steleNewMount:S.steleNewMount||"", repairType:S.repairType,
     graveGeneral:true,   /* 阴宅事项语义与算法无关：入殓不涉方位、修墓·清扫与立碑·修碑/改向不动碑座、四忌四穷只忌安葬、重丧三丧在不动棺事项降为慎忌——一般法/综合法/奇门法一律照此判资格，差别只在打分方式 */
@@ -3022,6 +3023,11 @@ function _workDirOn(){
   if(S.deed==="立碑") return ["新碑","换碑"].indexOf(S.steleType||"新碑")>=0;   /* 换碑要拆旧重筑碑座；修碑/改向不动碑座以下 */
   return false;
 }
+/* 迁坟两个坐山：启攒动的是旧墓（旧穴坐山），破土/安葬动的是新穴——按阶段各取各的，不能共用一格 */
+function activeMount(){
+  if(S.deed==="迁坟" && (S.stage||"安葬")==="启攒") return S.sitMountOld || S.sitMount || "";
+  return S.sitMount || "";
+}
 /* 事项权重：修墓分「修整（动土）」「清扫（不动土）」两型，权重不同，故不直接查表 */
 function graveWeights(){
   var m = graveMatter();
@@ -3340,7 +3346,7 @@ function evalDay(dateStr, lon, light, only){
   setCut();       /* 分档线随事项/算法走：硬忌封顶要用本事项中档线，离线标定脚本直接调 evalDay 时也要一致 */
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
-  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.birthCal||"solar", JSON.stringify(S.birthLunar||null), candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.graveHostZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.steleNewMount||"", S.repairType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.industry, S.industryWx, S.industryCustom, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time+":"+(m.city||"")+":"+(m.cal||"solar")+":"+JSON.stringify(m.lunar||null);}).join("-")].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.birthCal||"solar", JSON.stringify(S.birthLunar||null), candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.sitMountOld||"", S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.graveHostZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.steleNewMount||"", S.repairType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.industry, S.industryWx, S.industryCustom, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time+":"+(m.city||"")+":"+(m.cal||"solar")+":"+JSON.stringify(m.lunar||null);}).join("-")].join("|");
   /* 本命盘：精算通道且填了出生日期才算；面试为求测人，入宅一般法为户主（复用同一套八字喜用模块）。
      出生地经度与办事地经度分开，不混用。放在缓存命中之前，保证结果页读 S._prof 时始终是最新命局。 */
   var prof = null;
@@ -4808,6 +4814,7 @@ function vInput(){
     '<div style="margin-bottom:8px;">'+birthTriggerHtml("parent1","点击选择父亲生日（年月日）")+'</div>'+
     '<div>'+birthTriggerHtml("parent2","点击选择母亲生日（年月日）")+'</div></div>';
   var mountOpts = '<option value="">不填（仅用八方位）</option>'+MOUNTAINS.map(function(m){ return '<option value="'+m[0]+'"'+(S.sitMount===m[0]?' selected':'')+'>'+m[0]+'山 · '+m[2]+'</option>';}).join('');
+  var oldMountOpts = '<option value="">不填（沿用新墓坐山）</option>'+MOUNTAINS.map(function(m){ return '<option value="'+m[0]+'"'+(S.sitMountOld===m[0]?' selected':'')+'>'+m[0]+'山 · '+m[2]+'</option>';}).join('');
   var houseAdv = "";
   var bridalAdv = "";
   if (S.scene==="house") {
@@ -4907,7 +4914,7 @@ function vInput(){
         (S.deed==="修墓"?'<p class="hint" style="margin:6px 0 0">时辰以关键动作为界：修整以「<b>动土第一锹</b>」为准，须在所选时辰内开挖；清扫以「<b>开始清理</b>」为准，时限较宽，整段做完即可。</p>':'')+
         (S.deed==="迁坟"?'<div style="margin:6px 0 0"><label class="field-lbl">迁坟阶段（三段各判各的，不共用一套规则）</label><div class="seg">'+
           ["启攒","破土","安葬"].map(function(a){ return '<div class="seg-item '+((S.stage||"安葬")===a?"on":"")+'" data-stage="'+a+'">'+a+'</div>'; }).join("")+
-          '</div><p class="hint">启攒（捡骨）＝开旧墓取骨，坐山填<b>旧墓</b>坐山，按启攒口径（三煞占山/占方、重丧三丧、复日重日，补龙降权）；破土＝新墓开挖，填<b>新墓</b>坐山；安葬＝下葬，填<b>新墓</b>坐山并按安葬口径（含四忌四穷）。移柩、立碑、谢墓另按对应事项各算一遍，并保证启攒早于破土、破土早于安葬。三段的时辰界分别是「起骨第一锹」「开金井第一锹」「落棺入穴」。<br>这里的「启攒/破土」与一级事项里直接选「捡骨（启攒）/破土」是同一套口径：权重、硬软忌、分档线全部相同，只多一层「三个阶段分开算」的提示；差别在实务衔接，不在算法。</p></div>':'')+
+          '</div><p class="hint">启攒（捡骨）＝开旧墓取骨，坐山填<b>旧墓</b>坐山，按启攒口径（三煞占山/占方、重丧三丧、复日重日，补龙降权）；破土＝新墓开挖，填<b>新墓</b>坐山；安葬＝下葬，填<b>新墓</b>坐山并按安葬口径（含四忌四穷）。移柩、立碑、谢墓另按对应事项各算一遍，并保证启攒早于破土、破土早于安葬。三段的时辰界分别是「起骨第一锹」「开金井第一锹」「落棺入穴」。<br>坐山已分两格：<b>新墓坐山</b>给破土/安葬、<b>旧墓坐山</b>给启攒（不填则沿用新墓坐山），三煞/冲山/八煞/劫煞/扶山/分金都按当前阶段的坐山判；来龙只有一格，换阶段请按「旧墓入首／新穴入首」重填，否则补龙会按错的龙脉算。<br>这里的「启攒/破土」与一级事项里直接选「捡骨（启攒）/破土」是同一套口径：权重、硬软忌、分档线全部相同，只多一层「三个阶段分开算」的提示；差别在实务衔接，不在算法。</p></div>':'')+
         (S.deed==="立碑"?'<div style="margin:6px 0 0"><label class="field-lbl">立碑类型（决定是否按动土核占方、是否看向首）</label><div class="seg">'+
           ["新碑","换碑","修碑","改向"].map(function(a){ return '<div class="seg-item '+((S.steleType||"新碑")===a?"on":"")+'" data-stele="'+a+'">'+a+'</div>'; }).join("")+
           '</div><p class="hint">新碑＝首次立碑、新建碑座，按动土论：坐山犯三煞/岁破、日冲坐山为硬忌，并核取土方位；换碑＝拆旧立新、碑座重筑，口径同新碑，另需先谢旧碑、清基后再立；修碑＝原位补刻、粘接、重立碑体，不动碑座以下，故三煞/岁破不忌、不扣分（只在说明里列出），也不核取土方位（日冲坐山仍忌）；改向＝碑座保留只调碑向，同样不忌三煞/岁破占山，另看新向首是否临岁破方（太岁可坐不可向，向岁破忌；三煞可向不可坐，向三煞方本身不忌）。四种类型的分金与碑向精度须现场罗经核定。</p>'+
@@ -4923,16 +4930,18 @@ function vInput(){
       '<div class="field"><label class="field-lbl">本事项宜忌参考（规则派生，非逐日通书）</label><div class="guide-box"><div class="guide-yi">宜：'+guide.yi+'</div><div class="guide-ji">忌：'+guide.ji+'</div></div></div>'+
       (S.deed==="入殓"
         ? '<div class="field"><label class="field-lbl">墓地方位（本事项不参）</label><p class="hint">入殓属丧仪，不涉墓地坐向与来龙，坐向／来龙／分金不参与计算（补龙、扶山权重为 0），故此处不设输入；切到安葬、动土、立碑等事项后会自动出现。</p></div>'
-        : ('<div class="field"><label class="field-lbl">来龙方位（可选，按现场罗经格定入首龙所在方位；程序自动转五行，判扶龙/泄龙/克龙）</label><select class="input" id="f-longdir"><option value="" '+(S.longDir===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+DIRS.map(function(x){ var wx=dirWx(x); return '<option value="'+x+'"'+(S.longDir===x?" selected":"")+'>'+x+'（'+wx+'）</option>'; }).join("")+'</select></div>'+
-          '<div class="field"><label class="field-lbl">二十四山坐山（更精准；填了则下方粗方位自动忽略）</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+        : ('<div class="field"><label class="field-lbl">来龙方位（可选，按现场罗经格定入首龙所在方位；程序自动转五行，判扶龙/泄龙/克龙）'+(S.deed==="迁坟"?"——按当前阶段填：启攒填旧墓入首，破土/安葬填新穴入首，换阶段请重填":"")+'</label><select class="input" id="f-longdir"><option value="" '+(S.longDir===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+DIRS.map(function(x){ var wx=dirWx(x); return '<option value="'+x+'"'+(S.longDir===x?" selected":"")+'>'+x+'（'+wx+'）</option>'; }).join("")+'</select></div>'+
+          '<div class="field"><label class="field-lbl">'+(S.deed==="迁坟"?"新墓坐山（破土、安葬用；启攒动的是旧墓）":"二十四山坐山（更精准；填了则下方粗方位自动忽略）")+'</label><select class="input" id="f-mount">'+mountOpts+'</select></div>'+
+          (S.deed==="迁坟"?'<div class="field"><label class="field-lbl">旧墓坐山（启攒用；不填则沿用新墓坐山）</label><select class="input" id="f-mount-old">'+oldMountOpts+'</select></div>':'')+
           (function(){
-            var _fj = S.sitMount ? fenjinOfMount(S.sitMount) : [];
-            var _opts = '<option value="" '+((S.fenjin===""||!_fj.length)?"selected":"")+'>'+(S.sitMount?"不填（只按坐山判）":"不填（先选坐山再选分金）")+'</option>';
-            if(S.sitMount) _opts += _fj.map(function(g){ return '<option value="'+g+'"'+(S.fenjin===g?" selected":"")+'>'+g+'（'+fenjinGrade(g)+'）</option>'; }).join("");
+            var _am = activeMount();
+            var _fj = _am ? fenjinOfMount(_am) : [];
+            var _opts = '<option value="" '+((S.fenjin===""||!_fj.length)?"selected":"")+'>'+(_am?"不填（只按坐山判）":"不填（先选坐山再选分金）")+'</option>';
+            if(_am) _opts += _fj.map(function(g){ return '<option value="'+g+'"'+(S.fenjin===g?" selected":"")+'>'+g+'（'+fenjinGrade(g)+'）</option>'; }).join("");
             return '<div class="field"><label class="field-lbl">分金（一百二十分金，按坐山限定；取纳音与来龙同参扶泄）</label>'+
-              '<select class="input" id="f-fenjin"'+(S.sitMount?'':' disabled')+'>'+_opts+'</select>'+
+              '<select class="input" id="f-fenjin"'+(_am?'':' disabled')+'>'+_opts+'</select>'+
               '<p class="hint">坐山一定，分金就只剩该山 5 个（每山 15°＝5 格，每格 3°），换山会自动清掉不合的分金，避免格错。'+
-              (S.sitMount?'本山可选：<b>'+_fj.join("、")+'</b>；其中丙丁庚辛为旺相、甲乙壬癸为孤虚、戊己为龟甲空亡（传统取舍，工具只取纳音，不据此判吉凶）。':'先选二十四山坐山，再在本山 5 个分金里选。')+'</p></div>';
+              (_am?'本山可选（按当前阶段坐山）：<b>'+_fj.join("、")+'</b>；其中丙丁庚辛为旺相、甲乙壬癸为孤虚、戊己为龟甲空亡（传统取舍，工具只取纳音，不据此判吉凶）。':'先选二十四山坐山，再在本山 5 个分金里选。')+'</p></div>';
           })()+
           (S.sitMount
             ? '<div class="field"><div class="birth-derived" style="margin-top:8px;">已填二十四山坐山，八方位粗坐向无需再填</div></div>'
@@ -5605,6 +5614,12 @@ function bind(){
   document.querySelectorAll("[data-sitdir]").forEach(function(el){
     el.onclick = function(){ S.sitDir = el.dataset.sitdir; S.sitMount = ""; _dayCache = {}; render(true); };
   });
+  var fmo = document.getElementById("f-mount-old");
+  if (fmo) fmo.onchange = function(e){
+    S.sitMountOld = e.target.value;
+    if(S.fenjin && (!activeMount() || fenjinOfMount(activeMount()).indexOf(S.fenjin) < 0)) S.fenjin = "";
+    _dayCache = {}; render(true);
+  };
   var fm = document.getElementById("f-mount");
   if (fm) fm.onchange = function(e){
     S.sitMount = e.target.value;
@@ -5716,7 +5731,7 @@ function saveRecord(){
     savedAt: new Date().toISOString(),
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     scene: S.scene, method: S.method, hostZhi: S.hostZhi, familyZhi: S.familyZhi.slice(), sitDir: S.sitDir, sitMount: S.sitMount, brideZhi: S.brideZhi, groomZhi: S.groomZhi, parentsZhi: S.parentsZhi.slice(), parentBirth: (S.parentBirth||[]).slice(),
-    deed: S.deed, immortalZhi: S.immortalZhi, graveHostZhi: S.graveHostZhi, mournerZhi: S.mournerZhi.slice(), longDir: S.longDir, longWuxing: S.longWuxing, fenjin: S.fenjin, workDir: S.workDir, stage: S.stage, steleType: S.steleType, steleNewMount: S.steleNewMount||"", repairType: S.repairType,
+    deed: S.deed, immortalZhi: S.immortalZhi, graveHostZhi: S.graveHostZhi, mournerZhi: S.mournerZhi.slice(), longDir: S.longDir, longWuxing: S.longWuxing, fenjin: S.fenjin, workDir: S.workDir, stage: S.stage, sitMountOld: S.sitMountOld||"", steleType: S.steleType, steleNewMount: S.steleNewMount||"", repairType: S.repairType,
     optFolk: S.optFolk, optLiyue: S.optLiyue,
     /* v6 口径与权重随记录留存，回填时口径一致，避免同名记录分数对不上 */
     childZhi: (S.childZhi||[]).slice(), members: JSON.parse(JSON.stringify(S.members||[])),
@@ -5764,7 +5779,7 @@ function restoreRecord(id){
   S.scene = r.scene || "interview"; S.method = r.method || (r.scene==="house" ? "blend" : (r.scene==="bridal" ? "blend" : (r.scene==="grave" ? "general" : "qimen"))); S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
   S.sitMount = r.sitMount || ""; S.parentBirth = (r.parentBirth||[]).slice();
-  S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.graveHostZhi = r.graveHostZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longDir = r.longDir || ""; S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || ""; S.workDir = r.workDir || ""; S.stage = r.stage || ""; S.steleType = r.steleType || ""; S.steleNewMount = r.steleNewMount || ""; S.repairType = r.repairType || "修整"; S.dst = !!r.dst;
+  S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.graveHostZhi = r.graveHostZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longDir = r.longDir || ""; S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || ""; S.workDir = r.workDir || ""; S.stage = r.stage || ""; S.sitMountOld = r.sitMountOld || ""; S.steleType = r.steleType || ""; S.steleNewMount = r.steleNewMount || ""; S.repairType = r.repairType || "修整"; S.dst = !!r.dst;
   S.optFolk = r.optFolk !== false; S.optLiyue = r.optLiyue !== false;
   S.childZhi = (r.childZhi||[]).slice();
   S.members = (r.members && r.members.length) ? JSON.parse(JSON.stringify(r.members)) : [{role:"spouse",zhi:"",date:"",time:""}];
