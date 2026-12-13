@@ -86,7 +86,7 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
 chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[51,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[57,68]};
+var _tiers={动土:[52,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[58,64],入殓:[56,68]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -496,7 +496,7 @@ var _rl=rows()[0], _tl=_rl.gDetail.hour;
 chk(_rl.gDetail.day.L===null && _rl.gDetail.day.S===null, "入殓综合法仍不参补龙扶山");
 chk(_tl.T5!=null, "入殓综合法支时辰奇门项");
 sb.setCut();
-chk(sb.T_MID===57 && sb.T_HI===66, "入殓综合法分档线 57/66");
+chk(sb.T_MID===56 && sb.T_HI===67, "入殓综合法分档线 56/67");
 /* 迁坟综合：按阶段取权 */
 setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
 chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");
@@ -563,6 +563,18 @@ setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:
   setup({deed:"入殓",method:"qimen",sitMount:"子",longDir:"东北",immortalZhi:"",graveHostZhi:"",mournerZhi:[]});
   var _wu2=rows().filter(function(r){ return r.slot.zhi===6; })[0];
   chk(_wu2 && !_wu2.slotClash, "入殓不涉方位，午时不因冲山记入时辰冲忌");
+})();
+
+/* 45) 通书软忌分级：同一煞/同档必须同权（曾出现劫煞 8、灾煞/月煞 4 的分裂；月刑月厌四废五墓被漏成 4） */
+(function(){
+  var _f=sb._graveSoftW, _bad=[];
+  function eq(list,w,tag){ list.forEach(function(l){ if(_f(l,"安葬")!==w) _bad.push(l+"="+_f(l,"安葬")+"≠"+w+"（"+tag+"）"); }); }
+  eq(["劫煞","灾煞","月煞","三煞","八煞","冲坐山"],8,"重忌");
+  eq(["复日","重日","十恶大败日（甲辰）","红沙日（寅月子日）","岁破日（日支冲太岁）","月刑","月厌","四废","五墓","阴府"],6,"较重");
+  eq(["大时","天吏","往亡","归忌"],5,"中");
+  eq(["满日","闭日"],5,"建除");
+  eq(["平日","收日"],4,"建除");
+  chk(_bad.length===0, "通书软忌分级同档同权"+(_bad.length?("："+_bad.slice(0,4).join("；")):""));
 })();
 
 console.log(bad? ("bad "+bad) : "bad 0");
