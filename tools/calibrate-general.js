@@ -31,6 +31,8 @@ function run(startStr, endStr) {
   /* 嫁娶：不填新人信息（中性基线），大利月/不将/周堂照常生效 */
   S.brideZhi = ""; S.groomZhi = ""; S.brideBirth = {date:"",time:"",city:""}; S.groomBirth = {date:"",time:"",city:""};
   S.mact = "仪式"; S.wengu = "both";
+  /* 阴宅事项：--deed 安葬|入殓|立碑|动土（缺省取页面默认事项） */
+  if (process.argv.includes("--deed")) S.deed = process.argv[process.argv.indexOf("--deed")+1];
   S.cand = (S.houseAct==="搬家") ? [4,5,6,7,8,9,10,11] : [0,1,2,3,4,5,6,7,8,9,10,11];
   const out = [];
   const d = new Date(startStr + "T00:00:00Z"), end = new Date(endStr + "T00:00:00Z");
@@ -51,8 +53,26 @@ console.log("scene", SCENE, "n", base.length, "用时", ((Date.now()-T0)/1000).t
 console.log("p10", pct(base,0.10), "p25", pct(base,0.25), "p50", pct(base,0.50),
             "p75", pct(base,0.75), "p85", pct(base,0.85), "p95", pct(base,0.95), "max", base[base.length-1]);
 
-/* 分档线建议：中档取 p50、高优先取 p85（与 v5 协议一致），四舍五入到整数 */
+/* 分档线建议：中档取 p50、高优先取 p85（与 v5 协议一致），四舍五入到整数。
+   注意：阴宅大量日子带硬忌（被压进 25–45 不可用带），会把整体 p50 拉低；
+   TIER_CAL_GENERAL.grave 的口径是「正常日（未 BLOCKED）终分 p50/p85」，故另算一遍正常日分位。 */
 console.log("建议分档线 [中档, 高优先] =", [Math.round(pct(base,0.50)), Math.round(pct(base,0.85))]);
+
+if (SCENE === "grave") {
+  const okArr = [];
+  const d2 = new Date("2026-12-01" + "T00:00:00Z"), e2 = new Date("2031-12-31" + "T00:00:00Z");
+  while (d2 <= e2) {
+    const ds = d2.toISOString().slice(0,10);
+    sandbox._dayCache = {};
+    sandbox.evalDay(ds, 120, false, null).forEach(r => {
+      if (r.dateStatus !== "BLOCKED" && r.hourStatus !== "BLOCKED") okArr.push(r.score);
+    });
+    d2.setUTCDate(d2.getUTCDate() + 1);
+  }
+  okArr.sort((a,b)=>a-b);
+  console.log("正常日 n", okArr.length, "p50", pct(okArr,0.50), "p75", pct(okArr,0.75), "p85", pct(okArr,0.85), "p95", pct(okArr,0.95));
+  console.log("建议分档线（正常日口径，grave 实际采用）= [", Math.round(pct(okArr,0.50)), ",", Math.round(pct(okArr,0.85)), "]");
+}
 
 if (process.argv.includes("--weights")) {
   console.log("\n=== 权重敏感性（同一批日子、不同日/时合成比例）===");
