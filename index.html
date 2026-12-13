@@ -3008,7 +3008,7 @@ function graveDayScore(dr){
     mTxt.push("孝属"+mem.map(function(m){return m.zhi;}).join("")+"（均值"+Math.round(av)+"）");
   }
   var M = mW ? Math.round(mAcc/mW) : null;
-  var Mtxt = M==null ? "未填仙命/主祭人，相主未评估（权重已剔除）" : mTxt.join("；")+" → 相主（年支层）"+M;
+  var Mtxt = M==null ? "未填仙命/主祭人/孝属，相主未评估（权重已剔除）" : mTxt.join("；")+" → 相主（年支层）"+M;
   /* 加权归一（缺项剔权） */
   var dims = [[Gn,W.G],[L,W.L],[Sscore,W.S],[M,W.M]].filter(function(x){ return x[1]>0 && x[0]!=null; });
   var tw=0, tv=0; dims.forEach(function(x){ tw+=x[1]; tv+=x[0]*x[1]; });
@@ -3850,7 +3850,7 @@ function deepBlock(r){
       var _badScore = (g.badDet||[]).filter(function(b){ return !b.eligibility && !b.ref; });
       parts.push({k:"日课", v: dr.jian.name+"日（建除吉凶已并入通书层，不单列分值）；"+(_goodScoreAll.length?"吉神："+_goodScoreAll.join("、"):"无特别吉神")+"；"+(_badScore.length?"凶神扣减 −"+_badScore.reduce(function(s2,b2){ return s2+b2.w; },0)+"（"+_badScore.length+"条）":"无明显凶煞")+"。"});
       parts.push({k:"事项", v: g.matter+"日课：通书 "+sgnTxt(g.G)+"（归一 "+g.Gn+"/100）；"+(g.L==null?(g.W.L===0?"补龙不参":"补龙未评估"):("补龙 "+g.L+"/100"))+"；"+(g.S==null?(g.W.S===0?"扶山不参":"扶山未评估"):("扶山 "+g.S+"/100"))+"；"+(g.M==null?"相主未评估":("相主 "+g.M+"/100"))+"。"});
-      parts.push({k:"龙·山·命", v: [g.Stxt,g.Ltxt,g.Mtxt].filter(Boolean).join("；")+"。"});
+      parts.push({k:"龙·山·命", v: [g.Ltxt,g.Stxt,g.Mtxt].filter(Boolean).join("；")+"。"});
       parts.push({k:"时辰", v: (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1+"/20＋时辰吉神 "+_hr.T2+"/15；日时关系 "+_hr.T3+"/20；山龙命 "+_hr.T4+"/45"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"")+(_hr.dead?"。此辰冲山/冲仙命，判不可用":(_hr.ghost&&_hr.ghost.hard?"。此辰冲山/冲仙命，判不可用":""))+"。"});
     } else {
       parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(_goodAll.length?"吉神："+_goodAll.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神/般移忌直扣 −"+g.F:"无明显凶煞")+"。"});
@@ -3949,6 +3949,7 @@ function calcBlock(r){
     if (isGraveGeneral()){
       var _gw = Math.round((1-(t.hourW!=null?t.hourW:0.15))*100), _gh = 100-_gw;
       var _disp = function(v){ return v==null?'未评估':v+'/100'; };
+      var _layerNo = 1;
       var _net = sgnTxt(g.G);
       var _wparts = ['通书 '+g.Gn+'/100（净分 '+_net+'）× '+g.W.G+'%'];
       if (g.W.L>0) _wparts.push('补龙 '+_disp(g.L)+' × '+g.W.L+'%');
@@ -3957,7 +3958,7 @@ function calcBlock(r){
       out += '<div class="cf-h1">一般择时法 · 阴宅「'+g.matter+'」日课（占 '+_gw+'%）</div>';
       out += line(_wparts.join(' ＋ ')+' → 剔权归一 = <b>'+g.total+'</b>'+(g.W.L===0||g.W.S===0?'（'+g.matter+'不参'+(g.W.L===0?'补龙':'')+(g.W.L===0&&g.W.S===0?'、':'')+(g.W.S===0?'扶山':'')+'，权重按 0 记，不参与归一）':''));
       /* 1）通书 */
-      out += '<div class="cf"><b>1）通书 净分 '+_net+'</b></div>';
+      out += '<div class="cf"><b>'+(_layerNo++)+'）通书 净分 '+_net+'</b></div>';
       var _softDet = (g.badDet||[]).filter(function(b){ return !b.eligibility; });
       var _hardDet = (g.badDet||[]).filter(function(b){ return b.eligibility; });
       out += line('得分：吉神 +'+g.gg+' － 软忌 '+(g.gb?'−'+g.gb:'0')+' ＝ 净分 '+_net+'；按 [−30, +30] 对称归一为 <b>'+g.Gn+'/100</b> 参与四维加权');
@@ -3971,7 +3972,7 @@ function calcBlock(r){
       out += line('备注：通书项不设基础分，净分＝吉神分级分 − 软忌分级分，不设上下限（可负、可超 20）。吉神按强度分级：天德/月德 +8、鸣吠日 +7、天德合/月德合/天赦 +6、日天马/鸣吠对日 +5、日月建六合 +4、三合 +3，建除吉日兜底 +5；软忌按强度分三档：重忌 −8（八煞/劫煞/三煞占山占方/冲坐山等山家真忌）、较重 −6（复日/重日/十恶大败/红沙/岁破/四忌四穷/动土建日/阴府）、普通 −4（朔望/鬼月/父母生日/太岁/月害厌对等民俗提示）。四柱克龙/泄龙/扶泄相抵/扶龙归补龙 L 层判定，通书不重复加减；五黄、金神、罗睺（巡山/穿山/坐山）属民俗方位参考，只列注意、不扣分。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」）。进四维加权前，净分按对称基准 [−30, +30] 线性归一到 0–100（净分 0 对应 50，基准外截断到 0/100），与补龙/扶山/相主同量纲。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
       /* 2）补龙 */
       if (g.W.L>0){
-        out += '<div class="cf"><b>2）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
         if (g.LscoreLine){
           out += line('得分：'+g.LscoreLine);
           out += line('明细：'+g.Litems.map(function(x){ return x.tag+(x.zhi||"")+"（"+x.wx+"·"+x.r+" "+x.score+"×"+x.w+(x.dbl?"，月令双权":"")+"）"; }).join("；"));
@@ -3982,7 +3983,7 @@ function calcBlock(r){
       }
       /* 3）扶山 */
       if (g.W.S>0){
-        out += '<div class="cf"><b>3）扶山 '+_disp(g.S)+' × '+g.W.S+'%</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）扶山 '+_disp(g.S)+' × '+g.W.S+'%</b></div>';
         if (g.SscoreLine){
           out += line('得分：'+g.SscoreLine);
           out += line('明细：'+g.Sitems.map(function(x){ return x.tag+x.wx+"（"+x.rel+" "+x.score+"×"+x.w+"）"; }).join("；"));
@@ -3993,7 +3994,7 @@ function calcBlock(r){
       }
       /* 4）相主 */
       if (g.W.M>0){
-        out += '<div class="cf"><b>4）相主 '+_disp(g.M)+' × '+g.W.M+'%</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）相主 '+_disp(g.M)+' × '+g.W.M+'%</b></div>';
         if (g.mDetail && g.mDetail.length){
           g.mDetail.forEach(function(m){
             var wPct=Math.round(m.weight*100);
@@ -4022,7 +4023,7 @@ function calcBlock(r){
       out += line('分档线：「'+S.deed+'」按五年正常日（未带硬忌）终分分布独立标定 p50/p85，中档 ≥'+T_MID+'、高优先 ≥'+T_HI+'；各事项权重不同（通书 '+(g.W.G||0)+'%），故逐事项各自标线（动土/破土/启攒 '+TIER_CAL_GRAVE_DEED["动土"].join('/')+'、安葬 '+TIER_CAL_GRAVE_DEED["安葬"].join('/')+'、立碑 '+TIER_CAL_GRAVE_DEED["立碑"].join('/')+'、入殓 '+TIER_CAL_GRAVE_DEED["入殓"].join('/')+'），分数不跨事项比较。');
       /* 5）A级凶神资格判定（软忌已在通书项逐条列出） */
       if (_hardDet.length){
-        out += '<div class="cf"><b>5）凶神资格判定</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）凶神资格判定</b></div>';
         out += line('A 级硬忌（判当日不可用，不在软分里重复扣分）：'+_hardDet.map(function(b){ return b.label; }).join('；')+'。');
       }
       /* 时辰评分 */
