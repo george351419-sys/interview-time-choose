@@ -82,7 +82,7 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 
 /* 8) 分档与封顶：grave 一般法 55/65（按正常日 p50/p85），封顶 45 低于中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
-chk(sb.T_MID===55 && sb.T_HI===65, "阴宅一般法分档 55/65");
+chk(sb.T_MID===58 && sb.T_HI===70, "阴宅一般法分档 58/70");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */
@@ -169,7 +169,8 @@ for(var k=0;k<40 && !_blk;k++){
 chk(!!_blk, "能取到带硬忌的样本日");
 var _gA=(_blk.gDetail.day.badDet||[]).filter(function(b){return b.level==="A";});
 chk(_gA.length>0 && _gA.every(function(b){return b.w===0 && b.eligibility===true;}), "A 级凶神只判资格（w=0，不再 −12 重复扣）");
-chk((_blk.gDetail.day.G>=0 && _blk.gDetail.day.G<=20), "G 为 0–20 直接加减分，A 级只判资格不重复扣分");
+chk(_blk.gDetail.day.G===_blk.gDetail.day.gg-_blk.gDetail.day.gb, "G＝吉神分级分 − 软忌分级分（净分，不钳 0–20）");
+chk(_blk.gDetail.day.Gn>=0 && _blk.gDetail.day.Gn<=100, "归一 Gn 落在 0–100 参与四维加权");
 
 /* 17) L：地支层与纳音层分开加权，月支按月令双权；补年月柱纳音 */
 var _gd=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
