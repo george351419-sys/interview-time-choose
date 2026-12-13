@@ -3169,8 +3169,8 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     if (sg && sg.indexOf(s.zhi)>=0 && s.zhi!==dr.dayZhi) T3z = 18;   /* 半合须局内两支不同；同支另按同支论 */
     else if (s.zhi===dr.dayZhi) T3z = ([4,6,9,11].indexOf(s.zhi)>=0 ? 5 : 8);  /* 辰午酉亥同支为自刑 */
     else if (_isXing(dr.dayZhi, s.zhi)) T3z = 2;
-    else if (LIUPO[dr.dayZhi]===s.zhi) T3z = 4;
-    else if (LIUHAI[dr.dayZhi]===s.zhi) T3z = 5;
+    else if (LIUPO[dr.dayZhi]===s.zhi) T3z = 5;   /* 六破轻于六害 */
+    else if (LIUHAI[dr.dayZhi]===s.zhi) T3z = 4;   /* 六害重于六破 */
     else T3z = 12;
   }
   var T3g = 6, hGan = null;
@@ -4213,9 +4213,9 @@ function calcBlock(r){
       out += '<div class="cf"><b>3）日时干支关系 '+t.T3+'/20</b></div>';
       out += line('得分：地支 '+t.T3z+'/20 ＋ 天干 '+t.T3g+'/10，按 2:1 合成后归一到 20。');
       out += lineSec('<b>备注：</b>');
-      out += lineRem2('<b>地支（满分 20）：</b>：六合 20、三合局半合 18、同支 8（辰午酉亥自刑 5）、相害 5、相破 4、相刑 2、相冲 0、其余 12。');
-      out += lineRem2('<b>天干（满分 10）：</b>：比和／时干生日干 10、日干生时干 6、日干克时干 4、时干克日干 2；五不遇时（时干克日干且同性）另作硬忌，不在此处折分。');
-      out += lineRem2('<b>合成：</b>：按地支 2 : 天干 1 合成后归一到 20 分。');
+      out += lineRem2('<b>地支（满分 20）：</b>六合 20、三合局半合 18、同支 8（辰午酉亥自刑 5）、相害 4、相破 5、相刑 2、相冲 0、其余 12。');
+      out += lineRem2('<b>天干（满分 10）：</b>比和／时干生日干 10、日干生时干 6、日干克时干 4、时干克日干 2；五不遇时（时干克日干且同性）另作硬忌，不在此处折分。');
+      out += lineRem2('<b>合成：</b>按地支 2 : 天干 1 合成后归一到 20 分。');
       /* 4）山龙命 */
       out += '<div class="cf"><b>4）山龙命适配 '+t.T4+'/45'+(isGraveBlend()?'（折算 '+t.bT4+'/40）':'')+'</b></div>';
       if(t.t4Line){
@@ -4367,7 +4367,7 @@ function calcBlock(r){
       out += '<div class="cf"><b>3）日时干支关系 '+t3show+'/'+t3cap+'</b></div>';
       out += line('得分：地支 '+t.T3z+'/20 ＋ 天干 '+t.T3g+'/10 ＝ '+t.T3+'/30');
       if (isBridalBlend()) out += line('归一到 10 分制：'+t.bT3+'/10');
-      out += lineSec('备注：地支——六合 20、三合局半合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12；天干——时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2；用时法以帮扶日辰为重。');
+      out += lineSec('备注：地支——六合 20、三合局半合 18、同支 8、相害 4、相破 5、相刑 2、相冲 0、其余 12；天干——时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2；用时法以帮扶日辰为重。');
       /* 4）双方生肖适配 */
       var t4show = isBridalBlend() ? t.bT4 : t.T4, t4cap = isBridalBlend() ? 10 : 25;
       out += '<div class="cf"><b>4）双方生肖适配 '+t4show+'/'+t4cap+'</b></div>';
@@ -4489,7 +4489,7 @@ function calcBlock(r){
     out += '<div class="cf"><b>3）日时干支关系 '+t3show+'/'+t3cap+'</b></div>';
     out += line('得分：地支 '+t.T3z+'/20 ＋ 天干 '+t.T3g+'/10 ＝ '+t.T3+'/30');
     if (isHouseBlend()) out += line('归一到 10 分制：'+t.bT3+'/10');
-    out += lineSec('备注：地支——六合 20、三合局半合 18、同支 8、相害 5、相破 4、相刑 2、相冲 0、其余 12；天干——时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2。');
+    out += lineSec('备注：地支——六合 20、三合局半合 18、同支 8、相害 4、相破 5、相刑 2、相冲 0、其余 12；天干——时干比和/生日干 10、日干生时干 6、日干克时干 4、时干克日干 2。');
     /* 4）家人生肖匹配 */
     out += '<div class="cf"><b>4）家人生肖匹配 '+t4show+'/'+t4cap+'</b></div>';
     if (t.T4det && t.T4det.length){

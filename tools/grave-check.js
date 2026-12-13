@@ -515,5 +515,9 @@ if (typeof sb._monthQi === "function") {
 sb.S.scene="grave"; sb.S.method="blend"; sb.S.deed="立碑"; sb.S.steleType=""; sb.render();
 chk(sb.S.steleType==="新碑", "立碑空类型归一为新碑");
 
+/* 40) 六害重于六破：文案与取值一致（害 4 < 破 5），且不再出现旧的害5破4 */
+chk(html.indexOf("相害 5、相破 4")<0, "旧害5破4文案已清除");
+chk((html.match(/相害 4、相破 5/g)||[]).length>=3, "三处备注均改为害4破5");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
