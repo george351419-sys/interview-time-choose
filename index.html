@@ -2930,34 +2930,40 @@ function graveDayScore(dr){
   var lw = S.longWuxing || dirWx(S.longDir);
   var _noL = (W.L===0), _noS = (W.S===0);
   var L = null, Ltxt = _noL ? (matter+"属丧仪，不参补龙（L 权重 0）") : "未填来龙方位，补龙未评估（权重已剔除）";
+  var Litems=[], LscoreLine="", Lbase=null, Lk=1, LkTxt="平";
   if(lw && W.L>0){
     /* 两层加权：正五行地支层（年支1·月支2按月令·日支1）＋纳音层（年柱0.5·月柱0.5·日柱1·分金1）
        两层各自判扶/平/泄/克，再按权重合成；不把纳音与正五行等权平均，避免量纲混淆 */
-    var RS = [];
-    RS.push({r:longRel(lw, dr.yearZhi), w:1, tag:"年支"+ZHI[dr.yearZhi]});
-    RS.push({r:longRel(lw, dr.monthZhi), w:2, tag:"月支"+ZHI[dr.monthZhi]+"（月令权2）"});
-    RS.push({r:longRel(lw, dr.dayZhi), w:1, tag:"日支"+ZHI[dr.dayZhi]});
-    if(dr.yIdx!=null && dr.yIdx>=0) RS.push({r:longRelWx(lw, nayinWx(dr.yIdx)), w:0.5, tag:"年柱纳音"});
-    if(dr.mIdx!=null && dr.mIdx>=0) RS.push({r:longRelWx(lw, nayinWx(dr.mIdx)), w:0.5, tag:"月柱纳音"});
-    if(dr.dayGZ){ var _di=gzIndex(dr.dayGZ); if(_di>=0) RS.push({r:longRelWx(lw, nayinWx(_di)), w:1, tag:"日柱纳音"}); }
-    if(S.fenjin){ var _fi=gzIndex(S.fenjin); if(_fi>=0) RS.push({r:longRelWx(lw, nayinWx(_fi)), w:1, tag:"分金/透地纳音"}); }
-    var acc=0,cnt=0,seq=[];
-    RS.forEach(function(x){ if(!x.r) return; acc+=_longScore(lw,x.r)*x.w; cnt+=x.w; seq.push(x.tag+"·"+x.r); });
+    var _rs=[];
+    _rs.push({tag:"年支", zhi:ZHI[dr.yearZhi], wx:ZHI_WUXING[dr.yearZhi], r:longRel(lw,dr.yearZhi), w:1});
+    _rs.push({tag:"月支", zhi:ZHI[dr.monthZhi], wx:ZHI_WUXING[dr.monthZhi], r:longRel(lw,dr.monthZhi), w:2, dbl:true});
+    _rs.push({tag:"日支", zhi:ZHI[dr.dayZhi], wx:ZHI_WUXING[dr.dayZhi], r:longRel(lw,dr.dayZhi), w:1});
+    if(dr.yIdx!=null && dr.yIdx>=0){ var _ny=nayinWx(dr.yIdx); _rs.push({tag:"年柱纳音", wx:_ny, r:longRelWx(lw,_ny), w:0.5}); }
+    if(dr.mIdx!=null && dr.mIdx>=0){ var _nm=nayinWx(dr.mIdx); _rs.push({tag:"月柱纳音", wx:_nm, r:longRelWx(lw,_nm), w:0.5}); }
+    if(dr.dayGZ){ var _di=gzIndex(dr.dayGZ); if(_di>=0){ var _nd=nayinWx(_di); _rs.push({tag:"日柱纳音", wx:_nd, r:longRelWx(lw,_nd), w:1}); } }
+    if(S.fenjin){ var _fi=gzIndex(S.fenjin); if(_fi>=0){ var _nf=nayinWx(_fi); _rs.push({tag:"分金/透地纳音", wx:_nf, r:longRelWx(lw,_nf), w:1}); } }
+    var acc=0,cnt=0;
+    _rs.forEach(function(x){ if(!x.r) return; x.score=_longScore(lw,x.r); acc+=x.score*x.w; cnt+=x.w; Litems.push(x); });
     /* 龙家月令旺衰：龙气衰旺全看月令，龙家旺相则课扶有力，休囚则补力减成；作用于整层补龙分 */
     var mwxL = MONTH_WX[dr.monthZhi];
-    var _qL = _monthQi(lw, mwxL), kL=_qL[0], kLTxt=_qL[1];
-    var baseL = cnt ? acc/cnt : 60;
-    L = cnt ? Math.max(0, Math.min(100, Math.round(baseL*kL))) : 60;
-    Ltxt = "来龙"+lw+"（月令"+mwxL+"，龙家"+kLTxt+" ×"+kL+"）；"+seq.join("／")+" → 补龙 "+L+"（地支层与纳音层分开加权合成）";
+    var _qL = _monthQi(lw, mwxL); Lk=_qL[0]; LkTxt=_qL[1];
+    Lbase = cnt ? acc/cnt : 60;
+    L = cnt ? Math.max(0, Math.min(100, Math.round(Lbase*Lk))) : 60;
+    var _sumL = Litems.map(function(x){ return x.score+"×"+x.w; }).join("＋");
+    var _denL = Litems.reduce(function(a,x){ return a+x.w; },0);
+    LscoreLine = "来龙"+lw+"，月令"+mwxL+"，龙家"+LkTxt+" ×"+Lk+"；baseL ＝（"+_sumL+"）÷ "+_denL+" ＝ "+Lbase.toFixed(1)+"；补龙 L ＝ round("+Lbase.toFixed(1)+"×"+Lk+") ＝ <b>"+L+"</b>/100";
+    Ltxt = "来龙"+lw+"（月令"+mwxL+"，龙家"+LkTxt+" ×"+Lk+"）；"+Litems.map(function(x){ return x.tag+(x.zhi||"")+"·"+x.wx+"·"+x.r; }).join("／")+" → 补龙 "+L;
   }
   /* S 扶山：古法以山为体、课为用——课山生克看「课对山」的作用，四柱（日干3·月支3·日支2·年干1·年支1）
      加权合成；月令旺衰按**山家**在当月的旺相休囚死折算（山旺相则课生有力，山休囚则扶持减成），
      作用于整层扶山分，不按课干支各自折算其自身旺衰。时柱在时辰山龙命层单独计。 */
   var sw = (S.sitDir || S.sitMount) ? sitWuxing() : "";
   var Sscore = null, Stxt = _noS ? (matter+"不参扶山（S 权重 0）") : "未填坐山，扶山未评估（权重已剔除）";
+  var Sitems=[], SscoreLine="", Sbase=null, Sk=1, SkTxt="平";
   if(sw && W.S>0){
     var mwx = MONTH_WX[dr.monthZhi];
-    var _qM = _monthQi(sw, mwx), kM=_qM[0], kMTxt=_qM[1];
+    var _qM = _monthQi(sw, mwx); Sk=_qM[0]; SkTxt=_qM[1];
+    var _relName = function(r){ return r===100?"课生山":r===85?"比和":r===60?"山生课":r===40?"山克课":r===20?"课克山":"无明显生克"; };
     var ps = [
       [GAN_WX[GAN[dr.dayGan]], 3, "日干"],
       [mwx, 3, "月支"],
@@ -2965,15 +2971,17 @@ function graveDayScore(dr){
       [dr.yGan!=null ? GAN_WX[GAN[dr.yGan]] : null, 1, "年干"],
       [MONTH_WX[dr.yearZhi], 1, "年支"]
     ];
-    var a2=0,w2=0,pseq=[];
+    var a2=0,w2=0;
     ps.forEach(function(x){
       var r=_shanRel(sw,x[0]); if(r==null || !x[0]) return;
       a2 += r*x[1]; w2 += x[1];
-      pseq.push(x[2]+x[0]+"("+Math.round(r)+")");
+      Sitems.push({tag:x[2], wx:x[0], score:r, w:x[1], rel:_relName(r)});
     });
-    var base = w2 ? a2/w2 : 70;
-    Sscore = Math.max(0, Math.min(100, Math.round(base*kM)));
-    Stxt = "坐山"+sw+"（月令"+mwx+"，山家"+kMTxt+" ×"+kM+"）；四柱"+pseq.join("／")+" → 扶山 "+Sscore;
+    Sbase = w2 ? a2/w2 : 70;
+    Sscore = Math.max(0, Math.min(100, Math.round(Sbase*Sk)));
+    var _sumS = Sitems.map(function(x){ return x.score+"×"+x.w; }).join("＋");
+    SscoreLine = "坐山"+sw+"，月令"+mwx+"，山家"+SkTxt+" ×"+Sk+"；baseS ＝（"+_sumS+"）÷ "+w2+" ＝ "+Sbase.toFixed(1)+"；扶山 S ＝ round("+Sbase.toFixed(1)+"×"+Sk+") ＝ <b>"+Sscore+"</b>/100";
+    Stxt = "坐山"+sw+"（月令"+mwx+"，山家"+SkTxt+" ×"+Sk+"）；四柱"+Sitems.map(function(x){ return x.tag+x.wx+"·"+x.rel; }).join("／")+" → 扶山 "+Sscore;
   }
   /* M 相主（年支层）：仙命 60% ＋ 主祭人 25% ＋ 其他孝属 15%（缺项剔权）。
      主祭人与其他孝属分开算，不让孝属人数稀释关键冲犯；层面只到「日支—年命支」关系，
@@ -3011,7 +3019,8 @@ function graveDayScore(dr){
   var coverage = wAll ? Math.min(1, tw/wAll) : 0;
   return { G:G, L:L, S:Sscore, M:M, F:0, total:total, W:W, matter:matter, coverage:coverage, missing:miss,
     gg:gg, gb:gb, Gn:Gn, goodDetail:goodDetail, refDetail:refDetail, mDetail:mDetail,
-    Ltxt:Ltxt, Stxt:Stxt, Mtxt:Mtxt, lim:(L==null?1:0)+(Sscore==null?1:0)+(M==null?1:0),
+    Ltxt:Ltxt, Stxt:Stxt, Mtxt:Mtxt, Litems:Litems, Sitems:Sitems, LscoreLine:LscoreLine, SscoreLine:SscoreLine, Lbase:Lbase, Sbase:Sbase,
+    lim:(L==null?1:0)+(Sscore==null?1:0)+(M==null?1:0),
     badDet:det, blocked:dr.blocked, good:dr.good, dayWX:(dr.dayGan!=null?GAN_WX[GAN[dr.dayGan]]:null) };
 }
 /* 时辰·山龙命适配（T4，45 分）：先避时支冲山/冲仙命（命中即硬忌），再按 山20＋龙15＋命10 归一
@@ -3960,14 +3969,24 @@ function calcBlock(r){
       /* 2）补龙 */
       if (g.W.L>0){
         out += '<div class="cf"><b>2）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
-        out += line('得分：'+(g.Ltxt||'—'));
-        out += line('备注：扶（比和/支生龙）100、平（与龙无涉）60、泄（龙生支/龙克支）45、克（支克龙）15；分地支层（年支1·月支2·日支1）与纳音层（年柱0.5·月柱0.5·日柱1·分金/透地1）两层各自判扶/平/泄/克，再按权重合成，不把纳音与正五行等权平均。龙家月令旺衰按龙五行在当月的旺相休囚死折算（旺 1.2、相 1.1、休 0.95、囚 0.9、死 0.85），作用于整层补龙分：龙旺相则课扶有力，龙休囚则补力减成；古法墓月亦作旺月，本层暂按基础旺相休囚死处理。');
+        if (g.LscoreLine){
+          out += line('得分：'+g.LscoreLine);
+          out += line('明细：'+g.Litems.map(function(x){ return x.tag+(x.zhi||"")+"（"+x.wx+"·"+x.r+" "+x.score+"×"+x.w+(x.dbl?"，月令双权":"")+"）"; }).join("；"));
+          out += line('备注：公式 ①base＝Σ(生克分×权重)÷Σ权重；②k＝龙家在月令的旺衰系数；③L＝round(0~100 截断, base×k)。生克系数：扶 100／平 60／泄 45／克 15。权重：地支层 年支1·月支2·日支1；纳音层 年柱0.5·月柱0.5·日柱1·分金/透地1；两层分开判，不把纳音与正五行等权平均。纳音五行取该柱六十甲子纳音（如甲子乙丑金），与正五行地支分列。旺衰系数（以龙家为中心看月令）：旺 1.2·相 1.1·休 0.95·囚 0.9·死 0.85·平 1.00（无明显生克）——同月令旺、月令生龙相、龙生月令休、月令克龙囚、龙克月令死。古法墓月亦作旺月，本层暂按基础旺相休囚死处理。');
+        } else {
+          out += line('得分：'+(g.Ltxt||'—'));
+        }
       }
       /* 3）扶山 */
       if (g.W.S>0){
         out += '<div class="cf"><b>3）扶山 '+_disp(g.S)+' × '+g.W.S+'%</b></div>';
-        out += line('得分：'+(g.Stxt||'—'));
-        out += line('备注：古法以山为体、课为用，课山生克看「课对山」的作用——课生山 100、比和 85、山生课 60、山克课 40、课克山 20、其余 70；四柱权重日干3（贴身）·月支3（月令）·日支2·年干1·年支1，时柱在时辰山龙命层单独计。月令旺衰按山家在当月的旺相休囚死折算（旺 1.2、相 1.1、休 0.95、囚 0.9、死 0.85），作用于整层扶山分：山旺相则课生有力，山休囚则扶持减成；不按课干支各自折算其自身旺衰（课自身旺相属「用日法」，另属日课强弱，不在扶山层混计）。');
+        if (g.SscoreLine){
+          out += line('得分：'+g.SscoreLine);
+          out += line('明细：'+g.Sitems.map(function(x){ return x.tag+x.wx+"（"+x.rel+" "+x.score+"×"+x.w+"）"; }).join("；"));
+          out += line('备注：公式 ①base＝Σ(生克分×权重)÷Σ权重；②k＝山家在月令的旺衰系数；③S＝round(0~100 截断, base×k)。生克系数（课对山）：课生山 100·比和 85·山生课 60·山克课 40·课克山 20·其余 70。权重：日干3（贴身）·月支3（月令）·日支2·年干1·年支1，时柱在时辰山龙命层单独计。旺衰系数（以山家为中心看月令）：旺 1.2·相 1.1·休 0.95·囚 0.9·死 0.85·平 1.00（无明显生克）——同月令旺、月令生山相、山生月令休、月令克山囚、山克月令死；不按课干支各自折算其自身旺衰（课自身旺相属「用日法」，另属日课强弱，不在扶山层混计）。');
+        } else {
+          out += line('得分：'+(g.Stxt||'—'));
+        }
       }
       /* 4）相主 */
       if (g.W.M>0){

@@ -181,7 +181,7 @@ chk(_blk.gDetail.day.Gn>=0 && _blk.gDetail.day.Gn<=100, "归一 Gn 落在 0–10
 
 /* 17) L：地支层与纳音层分开加权，月支按月令双权；补年月柱纳音 */
 var _gd=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
-chk(/月令权2/.test(_gd.Ltxt), "补龙 L 月支按月令双权");
+chk(_gd.Litems.some(function(x){ return x.tag==="月支" && x.w===2; }), "补龙 L 月支按月令双权");
 chk(/年柱纳音/.test(_gd.Ltxt) && /月柱纳音/.test(_gd.Ltxt), "补龙 L 纳入年柱/月柱纳音（不再只取日柱纳音）");
 chk(/龙家(旺|相|休|囚|死)/.test(_gd.Ltxt), "补龙 L 旺衰按龙家在月令旺相休囚死折算");
 
@@ -295,7 +295,7 @@ var _drN=sb.dayRules("grave","2027-06-01",120,{graveGeneral:true,matter:"安葬"
 chk(_drN.mIdx===41 && sb.nayinWx(_drN.mIdx)==="火", "月柱纳音索引正确（乙巳＝覆灯火·火，序 41）");
 setup({deed:"安葬",sitMount:"子",longDir:"东北"});
 var _gN=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
-chk(/月柱纳音·扶/.test(_gN.Ltxt), "补龙月柱纳音参与判定（火生土为扶，不再因索引 -1 静默丢失）");
+chk(/月柱纳音·火·扶/.test(_gN.Ltxt), "补龙月柱纳音参与判定（火生土为扶，不再因索引 -1 静默丢失）");
 
 /* 29) 立碑改向：向首临年三煞方要判到（2028 戊申年三煞在巳午未/南，子山向午） */
 setup({deed:"立碑",steleType:"改向",sitMount:"子"});
