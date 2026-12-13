@@ -86,13 +86,19 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
 chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[52,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[58,64],入殓:[56,68]};
+var _tiers={动土:[52,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[56,68]};
+/* 立碑按类型分线：新碑/换碑与修碑/改向资格判定不同，各取各的线 */
+var _stele={新碑:[57,64],换碑:[57,64],修碑:[59,65],改向:[59,65]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
   chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "「"+k+"」硬忌封顶低于中档线");
 });
-S.deed="安葬"; sb.setCut();
+["新碑","换碑","修碑","改向"].forEach(function(st){
+  S.deed="立碑"; S.steleType=st; sb.setCut();
+  chk(sb.T_MID===_stele[st][0] && sb.T_HI===_stele[st][1], "立碑·"+st+" 分档 "+sb.T_MID+"/"+sb.T_HI);
+});
+S.deed="安葬"; S.steleType="新碑"; sb.setCut();
 
 /* 8b) 迁坟按阶段取分档线（不沿用统一兜底线） */
 S.deed="迁坟";

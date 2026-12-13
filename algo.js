@@ -1757,7 +1757,8 @@ function dayRules(scene, dateStr, lon, opts){
     var isXiu = (scene==="grave" && !(opts.graveGeneral && (opts.matter==="入殓" || (opts.matter==="修墓" && opts.repairType==="清扫") || _steleNoDirt))) || (scene==="house" && act==="修造");
     /* 非动土情形的提示措辞：按事项点明「谁不动土」，不串成「入宅非破土」 */
     var softWhy = (scene==="grave")
-      ? (opts.matter==="立碑" ? ("立碑·"+(opts.steleType||"修碑")+"不动土") : (opts.matter==="入殓" ? "入殓不涉方位" : "修墓·清扫不动土"))
+      ? (opts.matter==="立碑" ? (opts.steleType==="改向" ? "立碑·改向只调碑向、不动碑座" : "立碑·修碑只补碑体、不动碑座")
+         : (opts.matter==="入殓" ? "入殓不涉方位" : "修墓·清扫不动土"))
       : (act+"非破土");
     var sanshaHit = false;
     if(opts.sitMount){
@@ -1782,8 +1783,12 @@ function dayRules(scene, dateStr, lon, opts){
         if(fz.indexOf(CHONG_ZHI[yearZ])>=0)
           soft("改向后碑向临岁破方（冲太岁；宜缓改或另择向）","stele_face_suipo");
       }
-      if(st==="换碑"||st==="修碑"||st==="改向")
-        notes.push("说明：立碑类型为「"+st+"」，涉及拆除/开挖或改动向首，须同时按动土核三煞占山/占方与取土方位");
+      if(st==="换碑")
+        notes.push("说明：立碑类型为「换碑」，需拆旧碑、重筑碑座，按动土核三煞占山/占方与取土方位");
+      else if(st==="修碑")
+        notes.push("说明：立碑类型为「修碑」，只补碑体、不动碑座以下，三煞占山/岁破作提示，不核取土方位");
+      else if(st==="改向")
+        notes.push("说明：立碑类型为「改向」，碑座保留只调碑向，三煞/岁破作提示，另须核新向首是否临煞方");
     }
     /* 占方（施工/取土方位）：三煞「可向不可坐」，动土取土落在煞方同样受制——《造葬权法》把取土方向单列。
        与「占山」各记一条、互不替代。但占方是可避的（换个方向取土即可），故只作重扣，不判全天不可用：
