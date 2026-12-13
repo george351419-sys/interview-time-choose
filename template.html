@@ -1362,7 +1362,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   }
   /* 阴宅日门槛用「本事项」的分档线：一般法立碑 51、入殓 50 低于统一 58，用 58 会把
      已达本事项中档的日子误压下去 */
-  var tierLo = isGraveAny() ? (isGraveBlend() ? ((TIER_CAL_GRAVE_BLEND[graveTierKey()] || TIER_CAL_GENERAL.grave)[0]) : ((TIER_CAL_GRAVE_DEED[graveMatter()] || TIER_CAL_GENERAL.grave)[0])) : (isBridalAny() ? TIER_CAL_GENERAL.bridal[0] : null);
+  var tierLo = isGraveAny() ? (isGraveBlend() ? ((TIER_CAL_GRAVE_BLEND[graveTierKey()] || TIER_CAL_GENERAL.grave)[0]) : ((TIER_CAL_GRAVE_DEED[graveTierKey()] || TIER_CAL_GENERAL.grave)[0])) : (isBridalAny() ? (isBridalBlend() ? TIER_CAL_GENERAL.bridalBlend[0] : TIER_CAL_GENERAL.bridal[0]) : null);
   if (gd && tierLo!=null && gd.total < tierLo){
     /* 阴宅：日课分越差、封顶越低（比统一压到 51 更有区分度，避免低分日挤成同分堆）；
        嫁娶/入宅维持原「压到中档线下沿」口径，不动已标定结果 */
