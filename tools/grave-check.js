@@ -355,13 +355,17 @@ for(var wk2=0;wk2<60;wk2++){
 }
 chk(_leak===false, "切到安葬后不再带入取土方位（避免隐藏扣分）");
 
-/* 31) 立碑「换碑/修碑/改向」涉开挖，取土方位可用；「新碑」不出现该输入 */
-setup({deed:"立碑",steleType:"新碑"});
-sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
-chk(!/data-workdir/.test(VIEW.innerHTML), "立碑·新碑不出现取土方位输入");
-setup({deed:"立碑",steleType:"换碑"});
-sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
-chk(/data-workdir/.test(VIEW.innerHTML), "立碑·换碑出现取土方位输入（涉拆除开挖）");
+/* 31) 立碑：新碑/换碑动土（核取土方位）；修碑/改向不动碑座，不出现该输入 */
+["新碑","换碑"].forEach(function(st){
+  setup({deed:"立碑",steleType:st});
+  sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
+  chk(/data-workdir/.test(VIEW.innerHTML), "立碑·"+st+"出现取土方位输入（动土）");
+});
+["修碑","改向"].forEach(function(st){
+  setup({deed:"立碑",steleType:st});
+  sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
+  chk(!/data-workdir/.test(VIEW.innerHTML), "立碑·"+st+"不出现取土方位（不动碑座）");
+});
 
 /* 32) 新增两事项：捡骨（启攒）与修墓 */
 chk(sb.GRAVE_MATTER_W["修墓"] && sb.GRAVE_MATTER_W["修墓"].S===30, "修墓独立成项（扶山提权 30）");
@@ -430,6 +434,18 @@ chk(!(_rd.items||[]).some(function(x){return x.level==="A" && /日冲仙命/.tes
 /* 时辰：动土时支冲仙命不废格 */
 var _hD=sb.graveHourScore({}, {zhi:0});
 chk(_hD && _hD.hard!==true, "动土：时支冲仙命不判该辰不可用");
+
+/* 34) 立碑四型：新碑/换碑按动土硬忌；修碑/改向不动碑座，只作提示 */
+var _stO={graveGeneral:true,persons:[],sitMount:"酉",immortal:"",matter:"立碑",deed:"立碑"};
+var _rNew=sb.dayRules("grave","2027-06-01",120,Object.assign({},_stO,{steleType:"新碑"}));
+var _rHuan=sb.dayRules("grave","2027-06-01",120,Object.assign({},_stO,{steleType:"换碑"}));
+var _rXiu=sb.dayRules("grave","2027-06-01",120,Object.assign({},_stO,{steleType:"修碑"}));
+var _rGai=sb.dayRules("grave","2027-06-01",120,Object.assign({},_stO,{steleType:"改向"}));
+chk((_rNew.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·新碑：三煞占山判硬忌");
+chk((_rHuan.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·换碑：三煞占山判硬忌");
+chk(!(_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·修碑：三煞占山只作提示");
+chk(!(_rGai.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·改向：三煞占山只作提示");
+chk((_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="B";}), "立碑·修碑：三煞以提示条目出现");
 
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
