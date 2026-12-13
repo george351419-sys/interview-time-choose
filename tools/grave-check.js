@@ -482,7 +482,7 @@ chk(Math.abs((_tb.T1b+_tb.bT2+_tb.bT3+_tb.bT4+_tb.T5)-_tb.St)<0.2, "时辰五分
 chk(_tb.bT4<=40 && _tb.T1b<=20, "山龙命 40 为主、黄道 20");
 chk(Math.abs((0.65*_rb.gDetail.day.total+0.35*_tb.St)-_tb.raw)<0.15, "日/时按 65/35 合成");
 sb.setCut();
-chk(sb.T_MID===59 && sb.T_HI===65, "安葬综合法分档线 59/65");
+chk(sb.T_MID===59 && sb.T_HI===66, "安葬综合法分档线 59/66");
 /* 一般法不受影响：无奇门因子、仍按事项 H 权重 */
 setup({deed:"安葬",method:"general",sitMount:"子",longDir:"东北",immortalZhi:"6"});
 var _rg=rows()[0], _tg=_rg.gDetail.hour;
@@ -494,7 +494,7 @@ var _rl=rows()[0], _tl=_rl.gDetail.hour;
 chk(_rl.gDetail.day.L===null && _rl.gDetail.day.S===null, "入殓综合法仍不参补龙扶山");
 chk(_tl.T5!=null, "入殓综合法支时辰奇门项");
 sb.setCut();
-chk(sb.T_MID===59 && sb.T_HI===69, "入殓综合法分档线 59/69");
+chk(sb.T_MID===60 && sb.T_HI===69, "入殓综合法分档线 60/69");
 /* 迁坟综合：按阶段取权 */
 setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
 chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");

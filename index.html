@@ -147,6 +147,10 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .bar-fill.hot{background:var(--red);}
 .bar-fill.mid{background:var(--gold);}
 .bar-fill.low{background:#C6BFB2;}
+.tier-legend .lg-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.tier-legend .lg-dot.hot{background:var(--red)}
+.tier-legend .lg-dot.mid{background:var(--gold)}
+.tier-legend .lg-dot.low{background:#C6BFB2}
 .cmp{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px;}
 .cmp:last-of-type{border-bottom:none;}
 .cmp-d{font-family:"Noto Serif SC",serif;}
@@ -3563,7 +3567,7 @@ var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,42], houseMove:[35,45], h
    捡骨（启攒）{30,10,30,15}；修墓分修整/清扫两型——各自标线。 */
 var TIER_CAL_GRAVE_DEED = { "动土":[51,65], "破土":[55,68], "启攒":[55,68], "安葬":[55,68], "立碑":[51,63], "修墓·修整":[51,66], "修墓·清扫":[51,63], "入殓":[50,62] };
 /* 阴宅·综合择时法（日课 65% ＋ 时辰 35%，时辰内含奇门 20）：分布与一般法不同，另标一组线 */
-var TIER_CAL_GRAVE_BLEND = { "动土":[55,63], "破土":[57,64], "启攒":[56,64], "安葬":[59,65], "立碑":[57,64], "修墓·修整":[56,63], "修墓·清扫":[57,66], "入殓":[59,69] };   /* 2027-01~2028-12 正常日 p50/p85，日课 65%＋时辰 35%（时辰＝黄道20/时神10/日时10/山龙命40/奇门20），按固定代表性剖面标定 */
+var TIER_CAL_GRAVE_BLEND = { "动土":[55,63], "破土":[57,64], "启攒":[56,64], "安葬":[59,66], "立碑":[58,65], "修墓·修整":[55,63], "修墓·清扫":[58,67], "入殓":[60,69] };   /* 2026-12~2031-12（五年）正常日 p50/p85，日课 65%＋时辰 35%（时辰＝黄道20/时神10/日时10/山龙命40/奇门20），按固定代表性剖面（坐山子·来龙东北·仙命午·主祭未·孝属子·分金甲子）标定 */
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（阴宅最低为入殓 50、立碑 51，其余 ≥55），取 45 */
 var HARD_CAP = 45;
@@ -4188,7 +4192,7 @@ function calcBlock(r){
       else if(g.W.L===0||g.W.S===0) _cvTxt += '（'+g.matter+'不参'+(g.W.L===0?'补龙':'')+(g.W.L===0&&g.W.S===0?'/':'')+(g.W.S===0?'扶山':'')+'，该维度权重为 0，不计入分母）';
       else _cvTxt += '（分项均已评估）';
       out += line(_cvTxt+'；覆盖率只表示信息完整程度，不参与打分，也不因此移动分档线。');
-      out += line('分档线：「'+matterLabel(g.matter)+'」'+(S.deed==="迁坟"?"（迁坟按当前阶段口径）":"")+(S.deed==="立碑"?"（立碑四型权重相同，共用一条线）":"")+'按'+(isGraveBlend()?'两年（2027–2028）固定代表性剖面（坐山子·来龙东北·仙命午·主祭）':'五年')+'正常日（未带硬忌）终分分布独立标定 p50/p85，本事项中档 ≥'+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[graveTierKey()]||TIER_CAL_GENERAL.grave)[0]+'、高优先 ≥'+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[graveTierKey()]||TIER_CAL_GENERAL.grave)[1]+'；'+(isGraveBlend()?'综合法与一般法分布不同，不共用一条线；':'')+'各事项权重不同（通书 '+(g.W.G||0)+'%），故逐事项各自标线（'+Object.keys(isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED).map(function(k2){ return k2+' '+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[k2]).join('/'); }).join('、')+'），分数不跨事项比较。');
+      out += line('分档线：「'+matterLabel(g.matter)+'」'+(S.deed==="迁坟"?"（迁坟按当前阶段口径）":"")+(S.deed==="立碑"?"（立碑四型权重相同，共用一条线）":"")+'按'+(isGraveBlend()?'五年（2026-12～2031-12）固定代表性剖面（坐山子·来龙东北·仙命午·主祭未·孝属子·分金甲子）':'五年')+'正常日（未带硬忌）终分分布独立标定 p50/p85，本事项中档 ≥'+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[graveTierKey()]||TIER_CAL_GENERAL.grave)[0]+'、高优先 ≥'+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[graveTierKey()]||TIER_CAL_GENERAL.grave)[1]+'；'+(isGraveBlend()?'综合法与一般法分布不同，不共用一条线；':'')+'各事项权重不同（通书 '+(g.W.G||0)+'%），故逐事项各自标线（'+Object.keys(isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED).map(function(k2){ return k2+' '+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[k2]).join('/'); }).join('、')+'），分数不跨事项比较。');
       /* 5）A级凶神资格判定（软忌已在通书项逐条列出） */
       if (_hardDet.length){
         out += '<div class="cf"><b>'+(_layerNo++)+'）凶神资格判定</b></div>';
@@ -5146,7 +5150,10 @@ function vResult(){
   </div>
   ${cards}
   <div class="card" style="padding:16px;margin-top:4px;">
-    <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">${given ? (S.timeMode==="fixed" ? "固定候选时段" : "勾选的时段") : "时段分布（默认辰到戌，可在表单增删）"}</div>
+    <div style="font-size:11px;color:var(--ink3);margin-bottom:6px;">${given ? (S.timeMode==="fixed" ? "固定候选时段" : "勾选的时段") : "时段分布（默认辰到戌，可在表单增删）"}</div>
+    <div class="tier-legend" style="font-size:10.5px;color:var(--ink3);margin-bottom:9px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <span><i class="lg-dot hot"></i>≥${T_HI} 高优先</span><span><i class="lg-dot mid"></i>${T_MID}–${T_HI-1} 可择</span><span><i class="lg-dot low"></i>＜${T_MID} 偏低</span><span style="opacity:.75;">（分档线随事项与算法取值）</span>
+    </div>
     ${rows.slice().sort(function(a,b){return (a.date||"").localeCompare(b.date||"") || a.slot.h-b.slot.h;}).map(function(r){
       var dt = (multiDay() && r.date) ? shortDate(r.date)+" " : "";
       var _bc = r.score>=T_HI?'hot':(r.score>=T_MID?'mid':'low');
