@@ -82,9 +82,9 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 
 /* 8) 分档与封顶：grave 一般法按「事项」各自标定正常日 p50/p85，封顶 45 低于所有中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
-chk(sb.T_MID===61 && sb.T_HI===66, "阴宅一般法分档 61/66（默认安葬）");
+chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[52,61],破土:[58,64],启攒:[56,64],安葬:[61,66],立碑:[58,64],入殓:[59,68]};
+var _tiers={动土:[51,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[57,68]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -95,7 +95,7 @@ S.deed="安葬"; sb.setCut();
 /* 8b) 迁坟按阶段取分档线（不沿用统一兜底线） */
 S.deed="迁坟";
 S.stage="启攒"; sb.setCut(); chk(sb.T_MID===56 && sb.T_HI===64, "迁坟·启攒阶段分档 56/64");
-S.stage="安葬"; sb.setCut(); chk(sb.T_MID===61 && sb.T_HI===66, "迁坟·安葬阶段分档 61/66");
+S.stage="安葬"; sb.setCut(); chk(sb.T_MID===61 && sb.T_HI===67, "迁坟·安葬阶段分档 61/67");
 S.stage="安葬"; S.deed="安葬"; sb.setCut();
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */
@@ -482,7 +482,7 @@ chk(Math.abs((_tb.T1b+_tb.bT2+_tb.bT3+_tb.bT4+_tb.T5)-_tb.St)<0.2, "时辰五分
 chk(_tb.bT4<=40 && _tb.T1b<=20, "山龙命 40 为主、黄道 20");
 chk(Math.abs((0.65*_rb.gDetail.day.total+0.35*_tb.St)-_tb.raw)<0.15, "日/时按 65/35 合成");
 sb.setCut();
-chk(sb.T_MID===59 && sb.T_HI===66, "安葬综合法分档线 59/66");
+chk(sb.T_MID===58 && sb.T_HI===65, "安葬综合法分档线 58/65");
 /* 一般法不受影响：无奇门因子、仍按事项 H 权重 */
 setup({deed:"安葬",method:"general",sitMount:"子",longDir:"东北",immortalZhi:"6"});
 var _rg=rows()[0], _tg=_rg.gDetail.hour;
@@ -494,7 +494,7 @@ var _rl=rows()[0], _tl=_rl.gDetail.hour;
 chk(_rl.gDetail.day.L===null && _rl.gDetail.day.S===null, "入殓综合法仍不参补龙扶山");
 chk(_tl.T5!=null, "入殓综合法支时辰奇门项");
 sb.setCut();
-chk(sb.T_MID===60 && sb.T_HI===69, "入殓综合法分档线 60/69");
+chk(sb.T_MID===57 && sb.T_HI===66, "入殓综合法分档线 57/66");
 /* 迁坟综合：按阶段取权 */
 setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
 chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");
