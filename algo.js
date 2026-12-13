@@ -1417,7 +1417,7 @@ var GRAVE_GUIDE = {
   "迁坟": { yi:"宜鸣吠对日、三合六合时；避冲仙命", ji:"忌重日重丧、三煞，夜间不宜迁坟" },
   "启攒": { yi:"宜鸣吠对日（丙寅丁卯丙子辛丑甲午庚子癸卯壬子甲寅乙卯）、天德月德、三合六合时；避冲旧墓坐山与仙命", ji:"忌月建月破、平日收日、劫煞灾煞月煞、月刑月害月厌、四废五墓、复日重日、重丧三丧；夜间不宜启攒" },
   "修墓": { yi:"宜鸣吠对日、天德月德、成日开日；修整择日同修造动土，清扫避月破与冲山即可", ji:"修整忌月建土府、土符地囊、月破岁破、三煞占山、日辰冲坐山；清扫不动土，只硬避月破、日辰冲坐山，三煞/岁破只作提示" },
-  "立碑": { yi:"宜天德月德、成日开日、鸣吠对日；先看坐山是否犯三煞岁破，再择日时", ji:"新碑/换碑按动土：忌坐山犯三煞、岁破、日冲坐山、取土落煞方；修碑只补碑体不动碑座，三煞岁破只作提示（日冲坐山仍忌）；改向另须看新向首是否临三煞/岁破" },
+  "立碑": { yi:"宜天德月德、成日开日、鸣吠对日；先看坐山是否犯三煞岁破，再择日时", ji:"新碑/换碑按动土：忌坐山犯三煞、岁破、日冲坐山、取土落煞方；修碑只补碑体不动碑座，三煞岁破只作提示（日冲坐山仍忌）；改向另须看新向首是否临岁破方（三煞可向不可坐，向煞方不忌）" },
   "入殓": { yi:"宜入殓吉时（附录表）、三合六合时；天赦三合日时", ji:"忌月破、重日、三丧、重丧、复日、六冲" }
 };
 /* 阴府太岁（坐山 → 所忌合化天干对 [干a,干b]）：年/月/日三干同见两干为「犯化气全」，单干有制。
@@ -1765,12 +1765,14 @@ function dayRules(scene, dateStr, lon, opts){
       /* 二十四山：按山名查三煞山列（三支＋两干）；卦山兼支不参与命中 */
       if(mountForbid.indexOf(opts.sitMount)>=0){
         sanshaHit = true;
-        if(isXiu) hard("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
+        if(isXiu) hard("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"）","sansha");
+        else if(scene==="grave") notes.push("说明：今年三煞在"+_sanshaDir(yearZ)+"，坐「"+opts.sitMount+"」山占煞方，但"+softWhy+"，三煞占山不忌、不扣分");
         else soft("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+softWhy+"，作提示）","sansha");
       }
     } else if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
       sanshaHit = true;
-      if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
+      if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"）","sansha");
+      else if(scene==="grave") notes.push("说明：今年三煞在"+_sanshaDir(yearZ)+"，坐山占煞方，但"+softWhy+"，三煞占山不忌、不扣分");
       else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+softWhy+"，作提示）","sansha");
     }
     /* 立碑类型：只装碑体与拆除改向不是一回事——改向要另看向首；换碑/修碑涉开挖，按动土看占方 */
@@ -1781,12 +1783,14 @@ function dayRules(scene, dateStr, lon, opts){
            新向可是卦山（乾坤艮巽）正线或支山；三煞只判支山与两干山（SISHA_MOUNT），卦山按正线不坐支煞。 */
         var nf = opts.steleNewMount || "";
         if(nf){
+          /* 「三煞可向不可坐」：向首临三煞方不忌，只留说明，不扣分；真正忌的是「太岁可坐不可向」——
+             新向临岁破方（冲太岁）才是改向该避的，按 B 级重扣，可换个向避开。 */
           if(mountForbid.indexOf(nf)>=0)
-            soft("改向后新向首「"+nf+"」临年三煞方（"+_sanshaDir(yearZ)+"；三煞可向不可坐，向首临煞宜缓改或另择向）","stele_face_sansha");
+            notes.push("说明：改向后新向首「"+nf+"」在年三煞方（"+_sanshaDir(yearZ)+"），三煞可向不可坐，向煞方本身不忌，只须确认碑座坐山未犯三煞");
           var nz = _mountainZhi(nf) || [];
           if(nz.indexOf(CHONG_ZHI[yearZ])>=0)
-            soft("改向后新向首「"+nf+"」临岁破方（冲太岁；宜缓改或另择向）","stele_face_suipo");
-          notes.push("说明：已按流年三煞/岁破核对改向后新向首「"+nf+"」；向首度数仍须现场罗经核定");
+            soft("改向后新向首「"+nf+"」临岁破方（太岁可坐不可向；宜另择向或缓至来年）","stele_face_suipo");
+          notes.push("说明：已按流年岁破方核对改向后新向首「"+nf+"」；向首度数仍须现场罗经核定");
           if(opts.sitMount && CHONG_ZHI[_mountainZhi(opts.sitMount)[0]]===_mountainZhi(nf)[0])
             notes.push("提示：所选新向与原碑向相同（原坐山"+opts.sitMount+"→向"+nf+"），等于未改向，请确认是否选错");
         } else {
@@ -1796,9 +1800,9 @@ function dayRules(scene, dateStr, lon, opts){
       if(st==="换碑")
         notes.push("说明：立碑类型为「换碑」，需拆旧碑、重筑碑座，按动土核三煞占山/占方与取土方位");
       else if(st==="修碑")
-        notes.push("说明：立碑类型为「修碑」，只补碑体、不动碑座以下，三煞占山/岁破作提示，不核取土方位");
+        notes.push("说明：立碑类型为「修碑」，只补碑体、不动碑座以下；三煞占山/岁破不忌、不扣分（只在说明里列出），也不核取土方位");
       else if(st==="改向")
-        notes.push("说明：立碑类型为「改向」，碑座保留只调碑向，三煞/岁破作提示，另须核新向首是否临煞方");
+        notes.push("说明：立碑类型为「改向」，碑座保留只调碑向；三煞/岁破占山不忌、不扣分，新向首须核是否临岁破方");
     }
     /* 占方（施工/取土方位）：三煞「可向不可坐」，动土取土落在煞方同样受制——《造葬权法》把取土方向单列。
        与「占山」各记一条、互不替代。但占方是可避的（换个方向取土即可），故只作重扣，不判全天不可用：
@@ -1811,17 +1815,29 @@ function dayRules(scene, dateStr, lon, opts){
         soft("施工/取土方位临岁破方（"+opts.workDir+"方冲太岁；改取土方位可避）","suipo_fang");
     }
     /* 太岁：可坐不可向——坐太岁不动土即可，朝向太岁为忌 */
-    if(sitZ.indexOf(yearZ)>=0) soft("坐山临太岁方，宜静不宜大兴动土","taisui_sit");
+    /* 太岁可坐不可向：坐太岁不忌，只有「向太岁」才是忌，故坐山临太岁只记说明、不扣分 */
+    if(sitZ.indexOf(yearZ)>=0){
+      if(scene==="grave") notes.push("说明：坐山临太岁方（今年太岁在"+ZHI[yearZ]+"），太岁可坐不可向，坐太岁不忌、不扣分");
+      else soft("坐山临太岁方，宜静不宜大兴动土","taisui_sit");
+    }
     var poHit = sitZ.indexOf(CHONG_ZHI[yearZ])>=0;
-    if(poHit){ if(isXiu) hard("坐山临岁破方（冲太岁）","suipo"); else soft("坐山临岁破方（冲太岁；"+softWhy+"，作提示）","suipo"); }
+    if(poHit){
+      if(isXiu) hard("坐山临岁破方（冲太岁）","suipo");
+      else if(scene==="grave") notes.push("说明：坐山临岁破方（冲太岁），但"+softWhy+"，碑座/坟体不动，不忌岁破、不扣分");
+      else soft("坐山临岁破方（冲太岁；"+softWhy+"，作提示）","suipo");
+    }
     else if(faceZ.indexOf(yearZ)>=0){
       if(isXiu) hard((scene==="grave"?"朝向":"大门朝向")+"太岁方（今年太岁在"+ZHI[yearZ]+"）","taisui_face");
-      else soft((scene==="grave"?"朝向太岁方":"大门朝向太岁方")+"（今年太岁在"+ZHI[yearZ]+"；"+(scene==="grave"?softWhy+"，作提示":act+"作提示，择日迎入可避")+"）","taisui_face");
+      else if(scene==="grave") notes.push("说明：朝向太岁方（今年太岁在"+ZHI[yearZ]+"），但"+softWhy+"，碑向/坟向不动，不作硬忌");
+      else soft("大门朝向太岁方（今年太岁在"+ZHI[yearZ]+"；"+act+"作提示，择日迎入可避）","taisui_face");
     }
     /* 五黄与太岁同口径换年：选立春派按立春、选冬至派按冬至，避免同页出现两套「年」 */
     var fy = dzeYearCalendar(ms, opts.yearMode, opts.tz);
     var five=_fiveYellowZhi(fy);
-    if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })) soft("坐山临流年五黄方（参考，宜静不宜动）");
+    if(sitZ.length && sitZ.some(function(z){ return five.indexOf(z)>=0; })){
+      if(scene==="grave") notes.push("说明：坐山临流年五黄方（参考项，民俗方位提示，不扣分）");
+      else soft("坐山临流年五黄方（参考，宜静不宜动）");
+    }
     /* 日辰冲坐山：日支冲坐山归支——与具体日子相关的坐向忌（非仅流年），入宅/修造/安葬俱忌。
        搬家（移徙）以择吉进门、避主事生肖冲合为主，坐向只作方位参考，故冲坐山降为提示，不判硬忌。 */
     if(sitZ.length && sitZ.indexOf(CHONG_ZHI[dayZ])>=0){

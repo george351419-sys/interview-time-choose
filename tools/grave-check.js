@@ -86,9 +86,9 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
 chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[52,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[56,68]};
+var _tiers={动土:[51,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[58,64],入殓:[59,69]};
 /* 立碑按类型分线：新碑/换碑与修碑/改向资格判定不同，各取各的线 */
-var _stele={新碑:[57,64],换碑:[57,64],修碑:[59,65],改向:[59,65]};
+var _stele={新碑:[58,64],换碑:[58,64],修碑:[60,66],改向:[60,66]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -343,8 +343,11 @@ chk(/月柱纳音·火·扶/.test(_gN.Ltxt), "补龙月柱纳音参与判定（�
 /* 29) 立碑改向：向首临年三煞方要判到（2028 戊申年三煞在巳午未/南，子山向午） */
 setup({deed:"立碑",steleType:"改向",sitMount:"子"});
 var _drF=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向",steleNewMount:"午"});
-chk((_drF.bad||[]).some(function(x){return /新向首「午」临年三煞方/.test(x);}), "立碑改向：新向首临年三煞方命中（按新向，不按旧坐山朝向）");
-chk((_drF.items||[]).every(function(it){ return !/新向首/.test(it.label) || it.level==="B"; }), "改向向首只作重扣（B），不判全天不可用");
+chk((_drF.notes||[]).some(function(x){return /新向首「午」在年三煞方/.test(x);}) && !(_drF.bad||[]).some(function(x){return /新向首/.test(x);}), "立碑改向：向临三煞只说明不扣分（三煞可向不可坐），按新向判");
+/* 岁破向才是改向该避的（太岁可坐不可向）：2028 戊申年岁破在寅 */
+var _drS=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向",steleNewMount:"寅"});
+chk((_drS.bad||[]).some(function(x){return /新向首「寅」临岁破方/.test(x);}), "立碑改向：向临岁破方判重扣");
+chk((_drS.items||[]).every(function(it){ return !/新向首/.test(it.label) || it.level==="B"; }), "改向向首只作重扣（B），不判全天不可用");
 /* 未填新向首：不给假结论，只提示须现场核向 */
 var _drF0=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向"});
 chk((_drF0.notes||[]).some(function(x){return /未填新向首/.test(x);}) && !(_drF0.bad||[]).some(function(x){return /新向首/.test(x);}), "改向未填新向首：不误判，仅提示现场核向");
@@ -459,7 +462,7 @@ chk((_rNew.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level===
 chk((_rHuan.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·换碑：三煞占山判硬忌");
 chk(!(_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·修碑：三煞占山只作提示");
 chk(!(_rGai.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·改向：三煞占山只作提示");
-chk((_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="B";}), "立碑·修碑：三煞以提示条目出现");
+chk((_rXiu.notes||[]).some(function(x){return /三煞占山不忌/.test(x);}) && !(_rXiu.items||[]).some(function(x){return /三煞/.test(x.label);}), "立碑·修碑：三煞声明为不忌、不进分值（提示≠扣分）");
 
 /* 35) 分金随坐山限定：每山 5 个，换山清错配，界面只列本山 5 个 */
 chk(sb.fenjinOfMount("子").join(",")==="甲子,丙子,戊子,庚子,壬子", "子山分金：甲子丙子戊子庚子壬子");
@@ -508,7 +511,7 @@ var _rl=rows()[0], _tl=_rl.gDetail.hour;
 chk(_rl.gDetail.day.L===null && _rl.gDetail.day.S===null, "入殓综合法仍不参补龙扶山");
 chk(_tl.T5!=null, "入殓综合法支时辰奇门项");
 sb.setCut();
-chk(sb.T_MID===56 && sb.T_HI===67, "入殓综合法分档线 56/67");
+chk(sb.T_MID===57 && sb.T_HI===68, "入殓综合法分档线 57/68");
 /* 迁坟综合：按阶段取权 */
 setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
 chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");
