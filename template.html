@@ -417,18 +417,18 @@ function rulePersons(){
     /* 配偶：生肖或生日年支，二者取其一（口径同 genPersonScore） */
     var sp = (typeof memberProfile==="function") ? memberProfile((S.members||[])[0]) : null;
     if (sp && sp.z!=null && !isNaN(sp.z)) list.push(sp.z);
-    list = list.concat((S.childZhi||[]).map(Number), S.familyZhi.map(Number));
+    list = list.concat((S.childZhi||[]).map(Number), (S.familyZhi||[]).map(Number));
     /* 去重：同一生肖只判一次，避免重复计「日冲本命」 */
     return list.filter(function(x, i){ return x!=null && !isNaN(x) && list.indexOf(x)===i; });
   }
   if (S.scene==="bridal"){
-    var list=[_brideZhi(), _groomZhi()].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
+    var list=[_brideZhi(), _groomZhi()].concat((S.parentsZhi||[]).map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
     return list.filter(function(x,i){ return list.indexOf(x)===i; });
   }
   if (S.scene==="grave"){
     /* 主祭与孝属可能填了同一个生肖：去重后再判「日冲本命」，
        否则同一冲犯会记两条硬忌、把不可用带的递减罚翻倍 */
-    var gl = (S.graveHostZhi!==""?[+S.graveHostZhi]:[]).concat(S.mournerZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
+    var gl = (S.graveHostZhi!==""?[+S.graveHostZhi]:[]).concat((S.mournerZhi||[]).map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
     return gl.filter(function(x,i){ return gl.indexOf(x)===i; });
   }
   return [];
@@ -1374,6 +1374,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     hourStatus:(hourHard?"BLOCKED":"OK")};
 }
 function evalDay(dateStr, lon, light, only){
+  _normGrave();   /* 兜底：存档/URL 恢复可能带类型异常，先把数组项规整，避免缓存键 join 报错 */
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
   var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.birthCal||"solar", JSON.stringify(S.birthLunar||null), candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.graveHostZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.repairType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.industry, S.industryWx, S.industryCustom, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time+":"+(m.city||"")+":"+(m.cal||"solar")+":"+JSON.stringify(m.lunar||null);}).join("-")].join("|");
@@ -2743,7 +2744,7 @@ function pick(a, seed){ var h=0; for (var i=0;i<seed.length;i++){ h=(h*31+seed.c
    不归一会出现「界面高亮新碑、状态却是空值」——取土方位字段不出现、占方三煞也不核，与文案不符。 */
 function _normGrave(){
   /* 存档/URL 恢复可能带来类型异常，先兜成数组，避免渲染期 join 报错 */
-  ["mournerZhi","familyZhi","childZhi","cand","cands","parentsZhi"].forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
+  ["mournerZhi","familyZhi","childZhi","cand","cands","parentsZhi","parentBirth"].forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
   if (S.scene!=="grave") return;
   if (S.deed==="立碑" && ["新碑","换碑","修碑","改向"].indexOf(S.steleType||"")<0) S.steleType = "新碑";
   if (S.deed==="修墓" && ["修整","清扫"].indexOf(S.repairType||"")<0) S.repairType = "修整";
