@@ -84,13 +84,19 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===58 && sb.T_HI===70, "阴宅一般法分档 58/70（默认安葬）");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[57,69],破土:[57,69],启攒:[57,69],安葬:[58,70],立碑:[53,64],入殓:[53,62]};
+var _tiers={动土:[57,69],破土:[57,69],启攒:[57,69],安葬:[58,70],立碑:[52,64],入殓:[52,62]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
   chk(sb.HARD_CAP<sb.T_MID, "「"+k+"」硬忌封顶低于中档线");
 });
 S.deed="安葬"; sb.setCut();
+
+/* 8b) 迁坟按阶段取分档线（不沿用统一 58/70） */
+S.deed="迁坟";
+S.stage="启攒"; sb.setCut(); chk(sb.T_MID===57 && sb.T_HI===69, "迁坟·启攒阶段分档 57/69");
+S.stage="安葬"; sb.setCut(); chk(sb.T_MID===58 && sb.T_HI===70, "迁坟·安葬阶段分档 58/70");
+S.stage="安葬"; S.deed="安葬"; sb.setCut();
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */
 S.scene="grave"; S.method="general"; sb.location.hash="#/form"; VIEW.innerHTML=""; sb.advOpen=true; sb.render();
@@ -206,6 +212,22 @@ chk(/baseT4＝/.test(_t4.t4Line) && /T4＝round\(45×/.test(_t4.t4Line), "T4 得
 var _lay={}; _t4.t4Items.forEach(function(x){ _lay[x.layer]=x; });
 chk(_lay["山"] && _lay["龙"] && _lay["命"], "T4 三层标签齐全");
 chk(_lay["山"].w===20 && _lay["龙"].w===15 && _lay["命"].w===10, "T4 权重 山20/龙15/命10");
+
+/* 19c) 时冲「主祭/孝属」与「仙命」分开判、分开文案（早先混在一条里会把冲仙命写成冲主祭） */
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",graveHostZhi:"2",mournerZhi:[],cand:[0]});
+var _ci=sb.evalDay("2027-06-01",120,false)[0];
+chk(_ci.clashImm===true && _ci.clashPeople===false, "时支冲仙命只记 clashImm，不混入主祭/孝属");
+var _ciH=sb.calcBlock(_ci).replace(/<[^>]+>/g,"\n");
+var _ciLine=(_ciH.split("\n").filter(function(x){ return /时辰硬忌：/.test(x); })[0]||"");
+chk(/时冲仙命/.test(_ciLine) && !/时冲主祭/.test(_ciLine), "冲仙命的文案不得写成冲主祭/孝属");
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",graveHostZhi:"2",mournerZhi:[],cand:[8]});
+var _cp=sb.evalDay("2027-06-01",120,false)[0];
+chk(_cp.clashPeople===true && _cp.clashImm===false, "时支冲主祭只记 clashPeople");
+chk(/时冲主祭\/孝属/.test(sb.calcBlock(_cp)), "冲主祭的文案写主祭/孝属");
+
+/* 19d) 主祭与孝属填同一生肖：日冲本命只记一条硬忌（不把递减罚翻倍） */
+setup({deed:"安葬",graveHostZhi:"2",mournerZhi:["2","2"],immortalZhi:""});
+chk(JSON.stringify(sb.rulePersons())==="[2]", "主祭/孝属同生肖去重");
 
 /* 20) 覆盖率：只填通书层＝权重占比，全填＝100% */
 setup({deed:"安葬"});

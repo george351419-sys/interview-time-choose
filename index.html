@@ -1816,7 +1816,7 @@ function dayRules(scene, dateStr, lon, opts){
       if(zs.indexOf(dayGan)>=0) hard("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日）");
       if(dayZ===SANSANG_ZHI[effMonth]) hard("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日）");
       if(dayGan===FURI_GAN[effMonth]) soft("复日（凶事所忌，红喜可用）");
-      if(CHONGRI_ZHI.indexOf(dayZ)>=0) soft("重日（巳/亥日，主重复，安葬宜避）");
+      if(CHONGRI_ZHI.indexOf(dayZ)>=0) soft("重日（巳/亥日，主重复，葬仪宜避）");
     }
   }
   var lj=_isLiJue(y,m,d);
@@ -2304,7 +2304,12 @@ function rulePersons(){
     var list=[_brideZhi(), _groomZhi()].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
     return list.filter(function(x,i){ return list.indexOf(x)===i; });
   }
-  if (S.scene==="grave") return (S.graveHostZhi!==""?[+S.graveHostZhi]:[]).concat(S.mournerZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
+  if (S.scene==="grave"){
+    /* 主祭与孝属可能填了同一个生肖：去重后再判「日冲本命」，
+       否则同一冲犯会记两条硬忌、把不可用带的递减罚翻倍 */
+    var gl = (S.graveHostZhi!==""?[+S.graveHostZhi]:[]).concat(S.mournerZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
+    return gl.filter(function(x,i){ return gl.indexOf(x)===i; });
+  }
   return [];
 }
 function _birthMMDD(arr){ return (arr||[]).filter(Boolean).map(function(x){ return String(x).slice(5); }); }
@@ -3167,7 +3172,9 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     var _pen = Math.min(18, 2*((dr.hardCount||1)) + _softN);
     final = Math.max(25, Math.min(final, 45 - _pen));
   }
-  var tierLo = isGraveGeneral() ? TIER_CAL_GENERAL.grave[0] : (isBridalAny() ? TIER_CAL_GENERAL.bridal[0] : null);
+  /* 阴宅日门槛用「本事项」的分档线：立碑/入殓线（53）低于统一的 58，用 58 会把
+     已达本事项中档的日子误压下去 */
+  var tierLo = isGraveGeneral() ? ((TIER_CAL_GRAVE_DEED[graveMatter()] || TIER_CAL_GENERAL.grave)[0]) : (isBridalAny() ? TIER_CAL_GENERAL.bridal[0] : null);
   if (gd && tierLo!=null && gd.total < tierLo){
     /* 阴宅：日课分越差、封顶越低（比统一压到 51 更有区分度，避免低分日挤成同分堆）；
        嫁娶/入宅维持原「压到中档线下沿」口径，不动已标定结果 */
@@ -3236,9 +3243,12 @@ function evalDay(dateStr, lon, light, only){
       strong: (iv && prof) ? prof.strong : false
     });
     var dayAdj = dr ? dr.adj : 0;
-    /* 阴宅另忌时冲仙命（亡者生年），日冲已在日课层单独计 */
-    var clashZ = (S.scene==="grave" && S.immortalZhi!=="") ? slotPersons.concat([+S.immortalZhi]) : slotPersons;
-    var slotClash = clashZ.some(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[s.zhi]===z; });
+    /* 阴宅另忌时冲仙命（亡者生年），日冲已在日课层单独计。
+       主祭/孝属与仙命分开判：两者都可能命中，但文案必须各说各的，
+       不能一句「时冲主祭/孝属」把冲仙命的情况也盖进去。 */
+    var clashImm = (S.scene==="grave" && S.immortalZhi!=="") ? (CHONG_ZHI[s.zhi]===+S.immortalZhi) : false;
+    var clashPeople = slotPersons.some(function(z){ return z!=null && !isNaN(z) && CHONG_ZHI[s.zhi]===z; });
+    var slotClash = clashPeople || clashImm;
     var slotAdj = slotClash ? -6 : 0;
     /* 通用时辰层（入宅 / 嫁娶 / 阴宅同一口径）：日时相冲、黄黑道值神、日干吉神、日时六合三合 */
     var shen = (dr && dr.dayZhi!=null) ? shichenShen(dr.dayZhi, s.zhi) : null;
@@ -3308,6 +3318,8 @@ function evalDay(dateStr, lon, light, only){
       hourStatus: gd ? gd.hourStatus : ((slotClash || dayClash) ? "BLOCKED" : "OK"),
       dayRule: dr,
       slotClash: slotClash,
+      clashPeople: clashPeople,
+      clashImm: clashImm,
       dayClash: dayClash,
       shen: shenNote,
       slotAdj: slotAdj,
@@ -3449,7 +3461,7 @@ var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,42], houseMove:[35,45], h
 /* 阴宅各事项权重不同（通书 G 占比 20%~45%），四项分维量纲不一，故按事项分别标定分档线，
    否则权重轻的事项整体分偏低、半数正常日被误判进低档。口径：2026-12~2031-12 正常日（未带硬忌）终分 p50/p85。
    破土/启攒与动土同权{25,20,25,15}，共用一条线。 */
-var TIER_CAL_GRAVE_DEED = { "动土":[57,69], "破土":[57,69], "启攒":[57,69], "安葬":[58,70], "立碑":[53,64], "入殓":[53,62] };
+var TIER_CAL_GRAVE_DEED = { "动土":[57,69], "破土":[57,69], "启攒":[57,69], "安葬":[58,70], "立碑":[52,64], "入殓":[52,62] };
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（当前最低为一般法 47），取 45 */
 var HARD_CAP = 45;
@@ -3458,7 +3470,11 @@ function setCut(){
   if (isHouseBlend()) { var _bk = S.houseAct==="搬家"?"houseMoveBlend":S.houseAct==="开业"?"houseOpenBlend":"houseBlend"; c = TIER_CAL_GENERAL[_bk] || TIER_CAL_GENERAL.houseBlend; }
   else if (isBridalBlend()) { c = TIER_CAL_GENERAL.bridalBlend; }
   else if (isGeneral()) {
-    if (S.scene === "grave") { c = TIER_CAL_GRAVE_DEED[S.deed] || TIER_CAL_GENERAL.grave; }
+    if (S.scene === "grave") {
+      /* 迁坟按阶段落到启攒/破土/安葬，分档线也随阶段走，不沿用统一 58/70 */
+      var _gdKey = S.deed === "迁坟" ? graveMatter() : S.deed;
+      c = TIER_CAL_GRAVE_DEED[_gdKey] || TIER_CAL_GENERAL.grave;
+    }
     else { var _k = S.scene==="house" ? (S.houseAct==="搬家"?"houseMove":S.houseAct==="开业"?"houseOpen":S.scene) : S.scene; c = TIER_CAL_GENERAL[_k] || TIER_CAL_GENERAL.house; }
   }
   else if (S.scene && S.scene !== "interview") { c = TIER_CAL_SCENE[S.scene] || TIER_CAL_SCENE.house; }
@@ -3486,8 +3502,13 @@ var RISK = {
 /* 注意块只保留慎/忌/说明，不列吉神（吉项分散注意力）；去掉前缀，展示处按序号列出 */
 function cautionNotes(dr){
   if (!dr || !dr.notes) return [];
+  var _mark = function(t){
+    /* 阴宅一般法里这几条只作提示：生克已进补龙 L 层，通书不重复加减，注意块要标明免得误读成又扣一次 */
+    if (S.scene==="grave" && /四柱(克龙|泄龙|扶泄相抵)/.test(t)) return t+"（补龙层已按生克计，通书不重复扣）";
+    return t;
+  };
   return dr.notes.filter(function(n){ return n.indexOf("吉：") !== 0; })
-    .map(function(n){ return n.replace(/^(忌：|慎：|说明：)/, ""); });
+    .map(function(n){ return _mark(n.replace(/^(忌：|慎：|说明：)/, "")); });
 }
 function cautions(r){
   var out = [];
@@ -3851,7 +3872,7 @@ function deepBlock(r){
       parts.push({k:"日课", v: dr.jian.name+"日（建除吉凶已并入通书层，不单列分值）；"+(_goodScoreAll.length?"吉神："+_goodScoreAll.join("、"):"无特别吉神")+"；"+(_badScore.length?"凶神扣减 −"+_badScore.reduce(function(s2,b2){ return s2+b2.w; },0)+"（"+_badScore.length+"条）":"无明显凶煞")+"。"});
       parts.push({k:"事项", v: g.matter+"日课：通书 "+sgnTxt(g.G)+"（归一 "+g.Gn+"/100）；"+(g.L==null?(g.W.L===0?"补龙不参":"补龙未评估"):("补龙 "+g.L+"/100"))+"；"+(g.S==null?(g.W.S===0?"扶山不参":"扶山未评估"):("扶山 "+g.S+"/100"))+"；"+(g.M==null?"相主未评估":("相主 "+g.M+"/100"))+"。"});
       parts.push({k:"龙·山·命", v: [g.Ltxt,g.Stxt,g.Mtxt].filter(Boolean).join("；")+"。"});
-      parts.push({k:"时辰", v: (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1+"/20＋时辰吉神 "+_hr.T2+"/15；日时关系 "+_hr.T3+"/20；山龙命 "+_hr.T4+"/45"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"")+(_hr.dead?"。此辰冲山/冲仙命，判不可用":(_hr.ghost&&_hr.ghost.hard?"。此辰冲山/冲仙命，判不可用":""))+"。"});
+      parts.push({k:"时辰", v: (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1+"/20＋时辰吉神 "+_hr.T2+"/15；日时关系 "+_hr.T3+"/20；山龙命 "+_hr.T4+"/45"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"")+(_hr.dead?"。此辰"+(_hr.ghost&&_hr.ghost.hitShan&&_hr.ghost.hitImm?"冲坐山、冲仙命":(_hr.ghost&&_hr.ghost.hitImm?"冲仙命":"冲坐山"))+"，判不可用":(_hr.ghost&&_hr.ghost.hard?"。此辰冲山/冲仙命，判不可用":""))+"。"});
     } else {
       parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(_goodAll.length?"吉神："+_goodAll.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神/般移忌直扣 −"+g.F:"无明显凶煞")+"。"});
     }
@@ -3951,10 +3972,12 @@ function calcBlock(r){
       var _disp = function(v){ return v==null?'未评估':v+'/100'; };
       var _layerNo = 1;
       var _net = sgnTxt(g.G);
+      /* 未评估的项不写「× 权重%」——它不进加权，写成乘权重会让人以为按 0 分参与 */
+      var _wp = function(name, v, w){ return v==null ? (name+' 未评估（'+w+'% 剔除）') : (name+' '+v+'/100 × '+w+'%'); };
       var _wparts = ['通书 '+g.Gn+'/100（净分 '+_net+'）× '+g.W.G+'%'];
-      if (g.W.L>0) _wparts.push('补龙 '+_disp(g.L)+' × '+g.W.L+'%');
-      if (g.W.S>0) _wparts.push('扶山 '+_disp(g.S)+' × '+g.W.S+'%');
-      if (g.W.M>0) _wparts.push('相主 '+_disp(g.M)+' × '+g.W.M+'%');
+      if (g.W.L>0) _wparts.push(_wp('补龙', g.L, g.W.L));
+      if (g.W.S>0) _wparts.push(_wp('扶山', g.S, g.W.S));
+      if (g.W.M>0) _wparts.push(_wp('相主', g.M, g.W.M));
       out += '<div class="cf-h1">一般择时法 · 阴宅「'+g.matter+'」日课（占 '+_gw+'%）</div>';
       out += line(_wparts.join(' ＋ ')+' → 剔权归一 = <b>'+g.total+'</b>'+(g.W.L===0||g.W.S===0?'（'+g.matter+'不参'+(g.W.L===0?'补龙':'')+(g.W.L===0&&g.W.S===0?'、':'')+(g.W.S===0?'扶山':'')+'，权重按 0 记，不参与归一）':''));
       /* 1）通书 */
@@ -3965,14 +3988,14 @@ function calcBlock(r){
       var _goodDet = g.goodDetail || [];
       var _goodScore = _goodDet.filter(function(x){ return !x.ref; });
       var _softScore = _softDet.filter(function(b){ return !b.ref; });
-      out += line('吉神命中：'+(_goodScore.length?_goodScore.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('、'):'无命中')+'（合计 +'+g.gg+'）。');
-      out += line('软忌命中：'+(_softScore.length?_softScore.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+(g.gb?'（合计 −'+g.gb+'）':'')+'。');
+      out += line('吉神命中：'+(_goodScore.length?_goodScore.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('、')+'（合计 +'+g.gg+'）':'无命中，本项计 0（净分只按命中项加减）')+'。');
+      out += line('软忌命中：'+(_softScore.length?_softScore.map(function(b){ return b.label+' −'+b.w; }).join('；')+'（合计 −'+g.gb+'）':'无命中，本项记 0')+'。');
       var _refs = (g.refDetail||[]).map(function(r){ return r.label; });
       if(_refs.length) out += line('参考提示（不计分）：'+_refs.join('、')+'。');
-      out += line('备注：通书项不设基础分，净分＝吉神分级分 − 软忌分级分，不设上下限（可负、可超 20）。吉神按强度分级：天德/月德 +8、鸣吠日 +7、天德合/月德合/天赦 +6、日天马/鸣吠对日 +5、日月建六合 +4、三合 +3，建除吉日兜底 +5；软忌按强度分三档：重忌 −8（八煞/劫煞/三煞占山占方/冲坐山等山家真忌）、较重 −6（复日/重日/十恶大败/红沙/岁破/四忌四穷/动土建日/阴府）、普通 −4（朔望/鬼月/父母生日/太岁/月害厌对等民俗提示）。四柱克龙/泄龙/扶泄相抵/扶龙归补龙 L 层判定，通书不重复加减；五黄、金神、罗睺（巡山/穿山/坐山）属民俗方位参考，只列注意、不扣分。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」）。进四维加权前，净分按对称基准 [−30, +30] 线性归一到 0–100（净分 0 对应 50，基准外截断到 0/100），与补龙/扶山/相主同量纲。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
+      out += line('备注：通书项不设基础分，净分＝吉神分级分 − 软忌分级分，不设基础分、不设上下限（可为负，也可超过 ±20）。吉神按强度分级：天德/月德 +8、鸣吠日 +7、天德合/月德合/天赦 +6、日天马/鸣吠对日 +5、日月建六合 +4、三合 +3，建除吉日兜底 +5；软忌按强度分三档：重忌 −8（八煞/劫煞/三煞占山占方/冲坐山等山家真忌）、较重 −6（复日/重日/十恶大败/红沙/岁破/四忌四穷/动土建日/阴府）、普通 −4（朔望/鬼月/父母生日/太岁/月害厌对等民俗提示）。四柱克龙/泄龙/扶泄相抵/扶龙归补龙 L 层判定，通书不重复加减；五黄、金神、罗睺（巡山/穿山/坐山）属民俗方位参考，只列注意、不扣分。A 级硬忌（冲仙命、日辰冲坐山、月破、岁破、四离四绝、重丧三丧、坐山犯三煞、安葬四忌四穷等真忌日）不进软分，直接判当日不可用（见下「资格判定」）。进四维加权前，净分按对称基准 [−30, +30] 线性归一到 0–100（净分 0 对应 50，基准外截断到 0/100），与补龙/扶山/相主同量纲。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
       /* 2）补龙 */
       if (g.W.L>0){
-        out += '<div class="cf"><b>'+(_layerNo++)+'）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）补龙 '+(g.L==null?('未评估（权重 '+g.W.L+'% 已剔除）'):(g.L+'/100 × '+g.W.L+'%'))+'</b></div>';
         if (g.LscoreLine){
           out += line('得分：'+g.LscoreLine);
           out += line('明细：'+g.Litems.map(function(x){ return x.tag+(x.zhi||"")+"（"+x.wx+"·"+x.r+" "+x.score+"×"+x.w+(x.dbl?"，月令双权":"")+"）"; }).join("；"));
@@ -3983,7 +4006,7 @@ function calcBlock(r){
       }
       /* 3）扶山 */
       if (g.W.S>0){
-        out += '<div class="cf"><b>'+(_layerNo++)+'）扶山 '+_disp(g.S)+' × '+g.W.S+'%</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）扶山 '+(g.S==null?('未评估（权重 '+g.W.S+'% 已剔除）'):(g.S+'/100 × '+g.W.S+'%'))+'</b></div>';
         if (g.SscoreLine){
           out += line('得分：'+g.SscoreLine);
           out += line('明细：'+g.Sitems.map(function(x){ return x.tag+x.wx+"（"+x.rel+" "+x.score+"×"+x.w+"）"; }).join("；"));
@@ -3994,7 +4017,7 @@ function calcBlock(r){
       }
       /* 4）相主 */
       if (g.W.M>0){
-        out += '<div class="cf"><b>'+(_layerNo++)+'）相主 '+_disp(g.M)+' × '+g.W.M+'%</b></div>';
+        out += '<div class="cf"><b>'+(_layerNo++)+'）相主 '+(g.M==null?('未评估（权重 '+g.W.M+'% 已剔除）'):(g.M+'/100 × '+g.W.M+'%'))+'</b></div>';
         if (g.mDetail && g.mDetail.length){
           g.mDetail.forEach(function(m){
             var wPct=Math.round(m.weight*100);
@@ -4020,7 +4043,7 @@ function calcBlock(r){
       else if(g.W.L===0||g.W.S===0) _cvTxt += '（'+g.matter+'不参'+(g.W.L===0?'补龙':'')+(g.W.L===0&&g.W.S===0?'/':'')+(g.W.S===0?'扶山':'')+'，该维度权重为 0，不计入分母）';
       else _cvTxt += '（分项均已评估）';
       out += line(_cvTxt+'；覆盖率只表示信息完整程度，不参与打分，也不因此移动分档线。');
-      out += line('分档线：「'+S.deed+'」按五年正常日（未带硬忌）终分分布独立标定 p50/p85，中档 ≥'+T_MID+'、高优先 ≥'+T_HI+'；各事项权重不同（通书 '+(g.W.G||0)+'%），故逐事项各自标线（动土/破土/启攒 '+TIER_CAL_GRAVE_DEED["动土"].join('/')+'、安葬 '+TIER_CAL_GRAVE_DEED["安葬"].join('/')+'、立碑 '+TIER_CAL_GRAVE_DEED["立碑"].join('/')+'、入殓 '+TIER_CAL_GRAVE_DEED["入殓"].join('/')+'），分数不跨事项比较。');
+      out += line('分档线：「'+g.matter+'」'+(S.deed==="迁坟"?"（迁坟按当前阶段口径）":"")+'按五年正常日（未带硬忌）终分分布独立标定 p50/p85，本事项中档 ≥'+(TIER_CAL_GRAVE_DEED[g.matter]||TIER_CAL_GENERAL.grave)[0]+'、高优先 ≥'+(TIER_CAL_GRAVE_DEED[g.matter]||TIER_CAL_GENERAL.grave)[1]+'；各事项权重不同（通书 '+(g.W.G||0)+'%），故逐事项各自标线（动土/破土/启攒 '+TIER_CAL_GRAVE_DEED["动土"].join('/')+'、安葬 '+TIER_CAL_GRAVE_DEED["安葬"].join('/')+'、立碑 '+TIER_CAL_GRAVE_DEED["立碑"].join('/')+'、入殓 '+TIER_CAL_GRAVE_DEED["入殓"].join('/')+'），分数不跨事项比较。');
       /* 5）A级凶神资格判定（软忌已在通书项逐条列出） */
       if (_hardDet.length){
         out += '<div class="cf"><b>'+(_layerNo++)+'）凶神资格判定</b></div>';
@@ -4055,11 +4078,14 @@ function calcBlock(r){
       } else {
         out += line('得分：'+(t.T4txt||'—')+' ＝ '+t.T4+'/45');
       }
-      out += line('备注：山 20 按坐山五行与时支五行（课生山 100·比和 85·山生课 60·山克课 40·课克山 20·其余 70；≥85 扶山、≥60 平山、<60 克山）；龙 15 按来龙五行与时支（扶 100·平 60·泄 45·克 15）；命 10 按仙命年支与时支冲合（六合 100·三合局半合 95·同支 80·自刑 50·相破 45·相害 40·相刑 35·相冲 0·其余 70）。①baseT4＝Σ(分项分×权重)÷Σ权重；②T4＝round(45×baseT4/100)，已填项归一，全缺回落到中性占位 22.5/45。'+(g.matter==="入殓"?"入殓不参山/龙，只按仙命与时支关系判（时支冲仙命仍不可用）；":"时支冲坐山或冲仙命即该辰判不可用，压到分档地板 30 并在排序里后置；时冲主祭/孝属由时辰硬忌另判。"));
+      out += line('备注：'+(g.matter==="入殓"
+        ? '入殓属丧仪、不参山/龙，本层只按「命 10」计：仙命年支与时支冲合（六合 100·三合局半合 95·同支 80·自刑 50·相破 45·相害 40·相刑 35·相冲 0·其余 70）。①baseT4＝Σ(分项分×权重)÷Σ权重；②T4＝round(45×baseT4/100)；未填仙命则回落到中性占位 22.5/45。时支冲仙命即该辰判不可用，压到分档地板 30 并在排序里后置；时冲主祭/孝属由时辰硬忌另判。'
+        : '山 20 按坐山五行与时支五行（课生山 100·比和 85·山生课 60·山克课 40·课克山 20·其余 70；≥85 扶山、≥60 平山、<60 克山）；龙 15 按来龙五行与时支（扶 100·平 60·泄 45·克 15）；命 10 按仙命年支与时支冲合（六合 100·三合局半合 95·同支 80·自刑 50·相破 45·相害 40·相刑 35·相冲 0·其余 70）。①baseT4＝Σ(分项分×权重)÷Σ权重；②T4＝round(45×baseT4/100)，已填项归一，全缺回落到中性占位 22.5/45。时支冲坐山或冲仙命即该辰判不可用，压到分档地板 30 并在排序里后置；时冲主祭/孝属由时辰硬忌另判。'));
       /* 时辰硬忌 */
-      out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(t.slotClash?'时冲主祭/孝属；':'')+(t.wubu?'五不遇时；':'')+((t.ghost&&t.ghost.hard)?'时冲坐山/仙命；':'')+(t.hourHard?'命中即压到不可用带（≤45；冲山冲命为 30 并后置）。':'无。'));
+      var _ghostTxt = (t.ghost&&t.ghost.hard) ? ('时冲'+(t.ghost.hitShan?'坐山':'')+(t.ghost.hitShan&&t.ghost.hitImm?'/':'')+(t.ghost.hitImm?'仙命':'')+'；') : ((r.clashImm)?'时冲仙命；':'');
+      out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(r.clashPeople?'时冲主祭/孝属；':'')+(t.wubu?'五不遇时；':'')+_ghostTxt+(t.hourHard?'命中即压到不可用带（≤45；冲山冲命为 30 并后置）。':'无。'));
       out += '<div class="cf">合成</div>';
-      out += line(Math.round((1-(t.hourW||0.15))*100)/100+' × '+g.total+' ＋ '+(t.hourW||0.15)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.dead?'（时辰冲山/冲仙命，压到 30 并后置）':(t.hourHard?'（时辰硬忌封顶 45）':''))+(dr.blocked?'（当日硬忌：按忌项数压入 25–45 不可用带）':''));
+      out += line(Math.round((1-(t.hourW||0.15))*100)/100+' × '+g.total+' ＋ '+(t.hourW||0.15)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.dead?'（'+(t.ghost&&t.ghost.hitShan&&t.ghost.hitImm?'时辰冲坐山、冲仙命':(t.ghost&&t.ghost.hitImm?'时辰冲仙命':'时辰冲坐山'))+'，压到 30 并后置）':(t.hourHard?'（时辰硬忌封顶 45）':''))+(dr.blocked?'（当日硬忌：按忌项数压入 25–45 不可用带）':''));
       out += line('资格：日期 '+(r.dateStatus==="BLOCKED"?'<b>不可用</b>':'可用')+'；时辰 '+(r.hourStatus==="BLOCKED"?'<b>不可用</b>':'可用')+'。资格与分数分离——不可用日永远排在可用日之后，不可用辰永远排在可用辰之后，高分辰不能把硬忌日救回前排。');
       out += line('口径：《协纪辨方书》造葬权法＋通用神煞（三煞/岁破/冲山/重丧三丧/四忌四穷/鸣吠）＋正五行补龙扶山相主；入殓不套补龙扶山。分值为工程权重，非吉凶概率；与奇门择时法不可跨算法比较。');
       return out;
@@ -4682,7 +4708,7 @@ function vInput(){
     <div class="fold-body">
       <p style="margin:0 0 8px;"><b>背景</b>：${S.scene==="interview"?"面试约时段常常只能在对方给死的窗口里挑，靠感觉选容易错过更顺的一格。本工具把时间、角色、形式与个人命局放进同一套盘面，在有限窗口内给出时辰优先级排序，并把每一分是怎么来的展开可追溯。":"择日择时先由日课（冲煞、建星、行嫁月、合婚、三煞与吉神忌日）圈定日子，再由时家奇门盘给当天各时辰排序，把每一分是怎么来的展开可追溯。"}</p>
       <p style="margin:0 0 8px;"><b>排盘口径</b>：时家奇门转盘拆补法，四柱与八字喜用按真太阳时（经度＋均时差）定时辰，节气按太阳视黄经求解；不调用大模型，规则在本地离线可复算。</p>
-      <p style="margin:0 0 8px;"><b>评分原则</b>：${isBridalAny()?(isBridalBlend()?"嫁娶·综合择时法：日课沿用一般法＝建除20＋吉神25＋双方八字适配30＋婚嫁专用25（不将日、大利月/小利月、嫁娶周堂八位、日与新人年支合冲）− 凶神直扣；时辰＝黄道20＋时辰吉神15＋日时干支关系10＋双方生肖适配10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌压到中档线下沿，日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，奇门盘口为补充，分值为工程权重、非吉凶概率。":"嫁娶·一般择时法：日课＝建除20＋吉神25（天德/月德/德合/天赦/天愿/天喜，无命中即 0、不设免费基数，封顶25）＋双方八字适配30（夫妻宫日支35%＋日主喜用30%＋调候15%＋原局年支月支合冲20%，男女各50%）＋婚嫁专用25（不将日、大利月/小利月、嫁娶周堂八位、日与新人年支合冲，无命中即 0）− 凶神直扣（不可用级：月破/岁破/四离四绝/周堂值夫妇；日冲新人年支降为提示−4、三娘煞·十恶大败·红沙·杨公忌等泛忌在一般法降为提示−6、月三煞−8、月刑月厌四废五墓−6、大时天吏往亡−5、八专四忌四穷月害厌对亥日−4~6、平收闭建除计0分）；时辰＝黄道20＋时神15＋日时干支关系30＋双方生肖适配25（只按新人年支与时支冲合，四维90归一100），实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌压到中档线下沿，且日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，女命行嫁月属民间通书模块可关闭，分值为工程权重、非吉凶概率。"):(isGraveGeneral()?"阴宅·一般择时法（v1.2）：日课＝通书G（净分＝吉神分级分 − 软忌分级分，不设基础分与上下限；加权前按 [−30, +30] 对称归一到 0–100）／补龙L（0–100）／扶山S（0–100）／相主M（0–100）四维按事项加权归一（动土·破土·启攒 25/20/25/15、安葬 20/20/25/20、立碑 20/15/30/20、入殓 45/0/0/30；迁坟按启攒/破土/安葬分阶段取权），时辰另计（黄道20＋时神15＋日时关系20＋山龙命45，入殓25%）。不可用级（≤45）：月破、岁破、四离四绝、日辰冲坐山、日冲仙命、日冲主祭/孝属、重丧三丧、坐山犯三煞（占山）、安葬遇四忌四穷；取土/施工方位犯三煞、临岁破方属「占方」，只作重扣（可改方位避开）；八煞、劫煞在一般法降为重扣（奇门口径仍硬忌），且三煞命中时劫煞不重复扣。A 级凶神只判资格不重复扣分。红沙/十恶大败/杨公忌等泛忌降为提示，不封顶。缺来龙/坐山/仙命时该项标注未评估并剔权，不按0分计，另显评估覆盖率；硬忌日在不可用带内按忌项数量递减，排序为「不可用日→不可用辰→适配分」。分值为工程权重、非吉凶概率，与奇门择时法不可跨算法比较。":((isGeneral()||isHouseBlend()) ? (isHouseBlend()?(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业相合独立 25 分、替代坐山项，坐向与财神方位仅作参考；":""))+"综合择时法：日课沿用一般法＝建除20＋吉神25＋家人/八字匹配30＋坐向25；时辰＝黄道20＋时辰吉神15＋日时干支关系10＋家人生肖10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。实用便利分单列（不计入术数分），另避五不遇时/日时相冲/时冲家人；日/时按可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，奇门盘口为补充，分值为工程权重，非吉凶概率。":(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业相合独立 25 分、替代坐山项，坐向与财神方位仅作参考；":""))+"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收0分、闭日软扣−4）；坐向按扶山/克山五行取分（扶山/比和25、泄山10、山克日6、克山0），无扶山信号 0 起，仅日辰冲坐山从坐向项直扣，三煞/岁破/五黄等提示类不扣分。时辰＝黄道20＋吉神15＋日时干支关系30＋家人生肖25（只按年支与时支冲合，四维90归一到100），实用便利分单列（不计入术数分），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日/时可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。"):"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"))}</p>
+      <p style="margin:0 0 8px;"><b>评分原则</b>：${isBridalAny()?(isBridalBlend()?"嫁娶·综合择时法：日课沿用一般法＝建除20＋吉神25＋双方八字适配30＋婚嫁专用25（不将日、大利月/小利月、嫁娶周堂八位、日与新人年支合冲）− 凶神直扣；时辰＝黄道20＋时辰吉神15＋日时干支关系10＋双方生肖适配10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌压到中档线下沿，日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，奇门盘口为补充，分值为工程权重、非吉凶概率。":"嫁娶·一般择时法：日课＝建除20＋吉神25（天德/月德/德合/天赦/天愿/天喜，无命中即 0、不设免费基数，封顶25）＋双方八字适配30（夫妻宫日支35%＋日主喜用30%＋调候15%＋原局年支月支合冲20%，男女各50%）＋婚嫁专用25（不将日、大利月/小利月、嫁娶周堂八位、日与新人年支合冲，无命中即 0）− 凶神直扣（不可用级：月破/岁破/四离四绝/周堂值夫妇；日冲新人年支降为提示−4、三娘煞·十恶大败·红沙·杨公忌等泛忌在一般法降为提示−6、月三煞−8、月刑月厌四废五墓−6、大时天吏往亡−5、八专四忌四穷月害厌对亥日−4~6、平收闭建除计0分）；时辰＝黄道20＋时神15＋日时干支关系30＋双方生肖适配25（只按新人年支与时支冲合，四维90归一100），实用便利分单列，另避五不遇时/日时相冲/时冲新人；日/时按可配比例合成（默认65/35）。硬忌压到中档线下沿，且日期不合格不能靠高时辰翻盘。口径以《钦定协纪辨方书》卷十一「嫁娶」为骨架，女命行嫁月属民间通书模块可关闭，分值为工程权重、非吉凶概率。"):(isGraveGeneral()?"阴宅·一般择时法（v1.2）：日课＝通书G（净分＝吉神分级分 − 软忌分级分，不设基础分与上下限；加权前按 [−30, +30] 对称归一到 0–100）／补龙L（0–100）／扶山S（0–100）／相主M（0–100）四维按事项加权归一（动土·破土·启攒 25/20/25/15、安葬 20/20/25/20、立碑 20/15/30/20、入殓 45/0/0/30；迁坟按启攒/破土/安葬分阶段取权），时辰另计（黄道20＋时神15＋日时关系20＋山龙命45，入殓25%）。不可用级（≤45）：月破、岁破、四离四绝、日辰冲坐山、日冲仙命、日冲主祭/孝属、重丧三丧、坐山犯三煞（占山）、安葬遇四忌四穷；取土/施工方位犯三煞、临岁破方属「占方」，只作重扣（可改方位避开）；八煞、劫煞在一般法降为重扣（奇门口径仍硬忌），且三煞命中时劫煞不重复扣。A 级凶神只判资格不重复扣分。红沙/十恶大败/杨公忌等泛忌降为提示，不封顶。缺来龙/坐山/仙命/主祭孝属时该项标注未评估并剔权（不按 0 分计），不按0分计，另显评估覆盖率；硬忌日在不可用带内按忌项数量递减，排序为「不可用日→不可用辰→适配分」。分值为工程权重、非吉凶概率，与奇门择时法不可跨算法比较。":((isGeneral()||isHouseBlend()) ? (isHouseBlend()?(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业相合独立 25 分、替代坐山项，坐向与财神方位仅作参考；":""))+"综合择时法：日课沿用一般法＝建除20＋吉神25＋家人/八字匹配30＋坐向25；时辰＝黄道20＋时辰吉神15＋日时干支关系10＋家人生肖10＋奇门遁甲评分45（盘口分直接复用奇门择时法，30–94 归一到 0–45）。实用便利分单列（不计入术数分），另避五不遇时/日时相冲/时冲家人；日/时按可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，奇门盘口为补充，分值为工程权重，非吉凶概率。":(S.houseAct==="搬家"?"搬家口径：坐向剔出总分、仅作方位参考，家人匹配只看生肖；":(S.houseAct==="开业"?"开业口径：店主＋合伙人合参、家人不参，行业相合独立 25 分、替代坐山项，坐向与财神方位仅作参考；":""))+"一般择时法：日课＝建除20＋吉神25＋家人/八字匹配30＋坐向25，凶神与般移忌神按轻重直扣（正冲−10/重大凶日−8/民俗硬忌−7/软忌−3~4；般移忌神月三煞−8、月刑月厌四废五墓−6、大时天吏归忌往亡−5、平收0分、闭日软扣−4）；坐向按扶山/克山五行取分（扶山/比和25、泄山10、山克日6、克山0），无扶山信号 0 起，仅日辰冲坐山从坐向项直扣，三煞/岁破/五黄等提示类不扣分。时辰＝黄道20＋吉神15＋日时干支关系30＋家人生肖25（只按年支与时支冲合，四维90归一到100），实用便利分单列（不计入术数分），另避五不遇时（时干克日干同性）/日时相冲/时冲家人；按日/时可配比例合成（默认 65/35）。规则口径以《协纪辨方书》般移宜忌为基础，分值为工程权重，非吉凶概率。"):"天时（星）、地利（宫＋月令＋方位）、人和（门）、神助（神，含天乙贵人）、格局（含经典干格与三诈五假）、周期六因子加权；用神按角色取，取到哪宫就以哪宫为对方，并剔除该用神自身那一整项，避免坐标不当分数。"))}</p>
       <p style="margin:0 0 8px;"><b>细断口径</b>：空亡分真空 / 半假空 / 假空（日、月支填实、冲实或驿马本宫、对宫为解救），入墓分真墓 / 假墓（日、月支临冲墓之支为假），按档位分级减分；旺衰用生扶 / 克泄耗能量比，天干与地支藏干分层计入，得令与失令取不同阈值。</p>
       <p style="margin:0;"><b>边界</b>：对方维度以角色与值符宫推定，未纳入对方本人实际状态；仅作时间安排参考，不构成结果承诺。</p>
     </div>
@@ -4739,8 +4765,10 @@ function tierBlock(name, cls, arr){
         '<div class="slot-tip"><span>'+pick(TIP[dom], S.city+r.slot.name)+'</span></div>'
       : '<div class="slot-say"><span>'+sceneHeadline(r)+'</span></div>'+
         (r.dayRule ? '<div class="slot-tip"><span>'+dayRuleHtml(r.dayRule)+'</span></div>' : '');
-    var clashTag2 = r.slotClash ? '<span style="color:#A63A2B;font-size:11px;"> '+(S.scene==="grave"?"冲主祭/仙命":"冲主事")+'</span>' : '';
-    var deadTag = (r.gDetail && r.gDetail.hour && r.gDetail.hour.dead) ? '<span style="color:#A63A2B;font-size:11px;"> 时冲山/命·不可用</span>' : '';
+    var clashTag2 = S.scene==="grave"
+      ? (r.clashPeople ? '<span style="color:#A63A2B;font-size:11px;"> 冲主祭/孝属</span>' : '')+(r.clashImm ? '<span style="color:#A63A2B;font-size:11px;"> 冲仙命</span>' : '')
+      : (r.slotClash ? '<span style="color:#A63A2B;font-size:11px;"> 冲主事</span>' : '');
+    var deadTag = (r.gDetail && r.gDetail.hour && r.gDetail.hour.dead) ? '<span style="color:#A63A2B;font-size:11px;"> '+(r.gDetail.hour.ghost&&r.gDetail.hour.ghost.hitImm?(r.gDetail.hour.ghost.hitShan?"冲山/冲仙命·不可用":"冲仙命·不可用"):"时冲坐山·不可用")+'</span>' : '';
     return '<div class="slot"><div class="slot-t">'+r.slot.name+clashTag2+deadTag+dt+pillarsText(r)+'<br><span class="slot-score">'+r.slot.t+'·'+r.score+'</span></div>'+
       '<div class="slot-body">'+sayHtml+'</div></div>';
   }).join("");

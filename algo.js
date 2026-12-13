@@ -1625,7 +1625,7 @@ function dayRules(scene, dateStr, lon, opts){
       if(zs.indexOf(dayGan)>=0) hard("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日）");
       if(dayZ===SANSANG_ZHI[effMonth]) hard("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日）");
       if(dayGan===FURI_GAN[effMonth]) soft("复日（凶事所忌，红喜可用）");
-      if(CHONGRI_ZHI.indexOf(dayZ)>=0) soft("重日（巳/亥日，主重复，安葬宜避）");
+      if(CHONGRI_ZHI.indexOf(dayZ)>=0) soft("重日（巳/亥日，主重复，葬仪宜避）");
     }
   }
   var lj=_isLiJue(y,m,d);
