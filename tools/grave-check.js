@@ -447,5 +447,30 @@ chk(!(_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==
 chk(!(_rGai.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="A";}), "立碑·改向：三煞占山只作提示");
 chk((_rXiu.items||[]).some(function(x){return /三煞/.test(x.label)&&x.level==="B";}), "立碑·修碑：三煞以提示条目出现");
 
+/* 35) 分金随坐山限定：每山 5 个，换山清错配，界面只列本山 5 个 */
+chk(sb.fenjinOfMount("子").join(",")==="甲子,丙子,戊子,庚子,壬子", "子山分金：甲子丙子戊子庚子壬子");
+chk(sb.fenjinOfMount("辰").join(",")==="壬申,甲申,丙申,戊申,庚申", "辰山分金：壬申甲申丙申戊申庚申");
+chk(sb.fenjinOfMount("壬").join(",")==="丁亥,己亥,辛亥,癸亥,乙亥", "壬山分金：丁亥己亥辛亥癸亥乙亥");
+chk(sb.fenjinOfMount("午").join(",")==="丙子,戊子,庚子,壬子,甲子", "午山分金接第二轮：丙子戊子庚子壬子甲子");
+chk(sb.fenjinOfMount("").length===0, "未选坐山时无分金可选");
+chk(sb.fenjinGrade("丙子")==="旺相" && sb.fenjinGrade("甲子")==="孤虚" && sb.fenjinGrade("戊子")==="龟甲空亡", "分金旺相/孤虚/龟甲分级");
+/* 界面：子山只出 5 个分金，且不含他山分金 */
+setup({deed:"安葬",sitMount:"子",fenjin:""});
+sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
+var _fjHtml=(VIEW.innerHTML.match(/id="f-fenjin"[\s\S]{0,900}?<\/select>/)||[""])[0];
+chk((_fjHtml.match(/<option/g)||[]).length===6, "子山分金下拉＝不填+5 个");
+chk(_fjHtml.indexOf("壬申")<0 && _fjHtml.indexOf("甲子")>=0, "子山分金不含他山干支");
+/* 换山清错配 */
+S.sitMount="辰"; S.fenjin="甲子"; sb._dayCache={}; sb.render();
+chk(S.fenjin==="", "换到辰山后清掉不属于本山的甲子");
+/* 恢复态错配也校正 */
+setup({deed:"安葬",sitMount:"子",fenjin:"壬申"});
+sb._dayCache={}; sb.render();
+chk(S.fenjin==="", "恢复状态时分金错配自动清空");
+/* 正配参与补龙：子山甲子只算一项分金纳音 */
+setup({deed:"安葬",sitMount:"子",fenjin:"甲子",longDir:"东北"});
+var _gfj=rows()[0].gDetail.day;
+chk((_gfj.Litems||[]).some(function(x){ return /分金/.test(x.tag); }), "合法分金参与补龙纳音层");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
