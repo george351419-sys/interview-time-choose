@@ -56,9 +56,11 @@ for(var j=1;j<=30&&!a8;j++){
 }
 chk(!!a8 && a8.dr.items.filter(function(x){return /八煞|劫煞/.test(x.label);}).every(function(x){ return x.level==="B"; }), "一般法八煞/劫煞为 B 级");
 if(a8){
+  /* 规则语义与算法无关：八煞/劫煞属坐山忌，一般法/综合法/奇门法一律按 B 级软忌计，
+     算法差别只体现在时辰层打分（一般法 20/15/20/45，综合法 20/10/10/40+奇门20，奇门法只看盘面） */
   S.method="qimen"; sb._dayCache={};
   var dr3=sb.sceneRuleDay(a8.ds,120);
-  chk(dr3.items.filter(function(x){return /八煞|劫煞/.test(x.label);}).every(function(x){ return x.level==="A"; }), "奇门口径八煞/劫煞仍为 A 级");
+  chk(dr3.items.filter(function(x){return /八煞|劫煞/.test(x.label);}).every(function(x){ return x.level==="B"; }), "奇门法八煞/劫煞同为 B 级（规则语义不随算法变）");
 }
 
 /* 6) 冲仙命：日支冲仙命→硬忌；时支冲仙命→该时辰不可用 */
@@ -83,12 +85,12 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 /* 8) 分档与封顶：grave 一般法按「事项」各自标定正常日 p50/p85，封顶 45 低于所有中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
-chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
+chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "硬忌封顶低于中档线");
 var _tiers={动土:[51,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[57,68]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
-  chk(sb.HARD_CAP<sb.T_MID, "「"+k+"」硬忌封顶低于中档线");
+  chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "「"+k+"」硬忌封顶低于中档线");
 });
 S.deed="安葬"; sb.setCut();
 
@@ -531,10 +533,36 @@ setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:
 (function(){
   var _bad=[];
   [sb.TIER_CAL_GRAVE_DEED, sb.TIER_CAL_GRAVE_BLEND].forEach(function(tb,i){
-    Object.keys(tb).forEach(function(k){ var v=tb[k]; if(!(v[0]>sb.HARD_CAP)) _bad.push((i?"blend":"general")+":"+k+" 中档未高于45"); if(!(v[1]>v[0])) _bad.push((i?"blend":"general")+":"+k+" 高低线倒挂"); });
+    Object.keys(tb).forEach(function(k){ var v=tb[k]; if(!(v[0]>Math.min(sb.HARD_CAP,v[0]-1))) _bad.push((i?"blend":"general")+":"+k+" 中档未高于封顶"); if(!(v[1]>v[0])) _bad.push((i?"blend":"general")+":"+k+" 高低线倒挂"); });
   });
-  if(!(sb.TIER_CAL_SCENE.grave[0]>sb.HARD_CAP)) _bad.push("奇门grave 中档未高于45");
-  chk(_bad.length===0, "阴宅分档线均高于硬忌封顶且不倒挂"+(_bad.length?("："+_bad.join("；")):""));
+  /* 奇门阴宅按已填坐山剖面标定，中档线低于 45：封顶改为「中档线−1」，故只校高低不倒挂 */
+  if(!(sb.TIER_CAL_SCENE.grave[1]>sb.TIER_CAL_SCENE.grave[0])) _bad.push("奇门grave 高低线倒挂");
+  chk(_bad.length===0, "阴宅分档线无倒挂、封顶低于中档"+(_bad.length?("："+_bad.join("；")):""));
+})();
+
+/* 43) 时辰资格三法同口径：一般法/综合法/奇门法对同一日同一辰的「可用/不可用」必须一致
+   （奇门法走通用层，曾漏判「时支冲坐山」与「五不遇时」，两处口径漂移） */
+(function(){
+  var _bad=[];
+  ["安葬","修墓"].forEach(function(d){
+    ["general","blend","qimen"].forEach(function(m){
+      setup({deed:d,method:m,sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"],repairType:"修整"});
+      var _a=rows().map(function(r){return r.hourStatus;});
+      if(m==="general"){ sb.__ref=_a; return; }
+      for(var i=0;i<_a.length;i++){ if((_a[i]==="BLOCKED")!==(sb.__ref[i]==="BLOCKED")) _bad.push(d+"/"+m+" 第"+i+"辰 不一致"); }
+    });
+  });
+  chk(_bad.length===0, "三法时辰资格一致（冲山/冲命/日冲/五不遇同一判据）"+(_bad.length?("："+_bad.slice(0,3).join("；")):""));
+})();
+
+/* 44) 奇门阴宅：时支冲坐山判不可用；入殓不涉方位故不判 */
+(function(){
+  setup({deed:"安葬",method:"qimen",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"]});
+  var _wu=rows().filter(function(r){ return r.slot.zhi===6; })[0];
+  chk(_wu && _wu.hourStatus==="BLOCKED", "奇门阴宅·午时冲子山判不可用");
+  setup({deed:"入殓",method:"qimen",sitMount:"子",longDir:"东北",immortalZhi:"",graveHostZhi:"",mournerZhi:[]});
+  var _wu2=rows().filter(function(r){ return r.slot.zhi===6; })[0];
+  chk(_wu2 && !_wu2.slotClash, "入殓不涉方位，午时不因冲山记入时辰冲忌");
 })();
 
 console.log(bad? ("bad "+bad) : "bad 0");

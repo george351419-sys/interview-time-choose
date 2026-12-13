@@ -136,12 +136,12 @@ checkScene("house", { hostZhi:"", familyZhi:[], sitDir:"" });
   S.scene = "interview"; S.role = "lead"; sandbox.setCut();
   if (sandbox.T_MID !== 53 || sandbox.T_HI !== 71) { console.log("FAIL interview lead 分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   S.scene = "grave"; S.method = "qimen"; sandbox.setCut();
-  if (sandbox.T_MID !== 60 || sandbox.T_HI !== 75) { console.log("FAIL grave 奇门分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
+  if (sandbox.T_MID !== 40 || sandbox.T_HI !== 57) { console.log("FAIL grave 奇门分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
   /* 阴宅一般法：随事项取线，默认安葬 61/66 */
   sandbox.S.scene="grave"; sandbox.S.method="general";
   sandbox.setCut();
   if (sandbox.T_MID !== 61 || sandbox.T_HI !== 67) { console.log("FAIL grave 一般法分档线", sandbox.T_MID, sandbox.T_HI); bad++; }
-  console.log("分档线 ok：house奇门 58/73、house一般 46/58、house综合 42/54、bridal一般 31/49、bridal综合 30/44、bridal奇门 57/76、grave奇门 60/75、grave一般 61/67、interview-lead 53/71");
+  console.log("分档线 ok：house奇门 58/73、house一般 46/58、house综合 42/54、bridal一般 31/49、bridal综合 30/44、bridal奇门 57/76、grave奇门 40/57、grave一般 61/67、interview-lead 53/71");
   S.scene = "house"; sandbox.setCut();
 })();
 
