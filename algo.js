@@ -1415,7 +1415,8 @@ var GRAVE_GUIDE = {
   "破土": { yi:"宜鸣吠对日、天德月德、黄道吉时；避重丧三丧复日重日、日时相冲", ji:"忌月破岁破、三煞八煞劫煞，午后夜间不宜动土" },
   "安葬": { yi:"宜鸣吠日、天德月德、贵人/日禄/帝旺时；避冲仙命", ji:"忌重丧三丧复日、三煞八煞、日时相冲，夜间不宜下葬" },
   "迁坟": { yi:"宜鸣吠对日、三合六合时；避冲仙命", ji:"忌重日重丧、三煞，夜间不宜迁坟" },
-  "启攒": { yi:"宜鸣吠对日、天德月德、三合六合时；避冲旧墓坐山", ji:"忌月破岁破、旧墓坐山犯三煞、重丧三丧、复日重日，夜间不宜启攒" },
+  "启攒": { yi:"宜鸣吠对日（丙寅丁卯丙子辛丑甲午庚子癸卯壬子甲寅乙卯）、天德月德、三合六合时；避冲旧墓坐山与仙命", ji:"忌月建月破、平日收日、劫煞灾煞月煞、月刑月害月厌、四废五墓、复日重日、重丧三丧；夜间不宜启攒" },
+  "修墓": { yi:"宜鸣吠对日、天德月德、成日开日；修整择日同修造动土，清扫避冲山即可", ji:"修整忌月建土府、土符地囊、月破岁破、三煞占山、日辰冲坐山；清扫只忌月破岁破与日辰冲坐山" },
   "立碑": { yi:"宜天德月德、黄道吉时，坐山扶山", ji:"忌坐山犯三煞岁破、日时相冲" },
   "入殓": { yi:"宜入殓吉时（附录表）、三合六合时；天赦三合日时", ji:"忌月破、重日、三丧、重丧、复日、六冲" }
 };
@@ -1594,9 +1595,13 @@ function dayRules(scene, dateStr, lon, opts){
     if(scene==="bridal" && opts.softBrideClash) soft("日冲新人年支（婚嫁粗层忌，可改时辰或由新人避席）");
     else hard("日冲属"+ZHI[z]+"本命");
   });
-  /* 阴宅：日冲仙命（亡者生年）单列 */
-  if(scene==="grave" && opts.immortal!=null && !isNaN(opts.immortal) && CHONG_ZHI[dayZ]===opts.immortal)
-    hard("日冲仙命（亡者属"+ZHI[opts.immortal]+"）");
+  /* 阴宅：日冲仙命（亡者生年）单列。
+     修墓不动棺（培土/砌筑/清扫），只扰坟不迁骨，日冲仙命降为重扣软忌，不判全天不可用。 */
+  if(scene==="grave" && opts.immortal!=null && !isNaN(opts.immortal) && CHONG_ZHI[dayZ]===opts.immortal){
+    if(opts.graveGeneral && opts.matter==="修墓")
+      soft("日冲仙命（亡者属"+ZHI[opts.immortal]+"；修墓不动棺，作慎忌）","chong_imm_xiu");
+    else hard("日冲仙命（亡者属"+ZHI[opts.immortal]+"）");
+  }
 
   /* 2) 月破 / 岁破 */
   if(CHONG_ZHI[dayZ]===monthZ) hard("月破日（日支冲月令）");
@@ -1628,8 +1633,16 @@ function dayRules(scene, dateStr, lon, opts){
     /* 阴宅大忌：重丧日 / 三丧日 / 复日 / 重日 */
     if(scene==="grave"){
       var zs=ZHONGSANG_GAN[effMonth]||[];
-      if(zs.indexOf(dayGan)>=0) hard("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日）");
-      if(dayZ===SANSANG_ZHI[effMonth]) hard("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日）");
+      /* 修墓不办丧（不动棺、不出殡）：重丧/三丧属葬事专忌，此处降为软忌提示 */
+      var _xiuMu = (opts.graveGeneral && opts.matter==="修墓");
+      if(zs.indexOf(dayGan)>=0){
+        if(_xiuMu) soft("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日；修墓不办丧，作提示）","zhongsang");
+        else hard("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日）");
+      }
+      if(dayZ===SANSANG_ZHI[effMonth]){
+        if(_xiuMu) soft("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日；修墓不办丧，作提示）","sansang");
+        else hard("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日）");
+      }
       if(dayGan===FURI_GAN[effMonth]) soft("复日（凶事所忌，红喜可用）");
       if(CHONGRI_ZHI.indexOf(dayZ)>=0) soft("重日（巳/亥日，主重复，葬仪宜避）");
     }
@@ -1738,19 +1751,22 @@ function dayRules(scene, dateStr, lon, opts){
     /* 事项分级：修造＝真动土，三煞/岁破为硬忌；入宅/安床＝迁入布置，非破土，降为民俗提示。
        古籍原意「三煞可向不可坐、太岁可坐不可向」皆就动土修方而言，入宅不宜按动土论硬忌。 */
     var act = opts.houseAct || "入宅";
-    var isXiu = (scene==="grave" && !(opts.graveGeneral && opts.matter==="入殓")) || (scene==="house" && act==="修造");
+    /* 阴宅：入殓不涉方位；修墓·清扫不动土，也不按动土判三煞/岁破硬忌，只作提示 */
+    var isXiu = (scene==="grave" && !(opts.graveGeneral && (opts.matter==="入殓" || (opts.matter==="修墓" && opts.repairType==="清扫")))) || (scene==="house" && act==="修造");
+    /* 非动土情形的提示措辞：阴宅只说「修墓·清扫不动土」，不要串成「入宅非破土」 */
+    var softWhy = (scene==="grave") ? "修墓·清扫不动土" : (act+"非破土");
     var sanshaHit = false;
     if(opts.sitMount){
       /* 二十四山：按山名查三煞山列（三支＋两干）；卦山兼支不参与命中 */
       if(mountForbid.indexOf(opts.sitMount)>=0){
         sanshaHit = true;
         if(isXiu) hard("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
-        else soft("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
+        else soft("坐「"+opts.sitMount+"」山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+softWhy+"，作提示）","sansha");
       }
     } else if(sitZ.length && sitZ.some(function(z){ return forbid.indexOf(z)>=0; })){
       sanshaHit = true;
       if(isXiu) hard("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"，占山）","sansha");
-      else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+act+"非破土，作提示）","sansha");
+      else soft("坐山犯三煞（今年三煞在"+_sanshaDir(yearZ)+"；"+softWhy+"，作提示）","sansha");
     }
     /* 立碑类型：只装碑体与拆除改向不是一回事——改向要另看向首；换碑/修碑涉开挖，按动土看占方 */
     if(scene==="grave" && !noGeom && opts.matter==="立碑" && opts.steleType){
@@ -1778,7 +1794,7 @@ function dayRules(scene, dateStr, lon, opts){
     /* 太岁：可坐不可向——坐太岁不动土即可，朝向太岁为忌 */
     if(sitZ.indexOf(yearZ)>=0) soft("坐山临太岁方，宜静不宜大兴动土","taisui_sit");
     var poHit = sitZ.indexOf(CHONG_ZHI[yearZ])>=0;
-    if(poHit){ if(isXiu) hard("坐山临岁破方（冲太岁）","suipo"); else soft("坐山临岁破方（冲太岁；"+act+"作提示）","suipo"); }
+    if(poHit){ if(isXiu) hard("坐山临岁破方（冲太岁）","suipo"); else soft("坐山临岁破方（冲太岁；"+softWhy+"，作提示）","suipo"); }
     else if(faceZ.indexOf(yearZ)>=0){
       if(isXiu) hard((scene==="grave"?"朝向":"大门朝向")+"太岁方（今年太岁在"+ZHI[yearZ]+"）","taisui_face");
       else soft("大门朝向太岁方（今年太岁在"+ZHI[yearZ]+"；"+act+"作提示，择日迎入可避）","taisui_face");

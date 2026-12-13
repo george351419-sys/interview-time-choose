@@ -298,7 +298,7 @@ chk(sb.byScore(rkD,rkE)>0, "时辰不可用（45 分）排在时辰可用（40 �
 
 /* 26) 迁坟拆阶段：启攒/破土不套四忌四穷，安葬段才套；权重各自独立 */
 setup({deed:"迁坟",stage:"破土"});
-chk(sb.GRAVE_MATTER_W["启攒"] && sb.GRAVE_MATTER_W["启攒"].G===25, "启攒独立成项（动土类权重），不再借用安葬口径");
+chk(sb.GRAVE_MATTER_W["启攒"] && sb.GRAVE_MATTER_W["启攒"].G===30 && sb.GRAVE_MATTER_W["启攒"].L===10, "启攒独立成项（捡骨口径 30/10/30/15），不再借用安葬口径");
 var _sijiDay=null;
 for(var sj=0;sj<200 && !_sijiDay;sj++){
   var _d6=new Date(Date.UTC(2027,0,1+sj));
@@ -362,6 +362,46 @@ chk(!/data-workdir/.test(VIEW.innerHTML), "立碑·新碑不出现取土方位�
 setup({deed:"立碑",steleType:"换碑"});
 sb.location.hash="#/form"; VIEW.innerHTML=""; S.advOpen=true; sb.render();
 chk(/data-workdir/.test(VIEW.innerHTML), "立碑·换碑出现取土方位输入（涉拆除开挖）");
+
+/* 32) 新增两事项：捡骨（启攒）与修墓 */
+chk(sb.GRAVE_MATTER_W["修墓"] && sb.GRAVE_MATTER_W["修墓"].S===30, "修墓独立成项（扶山提权 30）");
+setup({deed:"修墓",repairType:"清扫"});
+var _wq=sb.graveWeights();
+chk(_wq.G===40 && _wq.L===0 && _wq.H===30, "修墓·清扫权重 40/0/20/10/30（不参补龙、时辰提权）");
+/* 日冲仙命：安葬硬忌、修墓只作慎忌 */
+var _chongImmDay=null;
+for(var ci=0;ci<90 && !_chongImmDay;ci++){
+  var _dc=new Date(Date.UTC(2027,0,1+ci)).toISOString().slice(0,10);
+  var _rc=sb.dayRules("grave",_dc,120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬",immortal:6});
+  if((_rc.items||[]).some(function(x){return x.level==="A" && /日冲仙命/.test(x.label);})) _chongImmDay=_dc;
+}
+chk(!!_chongImmDay, "构造出日冲仙命的样本日");
+var _rA=sb.dayRules("grave",_chongImmDay,120,{graveGeneral:true,matter:"安葬",persons:[],deed:"安葬",immortal:6});
+chk((_rA.items||[]).some(function(x){return x.level==="A" && /日冲仙命/.test(x.label);}), "安葬：日冲仙命仍为硬忌");
+var _rX=sb.dayRules("grave",_chongImmDay,120,{graveGeneral:true,matter:"修墓",repairType:"修整",persons:[],deed:"修墓",immortal:6});
+chk(!(_rX.items||[]).some(function(x){return x.level==="A" && /日冲仙命/.test(x.label);}), "修墓：日冲仙命降为软忌，不判全天不可用");
+chk((_rX.items||[]).some(function(x){return x.level==="B" && /日冲仙命/.test(x.label);}), "修墓：日冲仙命以慎忌条目出现");
+/* 三煞占山：修整按动土判硬忌，清扫只作提示 */
+var _ssDay=null;
+for(var si=0;si<90 && !_ssDay;si++){
+  var _ds=new Date(Date.UTC(2027,0,1+si)).toISOString().slice(0,10);
+  var _rs=sb.dayRules("grave",_ds,120,{graveGeneral:true,matter:"动土",persons:[],deed:"动土",sitMount:"子"});
+  if((_rs.items||[]).some(function(x){return x.level==="A" && /三煞/.test(x.label);})) _ssDay=_ds;
+}
+if(_ssDay){
+  var _rz=sb.dayRules("grave",_ssDay,120,{graveGeneral:true,matter:"修墓",repairType:"修整",persons:[],deed:"修墓",sitMount:"子"});
+  var _rq=sb.dayRules("grave",_ssDay,120,{graveGeneral:true,matter:"修墓",repairType:"清扫",persons:[],deed:"修墓",sitMount:"子"});
+  chk((_rz.items||[]).some(function(x){return x.level==="A" && /三煞/.test(x.label);}), "修墓·修整：三煞占山按动土判硬忌");
+  chk(!(_rq.items||[]).some(function(x){return x.level==="A" && /三煞/.test(x.label);}), "修墓·清扫：三煞占山只作提示");
+}
+/* 时辰山龙命：修墓时支冲仙命不让整格不可用 */
+setup({deed:"修墓",repairType:"修整",immortalZhi:"6"});
+var _hz=sb.graveHourScore({}, {zhi:0});
+chk(_hz && _hz.hard!==true, "修墓：时支冲仙命不判该辰不可用");
+var _hz2=sb.graveHourScore({}, {zhi:0});
+setup({deed:"安葬",immortalZhi:"6"});
+var _hz3=sb.graveHourScore({}, {zhi:0});
+chk(_hz3 && _hz3.hard===true, "安葬：时支冲仙命仍判该辰不可用");
 
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);

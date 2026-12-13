@@ -33,6 +33,8 @@ function run(startStr, endStr) {
   S.mact = "仪式"; S.wengu = "both";
   /* 阴宅事项：--deed 安葬|入殓|立碑|动土（缺省取页面默认事项） */
   if (process.argv.includes("--deed")) S.deed = process.argv[process.argv.indexOf("--deed")+1];
+  if (process.argv.includes("--stage")) S.stage = process.argv[process.argv.indexOf("--stage")+1];
+  if (process.argv.includes("--repair")) S.repairType = process.argv[process.argv.indexOf("--repair")+1];
   S.cand = (S.houseAct==="搬家") ? [4,5,6,7,8,9,10,11] : [0,1,2,3,4,5,6,7,8,9,10,11];
   const out = [];
   const d = new Date(startStr + "T00:00:00Z"), end = new Date(endStr + "T00:00:00Z");
