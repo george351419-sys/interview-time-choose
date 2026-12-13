@@ -35,6 +35,12 @@ function run(startStr, endStr) {
   if (process.argv.includes("--deed")) S.deed = process.argv[process.argv.indexOf("--deed")+1];
   if (process.argv.includes("--stage")) S.stage = process.argv[process.argv.indexOf("--stage")+1];
   if (process.argv.includes("--repair")) S.repairType = process.argv[process.argv.indexOf("--repair")+1];
+  /* --grave-profile：填一套代表性阴宅剖面（坐山子·来龙东北·仙命午·主祭未·孝属子·分金甲子），
+     使四维权重真正起作用；不填时补龙/扶山/相主全部剔权、只剩通书，各事项分布会退化成同一条线。 */
+  if (process.argv.includes("--grave-profile")) {
+    S.sitMount = "子"; S.sitDir = "北"; S.sitWxMode = "shan"; S.longDir = "东北";
+    S.immortalZhi = "6"; S.graveHostZhi = "7"; S.mournerZhi = ["0"]; S.fenjin = "甲子"; S.workDir = "东南";
+  }
   S.cand = (S.houseAct==="搬家") ? [4,5,6,7,8,9,10,11] : [0,1,2,3,4,5,6,7,8,9,10,11];
   const out = [];
   const d = new Date(startStr + "T00:00:00Z"), end = new Date(endStr + "T00:00:00Z");
