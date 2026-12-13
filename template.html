@@ -1048,13 +1048,14 @@ function graveDayScore(dr){
     L = cnt ? Math.round(acc/cnt) : 60;
     Ltxt = "来龙"+lw+"；"+seq.join("／")+" → 补龙 "+L+"（地支层与纳音层分开加权合成）";
   }
-  /* S 扶山：日干 40%、月支 30%、日支 30% 的五行与坐山五行关系 */
+  /* S 扶山：古法以山为体、课为用——课山生克看「课对山」的作用，四柱（日干3·月支3·日支2·年干1·年支1）
+     加权合成；月令旺衰按**山家**在当月的旺相休囚死折算（山旺相则课生有力，山休囚则扶持减成），
+     作用于整层扶山分，不按课干支各自折算其自身旺衰。时柱在时辰山龙命层单独计。 */
   var sw = (S.sitDir || S.sitMount) ? sitWuxing() : "";
   var Sscore = null, Stxt = _noS ? (matter+"不参扶山（S 权重 0）") : "未填坐山，扶山未评估（权重已剔除）";
   if(sw && W.S>0){
-    /* 四柱（年月日）对山家五行的生克 × 该五行在月令的旺衰系数；时柱在山龙命层单独计
-       权重：日干3（贴身）· 月支3（月令）· 日支2 · 年干1 · 年支1；旺相休囚死 = 1.2/1.1/0.95/0.9/0.85 */
     var mwx = MONTH_WX[dr.monthZhi];
+    /* 某五行相对月令的旺衰系数：同月令旺 1.2、月令生我相 1.1、我生月令休 0.95、月令克我囚 0.9、我克月令死 0.85 */
     var _q = function(e){
       if(!e) return 1;
       if(e===mwx) return 1.2;
@@ -1064,6 +1065,16 @@ function graveDayScore(dr){
       if(KE[e]===mwx) return 0.85;
       return 1;
     };
+    var _qt = function(e){
+      if(!e) return "平";
+      if(e===mwx) return "旺";
+      if(SHENG[mwx]===e) return "相";
+      if(SHENG[e]===mwx) return "休";
+      if(KE[mwx]===e) return "囚";
+      if(KE[e]===mwx) return "死";
+      return "平";
+    };
+    var kM = _q(sw), kMTxt = _qt(sw);
     var ps = [
       [GAN_WX[GAN[dr.dayGan]], 3, "日干"],
       [mwx, 3, "月支"],
@@ -1074,11 +1085,12 @@ function graveDayScore(dr){
     var a2=0,w2=0,pseq=[];
     ps.forEach(function(x){
       var r=_shanRel(sw,x[0]); if(r==null || !x[0]) return;
-      a2 += r*x[1]*_q(x[0]); w2 += x[1];
-      pseq.push(x[2]+x[0]+"("+Math.round(r)+"×"+_q(x[0])+")");
+      a2 += r*x[1]; w2 += x[1];
+      pseq.push(x[2]+x[0]+"("+Math.round(r)+")");
     });
-    Sscore = w2 ? Math.min(100, Math.round(a2/w2)) : 70;
-    Stxt = "坐山"+sw+"，四柱五行"+pseq.join("／")+"，月令"+mwx+"（旺衰已折算）→ 扶山 "+Sscore;
+    var base = w2 ? a2/w2 : 70;
+    Sscore = Math.max(0, Math.min(100, Math.round(base*kM)));
+    Stxt = "坐山"+sw+"（月令"+mwx+"，山家"+kMTxt+" ×"+kM+"）；四柱"+pseq.join("／")+" → 扶山 "+Sscore;
   }
   /* M 相主（年支层）：仙命 60% ＋ 主祭人 25% ＋ 其他孝属 15%（缺项剔权）。
      主祭人与其他孝属分开算，不让孝属人数稀释关键冲犯；层面只到「日支—年命支」关系，
@@ -2072,7 +2084,7 @@ function calcBlock(r){
       if (g.W.S>0){
         out += '<div class="cf"><b>3）扶山 '+_disp(g.S)+' × '+g.W.S+'%</b></div>';
         out += line('得分：'+(g.Stxt||'—'));
-        out += line('备注：课五行生山 100、比和 85、山生课 60、山克课 40、课克山 20、其余 70；再乘月令旺衰系数（同月令 1.2、月令生我 1.1、我生月令 0.95、月令克我 0.9、我克月令 0.85、其余 1）；四柱权重日干3（贴身）·月支3（月令）·日支2·年干1·年支1，时柱在时辰山龙命层单独计。');
+        out += line('备注：古法以山为体、课为用，课山生克看「课对山」的作用——课生山 100、比和 85、山生课 60、山克课 40、课克山 20、其余 70；四柱权重日干3（贴身）·月支3（月令）·日支2·年干1·年支1，时柱在时辰山龙命层单独计。月令旺衰按山家在当月的旺相休囚死折算（旺 1.2、相 1.1、休 0.95、囚 0.9、死 0.85），作用于整层扶山分：山旺相则课生有力，山休囚则扶持减成；不按课干支各自折算其自身旺衰（课自身旺相属「用日法」，另属日课强弱，不在扶山层混计）。');
       }
       /* 4）相主 */
       if (g.W.M>0){
