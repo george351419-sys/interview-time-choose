@@ -519,5 +519,13 @@ chk(sb.S.steleType==="新碑", "立碑空类型归一为新碑");
 chk(html.indexOf("相害 5、相破 4")<0, "旧害5破4文案已清除");
 chk((html.match(/相害 4、相破 5/g)||[]).length>=3, "三处备注均改为害4破5");
 
+/* 41) 综合法「日课/时辰」深读区块不得漏字段（曾把嫁娶的 g.B、g.PTxt 套进阴宅，渲染出 undefined） */
+setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"]});
+(function(){
+  var _rows=rows(); var _txt=_rows.map(function(r){ return sb.deepBlock(r); }).join("");
+  chk(_txt.indexOf("undefined")<0 && _txt.indexOf("NaN")<0, "综合法深读区块无 undefined/NaN");
+  chk(_txt.indexOf("奇门盘面")>=0 && _txt.indexOf("/40")>=0, "综合法时辰按 /20、/10、/40 折算显示");
+})();
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);

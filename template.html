@@ -2057,7 +2057,7 @@ function deepBlock(r){
   if (r.gDetail){
     var g = r.gDetail.day, dr = r.dayRule, parts = [];
     var _goodAll = dr.good.concat(g.byGood||[]);
-    var _gr = isGraveGeneral(), _hr = r.gDetail.hour;
+    var _gr = isGraveAny(), _hr = r.gDetail.hour;
     if (_gr){
       /* 阴宅一般法没有独立的「建除 20 分」——建除吉凶已并入通书层，不能借嫁娶口径的 g.B 显示 */
       var _goodScoreAll = _goodAll.filter(function(n){ return !_graveRefOnly(n); });
@@ -2065,7 +2065,14 @@ function deepBlock(r){
       parts.push({k:"日课", v: dr.jian.name+"日（建除吉凶已并入通书层，不单列分值）；"+(_goodScoreAll.length?"吉神："+_goodScoreAll.join("、"):"无特别吉神")+"；"+(_badScore.length?"凶神扣减 −"+_badScore.reduce(function(s2,b2){ return s2+b2.w; },0)+"（"+_badScore.length+"条）":"无明显凶煞")+"。"});
       parts.push({k:"事项", v: g.matter+"日课：通书 "+sgnTxt(g.G)+"（归一 "+g.Gn+"/100）；"+(g.L==null?(g.W.L===0?"补龙不参":"补龙未评估"):("补龙 "+g.L+"/100"))+"；"+(g.S==null?(g.W.S===0?"扶山不参":"扶山未评估"):("扶山 "+g.S+"/100"))+"；"+(g.M==null?"相主未评估":("相主 "+g.M+"/100"))+"。"});
       parts.push({k:"龙·山·命", v: [g.Ltxt,g.Stxt,g.Mtxt].filter(Boolean).join("；")+"。"});
-      parts.push({k:"时辰", v: (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1+"/20＋时辰吉神 "+_hr.T2+"/15；日时关系 "+_hr.T3+"/20；山龙命 "+_hr.T4+"/45"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"")+(_hr.dead?"。此辰"+(_hr.ghost&&_hr.ghost.hitShan&&_hr.ghost.hitImm?"冲坐山、冲仙命":(_hr.ghost&&_hr.ghost.hitImm?"冲仙命":"冲坐山"))+"，判不可用":(_hr.ghost&&_hr.ghost.hard?"。此辰冲山/冲仙命，判不可用":""))+"。"});
+      var _htxt;
+      if (isGraveBlend()){
+        _htxt = (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1b+"/20＋时辰吉神 "+_hr.bT2+"/10；日时关系 "+_hr.bT3+"/10；山龙命 "+_hr.bT4+"/40；奇门盘面 "+_hr.T5+"/20"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"");
+      } else {
+        _htxt = (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1+"/20＋时辰吉神 "+_hr.T2+"/15；日时关系 "+_hr.T3+"/20；山龙命 "+_hr.T4+"/45"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"");
+      }
+      _htxt += (_hr.dead?"。此辰"+(_hr.ghost&&_hr.ghost.hitShan&&_hr.ghost.hitImm?"冲坐山、冲仙命":(_hr.ghost&&_hr.ghost.hitImm?"冲仙命":"冲坐山"))+"，判不可用":(_hr.ghost&&_hr.ghost.hard?"。此辰冲山/冲仙命，判不可用":""));
+      parts.push({k:"时辰", v: _htxt+"。"});
     } else {
       parts.push({k:"日课", v: dr.jian.name+"日（建除 "+g.B+"/20）；"+(_goodAll.length?"吉神："+_goodAll.join("、"):"无特别吉神")+"；"+(g.F>0?"凶神/般移忌直扣 −"+g.F:"无明显凶煞")+"。"});
     }
@@ -2632,7 +2639,7 @@ function calcBlock(r){
     out += line((t.dayW!=null?t.dayW:0.65)+' × '+g.total+' ＋ '+(t.hourW!=null?t.hourW:0.35)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+
       (t.hourHard ? '（时辰带冲忌/五不遇时，压到中档线下沿）' : '')+
       (r.dayRule && r.dayRule.blocked ? '（当日带硬忌，压到中档线下沿，不参与高优先推荐）' : ''));
-    if (dr.xiu) out += line('二十八宿值日（民俗参考）：值 '+dr.xiu.full+'（'+['凶','平','吉'][dr.xiu.luck+1]+'），仅作软提示，不入核心分档。');
+    if (dr.xiu) out += line('二十八宿值日（民俗参考）：值 '+dr.xiu.full+'（'+['凶','平','吉'][dr.xiu.luck+1]+'；吉凶取通书歌诀一说，各家流派略有出入），仅作软提示，不入核心分档。');
     out += line('口径设定：事项＝'+(dr.act||"入宅")+'（三煞/岁破按'+((dr.act==="修造")?"动土硬忌":"迁入提示")+'）；'+(dr.act==="搬家"?'计时锚点＝贵重/开运物品第一次跨进新宅正门那一刻，以贵重物品搬进新家为准（不看离开旧家上车、也不看货车抵达）；':(dr.act==="开业"?'计时锚点＝吉时开门迎客、招财物品第一次入店那一刻为准（筹备装修、铺货堆放不作数）；':''))+'太岁换年＝'+(dr.yearMode==="dongzhi"?"冬至派":"立春派")+'；时区 UTC+'+(S.tz==null?8:S.tz)+'；坐山五行＝'+(S.sitWxMode==="fangwei"?"八方位五行":"本山正五行")+'。');
     out += line('九丑不列日忌：《协纪辨方书·奏议》明言九丑出六壬、乃选时之法，通书误以为选日，「并非此十日皆为九丑日也，应改正」，故本工具不作日课忌日。');
     out += line('口径：《协纪辨方书》般移宜忌＋建除十二神＋吉凶神煞＋黄道吉时＋日时干支关系；分值为工程权重，非吉凶概率。与奇门择时法分数不可直接比较。');
@@ -2735,6 +2742,8 @@ function pick(a, seed){ var h=0; for (var i=0;i<seed.length;i++){ h=(h*31+seed.c
 /* 阴宅子选项归一：立碑默认新碑、修墓默认修整、迁坟未选阶段默认安葬。
    不归一会出现「界面高亮新碑、状态却是空值」——取土方位字段不出现、占方三煞也不核，与文案不符。 */
 function _normGrave(){
+  /* 存档/URL 恢复可能带来类型异常，先兜成数组，避免渲染期 join 报错 */
+  ["mournerZhi","familyZhi","childZhi","cand","cands","parentsZhi"].forEach(function(k){ if(!Array.isArray(S[k])) S[k]=[]; });
   if (S.scene!=="grave") return;
   if (S.deed==="立碑" && ["新碑","换碑","修碑","改向"].indexOf(S.steleType||"")<0) S.steleType = "新碑";
   if (S.deed==="修墓" && ["修整","清扫"].indexOf(S.repairType||"")<0) S.repairType = "修整";
@@ -3043,7 +3052,7 @@ function vLight(){
   var mid = rows.filter(function(r){return r.score>=T_MID && r.score<T_HI;}).sort(byScore);
   var low = rows.filter(function(r){return r.score<T_MID;}).sort(byScore);
   var best = hot[0] || mid[0] || null;
-  var role = ROLES.filter(function(r){return r.id===S.role;})[0];
+  var role = ROLES.filter(function(r){return r.id===S.role;})[0] || ROLES[1];
   var q = (best || rows[0] || {}).qimen || {};
   var given = (S.timeMode==='fixed' || candCustom()) && rows.length;
   var gTitle = "";
@@ -3154,8 +3163,8 @@ function vResult(){
   if (!rows.length) return '<span class="back" onclick="go(\'#/input\')">← 改条件</span><div class="card" style="padding:22px;text-align:center;color:var(--ink3);">没有可排序的时段，请返回勾选时辰或添加固定候选。</div>';
   var given = (S.timeMode==='fixed' || candCustom()) && rows.length > 0;
   var top = given ? rows.slice(0, 7) : rows.slice(0, 3);
-  var role = ROLES.filter(function(r){return r.id===S.role;})[0];
-  var job = JOBS.filter(function(j){return j.id===S.job;})[0];
+  var role = ROLES.filter(function(r){return r.id===S.role;})[0] || ROLES[1];
+  var job = JOBS.filter(function(j){return j.id===S.job;})[0] || JOBS[0];
   var q = top[0].qimen;
 
   var cards = top.map(function(r, i){
@@ -3357,7 +3366,7 @@ function drawCard(){
   if (!rows.length) return;
   var best = rows[0];
   var dateShow = best.date || S.date;
-  var role = ROLES.filter(function(r){return r.id===S.role;})[0];
+  var role = ROLES.filter(function(r){return r.id===S.role;})[0] || ROLES[1];
 
   ctx.fillStyle = "#F7F4ED"; ctx.fillRect(0,0,W,H);
   ctx.strokeStyle = "#E3DACB"; ctx.lineWidth = 2; ctx.strokeRect(36,36,W-72,H-72);
