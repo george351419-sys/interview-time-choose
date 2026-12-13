@@ -159,7 +159,7 @@ chk(_t4over.length===0, "H4 山龙命恒 ≤45（一年枚举）");
 chk(_blockHigh.length===0, "硬忌日即便配最好的时辰，终分也不会回到中档（不得 >45）");
 chk(_hourHigh.length===0, "日可用而时辰不可用时，终分同样封顶 45");
 
-/* 16) G：A 级只判资格，不在软分里重复扣；B 级仍 −6 */
+/* 16) G：A 级只判资格，不在软分里重复扣；B 级按三档分级 −8/−6/−4，G 落 0–20 */
 var _blk=null;
 for(var k=0;k<40 && !_blk;k++){
   var _d2=new Date(Date.UTC(2027,0,1+k*5));
