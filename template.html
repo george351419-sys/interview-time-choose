@@ -516,6 +516,12 @@ function _graveSoftW(label){
   if (/复日|重日|十恶大败|红沙|岁破|四忌|四穷|建日动土|阴府/.test(label)) return 6;
   return 4;
 }
+/* 通书层不计分、只作提示的条目：
+   ① 补龙重复项——四柱克龙/泄龙/扶泄相抵/扶龙，其生克已在补龙 L 层按扶/平/泄/克计分，通书不再重复加减；
+   ② 参考类方位提示——五黄、金神、罗睺（巡山/穿山/坐山），属民俗方位参考，只列注意、不扣分。 */
+function _graveRefOnly(label){
+  return /四柱克龙|四柱泄龙|四柱扶泄相抵|四柱扶龙|五黄|金神|罗睺/.test(label);
+}
 /* 地支匹配度：冲0、六合1、三合局半合0.95、同支0.8、六破0.45、相害0.4、三刑0.35、其余0.7。
    注意：两支同属三合局只算「半合」，不论完整三合局成立、不论合化。 */
 function genZhiMatch(dz, z){
@@ -998,14 +1004,18 @@ function graveDayScore(dr){
   var det = [];
   /* G 通书事项宜忌：不设基础分，吉神按分级表逐条 +分、B 级软忌按分级逐条 −分，直接累计，上限 20、下限 0。
      A 级只判「资格」（blocked），不再在软评分里重复扣分。 */
-  var gg = 0, gb = 0, goodDetail = [];
+  var gg = 0, gb = 0, goodDetail = [], refDetail = [];
   (dr.good||[]).forEach(function(gn){
+    if(_graveRefOnly(gn)){ goodDetail.push({name:gn, w:0, ref:true}); refDetail.push({label:gn, kind:"吉"}); return; }
     var w = GRAVE_GOOD_W[gn]!=null ? GRAVE_GOOD_W[gn] : 5;  /* 建除吉日等表外吉神兜底 5 */
     gg += w; goodDetail.push({name:gn, w:w});
   });
   (dr.items||[]).forEach(function(it){
     if(it.level==="A"){ det.push({label:it.label, hard:true, w:0, level:"A", eligibility:true}); }
-    else if(it.level==="B"){ var w=_graveSoftW(it.label); gb += w; det.push({label:it.label, hard:false, w:w, level:"B"}); }
+    else if(it.level==="B"){
+      if(_graveRefOnly(it.label)){ det.push({label:it.label, hard:false, w:0, level:"B", ref:true}); refDetail.push({label:it.label, kind:"忌"}); return; }
+      var w=_graveSoftW(it.label); gb += w; det.push({label:it.label, hard:false, w:w, level:"B"});
+    }
   });
   /* 通书项不设基础分：直接累加吉神分级分 − 软忌分级分，上限 20、下限 0。
      内部折算百分制 Gn 参与四维加权，保持与补龙/扶山/相主同量纲；展示用 0–20 的 G。 */
@@ -1099,7 +1109,7 @@ function graveDayScore(dr){
   var miss = []; if(L==null && W.L>0) miss.push("来龙方位/五行"); if(Sscore==null && W.S>0) miss.push("坐山坐向"); if(M==null && W.M>0) miss.push("仙命/祭主");
   var coverage = wAll ? Math.min(1, tw/wAll) : 0;
   return { G:G, L:L, S:Sscore, M:M, F:0, total:total, W:W, matter:matter, coverage:coverage, missing:miss,
-    gg:gg, gb:gb, goodDetail:goodDetail, mDetail:mDetail,
+    gg:gg, gb:gb, goodDetail:goodDetail, refDetail:refDetail, mDetail:mDetail,
     Ltxt:Ltxt, Stxt:Stxt, Mtxt:Mtxt, lim:(L==null?1:0)+(Sscore==null?1:0)+(M==null?1:0),
     badDet:det, blocked:dr.blocked, good:dr.good, dayWX:(dr.dayGan!=null?GAN_WX[GAN[dr.dayGan]]:null) };
 }
@@ -1240,7 +1250,8 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   /* 阴宅硬忌多（冲山/冲仙命/三煞/重丧等一叠就是大半月），若一律压到 45 会让结果全同分、失去排序意义：
      在「不可用带」内按硬忌条数与逐条凶神数做递减（25–44），既保证低于可用线，又保留先后。 */
   if (isGraveGeneral() && dr.blocked){
-    var _pen = Math.min(18, 2*((dr.hardCount||1)) + ((gd && gd.badDet) ? gd.badDet.length : 0));
+    var _softN = (gd && gd.badDet) ? gd.badDet.filter(function(b){ return !b.eligibility && !b.ref; }).length : 0;
+    var _pen = Math.min(18, 2*((dr.hardCount||1)) + _softN);
     final = Math.max(25, Math.min(final, 45 - _pen));
   }
   var tierLo = isGraveGeneral() ? TIER_CAL_GENERAL.grave[0] : (isBridalAny() ? TIER_CAL_GENERAL.bridal[0] : null);
@@ -1915,7 +1926,9 @@ function deepBlock(r){
     var _gr = isGraveGeneral(), _hr = r.gDetail.hour;
     if (_gr){
       /* 阴宅一般法没有独立的「建除 20 分」——建除吉凶已并入通书层，不能借嫁娶口径的 g.B 显示 */
-      parts.push({k:"日课", v: dr.jian.name+"日（建除吉凶已并入通书层，不单列分值）；"+(_goodAll.length?"吉神："+_goodAll.join("、"):"无特别吉神")+"；"+((g.badDet&&g.badDet.length)?"凶神扣减 −"+g.badDet.reduce(function(s2,b2){ return s2+b2.w; },0)+"（"+g.badDet.length+"条）":"无明显凶煞")+"。"});
+      var _goodScoreAll = _goodAll.filter(function(n){ return !_graveRefOnly(n); });
+      var _badScore = (g.badDet||[]).filter(function(b){ return !b.eligibility && !b.ref; });
+      parts.push({k:"日课", v: dr.jian.name+"日（建除吉凶已并入通书层，不单列分值）；"+(_goodScoreAll.length?"吉神："+_goodScoreAll.join("、"):"无特别吉神")+"；"+(_badScore.length?"凶神扣减 −"+_badScore.reduce(function(s2,b2){ return s2+b2.w; },0)+"（"+_badScore.length+"条）":"无明显凶煞")+"。"});
       parts.push({k:"事项", v: g.matter+"日课：通书 "+g.G+"/20；"+(g.L==null?(g.W.L===0?"补龙不参":"补龙未评估"):("补龙 "+g.L+"/100"))+"；"+(g.S==null?(g.W.S===0?"扶山不参":"扶山未评估"):("扶山 "+g.S+"/100"))+"；"+(g.M==null?"相主未评估":("相主 "+g.M+"/100"))+"。"});
       parts.push({k:"龙·山·命", v: [g.Stxt,g.Ltxt,g.Mtxt].filter(Boolean).join("；")+"。"});
       parts.push({k:"时辰", v: (_hr.shenTxt||"")+"；黄道/值神 "+_hr.T1+"/20＋时辰吉神 "+_hr.T2+"/15；日时关系 "+_hr.T3+"/20；山龙命 "+_hr.T4+"/45"+( _hr.T4txt?("（"+_hr.T4txt+"）"):"")+(_hr.dead?"。此辰冲山/冲仙命，判不可用":(_hr.ghost&&_hr.ghost.hard?"。此辰冲山/冲仙命，判不可用":""))+"。"});
@@ -2030,9 +2043,13 @@ function calcBlock(r){
       var _rawNet = g.gg - g.gb;
       out += line('得分：吉神 +'+g.gg+' － 软忌 −'+g.gb+' ＝ 净分 '+(_rawNet>=0?'+':'')+_rawNet+'；上限 20、下限 0，落定后 <b>'+g.G+'/20</b>');
       var _goodDet = g.goodDetail || [];
-      out += line('吉神命中：'+(_goodDet.length?_goodDet.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('、'):'无命中')+'（合计 +'+g.gg+'）。');
-      out += line('软忌命中：'+(_softDet.length?_softDet.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+'（合计 −'+g.gb+'）。');
-      out += line('备注：通书项不设基础分，直接把吉神分级分减去软忌分级分累计，上限 20 分、下限 0。吉神按强度分级：天德/月德 +8、鸣吠日 +7、天德合/月德合/天赦 +6、日天马/鸣吠对日 +5、日月建六合 +4、三合 +3，建除吉日兜底 +5；软忌按强度分三档：重忌 −8（八煞/劫煞/三煞占山占方/冲坐山等山家真忌）、较重 −6（复日/重日/十恶大败/红沙/岁破/四忌四穷/动土建日/阴府）、普通 −4（朔望/鬼月/父母生日/太岁/五黄/月害厌对等民俗与方位提示）。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」）。参与四维加权时，本项按 G/20 折算成百分制（与补龙/扶山/相主同量纲），展示仍保留 0–20 原始口径。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
+      var _goodScore = _goodDet.filter(function(x){ return !x.ref; });
+      var _softScore = _softDet.filter(function(b){ return !b.ref; });
+      out += line('吉神命中：'+(_goodScore.length?_goodScore.map(function(x){ return x.name+'（+'+x.w+'）'; }).join('、'):'无命中')+'（合计 +'+g.gg+'）。');
+      out += line('软忌命中：'+(_softScore.length?_softScore.map(function(b){ return b.label+' −'+b.w; }).join('；'):'无命中')+'（合计 −'+g.gb+'）。');
+      var _refs = (g.refDetail||[]).map(function(r){ return r.label; });
+      if(_refs.length) out += line('参考提示（不计分）：'+_refs.join('、')+'。');
+      out += line('备注：通书项不设基础分，直接把吉神分级分减去软忌分级分累计，上限 20 分、下限 0。吉神按强度分级：天德/月德 +8、鸣吠日 +7、天德合/月德合/天赦 +6、日天马/鸣吠对日 +5、日月建六合 +4、三合 +3，建除吉日兜底 +5；软忌按强度分三档：重忌 −8（八煞/劫煞/三煞占山占方/冲坐山等山家真忌）、较重 −6（复日/重日/十恶大败/红沙/岁破/四忌四穷/动土建日/阴府）、普通 −4（朔望/鬼月/父母生日/太岁/月害厌对等民俗提示）。四柱克龙/泄龙/扶泄相抵/扶龙归补龙 L 层判定，通书不重复加减；五黄、金神、罗睺（巡山/穿山/坐山）属民俗方位参考，只列注意、不扣分。A 级硬忌（冲仙命/月破/岁破/重丧/三丧/四忌等真忌日）不进软分，直接判当日不可用（见下「资格判定」）。参与四维加权时，本项按 G/20 折算成百分制（与补龙/扶山/相主同量纲），展示仍保留 0–20 原始口径。分值为工程权重——《协纪辨方书》原典只列宜忌、不设分数，故此分非吉凶概率。');
       /* 2）补龙 */
       if (g.W.L>0){
         out += '<div class="cf"><b>2）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
