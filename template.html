@@ -265,8 +265,8 @@ var S = {
   scene:"interview", method:"qimen", date:"", dateEnd:"", candDate:"", cands:[], timeMode:"range", advOpen:false, modal:null, city:"", lon:120.0, role:"lead", form:"remote", formTouched:false, cand:DEFAULT_CAND.slice(), candOpen:false, dir:"", noteTags:[],
   /* 入宅 / 嫁娶：生肖用地支索引（0 子 … 11 亥）；坐向为八方位 */
   hostZhi:"", familyZhi:[], sitDir:"", sitMount:"", brideZhi:"", groomZhi:"", parentsZhi:[], parentBirth:[],
-  /* 阴宅：事项类型、仙命（亡者生年）、祭主（孝子）生肖、来龙方位（可选补龙，程序转五行） */
-  deed:"安葬", immortalZhi:"", mournerZhi:[], longDir:"", longWuxing:"", fenjin:"", workDir:"", stage:"", steleType:"",
+  /* 阴宅：事项类型、仙命（亡者生年）、主祭人/其他孝属生肖、来龙方位（可选补龙，程序转五行） */
+  deed:"安葬", immortalZhi:"", graveHostZhi:"", mournerZhi:[], longDir:"", longWuxing:"", fenjin:"", workDir:"", stage:"", steleType:"",
   /* 口径开关：民俗避讳（三娘煞/杨公忌/鬼月/朔望）、嫁娶大利月与妨月，默认开启 */
   optFolk:true, optLiyue:true, childZhi:[],
   /* v6 口径：时区（真太阳时基准经线）、年柱流派（太岁换年）、事项、坐山五行口径、二十八宿民俗参考 */
@@ -417,7 +417,7 @@ function rulePersons(){
     var list=[_brideZhi(), _groomZhi()].concat(S.parentsZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
     return list.filter(function(x,i){ return list.indexOf(x)===i; });
   }
-  if (S.scene==="grave") return S.mournerZhi.map(Number).filter(function(x){ return x!=null && !isNaN(x); });
+  if (S.scene==="grave") return (S.graveHostZhi!==""?[+S.graveHostZhi]:[]).concat(S.mournerZhi.map(Number)).filter(function(x){ return x!=null && !isNaN(x); });
   return [];
 }
 function _birthMMDD(arr){ return (arr||[]).filter(Boolean).map(function(x){ return String(x).slice(5); }); }
@@ -1109,26 +1109,26 @@ function graveDayScore(dr){
     mTxt.push(who+ZHI[zhi]+" "+score);
   }
   if(im!=null) _mWho("仙命", im, 0.6);
+  var hostZhi = S.graveHostZhi!=="" ? +S.graveHostZhi : null;
+  if(hostZhi!=null) _mWho("主祭", hostZhi, 0.25);
   var mour=(S.mournerZhi||[]).map(Number).filter(function(n){ return !isNaN(n); });
   if(mour.length){
-    var host=mour[0], other=mour.slice(1);
-    _mWho("主祭", host, 0.25);
-    if(other.length){
-      var av=0; other.forEach(function(z){ av += zhiRelPair(dr.dayZhi,z).v*100; }); av=av/other.length;
-      mAcc+=av*0.15; mW+=0.15;
-      mDetail.push({who:"孝属", zhi:other.map(function(z){return ZHI[z];}).join(""), rel:"多人均值", score:Math.round(av), weight:0.15});
-      mTxt.push("孝属"+other.map(function(z){return ZHI[z];}).join("")+"（均值"+Math.round(av)+"）");
-    }
+    /* 孝属逐人评分后取均值；该组在相主层占 15%，成员之间等权，不让人数稀释关键冲犯 */
+    var mem=mour.map(function(z){ var rel=zhiRelPair(dr.dayZhi,z); var score=Math.round(rel.v*100); return {zhi:ZHI[z], rel:rel.label, v:rel.v, score:score}; });
+    var av=mem.reduce(function(s,m){ return s+m.score; },0)/mem.length;
+    mAcc+=av*0.15; mW+=0.15;
+    mDetail.push({who:"孝属", zhi:mem.map(function(m){return m.zhi;}).join(""), rel:"多人均值", score:Math.round(av), weight:0.15, members:mem});
+    mTxt.push("孝属"+mem.map(function(m){return m.zhi;}).join("")+"（均值"+Math.round(av)+"）");
   }
   var M = mW ? Math.round(mAcc/mW) : null;
-  var Mtxt = M==null ? "未填仙命/祭主，相主未评估（权重已剔除）" : mTxt.join("；")+" → 相主（年支层）"+M;
+  var Mtxt = M==null ? "未填仙命/主祭人，相主未评估（权重已剔除）" : mTxt.join("；")+" → 相主（年支层）"+M;
   /* 加权归一（缺项剔权） */
   var dims = [[Gn,W.G],[L,W.L],[Sscore,W.S],[M,W.M]].filter(function(x){ return x[1]>0 && x[0]!=null; });
   var tw=0, tv=0; dims.forEach(function(x){ tw+=x[1]; tv+=x[0]*x[1]; });
   var total = tw ? Math.round(tv/tw*10)/10 : 50;
   /* 评估覆盖率：已启用维度的权重占该事项总权重的比例（G 恒有，故不会为 0） */
   var wAll = 0; ["G","L","S","M"].forEach(function(k){ wAll += W[k]||0; });
-  var miss = []; if(L==null && W.L>0) miss.push("来龙方位/五行"); if(Sscore==null && W.S>0) miss.push("坐山坐向"); if(M==null && W.M>0) miss.push("仙命/祭主");
+  var miss = []; if(L==null && W.L>0) miss.push("来龙方位/五行"); if(Sscore==null && W.S>0) miss.push("坐山坐向"); if(M==null && W.M>0) miss.push("仙命/主祭人");
   var coverage = wAll ? Math.min(1, tw/wAll) : 0;
   return { G:G, L:L, S:Sscore, M:M, F:0, total:total, W:W, matter:matter, coverage:coverage, missing:miss,
     gg:gg, gb:gb, Gn:Gn, goodDetail:goodDetail, refDetail:refDetail, mDetail:mDetail,
@@ -1291,7 +1291,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
 function evalDay(dateStr, lon, light, only){
   /* 候选地支并入缓存键：固定模式 only 与顶部勾选可能不同，避免命中旧缓存 */
   var candZ = (only && only.length) ? only.slice().sort().join("-") : S.cand.join("-");
-  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.birthCal||"solar", JSON.stringify(S.birthLunar||null), candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.industry, S.industryWx, S.industryCustom, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time+":"+(m.city||"")+":"+(m.cal||"solar")+":"+JSON.stringify(m.lunar||null);}).join("-")].join("|");
+  var key = [dateStr, lon, light?1:0, S.scene, S.method, S.timeMode, S.form, S.role, S.job, S.topic, S.birthDate, S.birthTime, S.birthCity, S.birthCal||"solar", JSON.stringify(S.birthLunar||null), candZ, S.dir, S.noteTags.join(","), S.hostZhi, S.familyZhi.join("."), S.sitDir, S.sitMount, S.brideZhi, S.groomZhi, S.parentsZhi.join("."), S.parentBirth.join("."), S.immortalZhi, S.graveHostZhi, S.mournerZhi.join("."), S.deed, S.longDir, S.longWuxing, S.fenjin, S.workDir, S.stage, S.steleType, S.dst?1:0, S.optFolk?1:0, S.optLiyue?1:0, S.tz, S.yearMode, S.houseAct, S.industry, S.industryWx, S.industryCustom, S.sitWxMode, S.optXiu?1:0, S.dayW, S.hourW, JSON.stringify(S.brideBirth||null), JSON.stringify(S.groomBirth||null), S.mact||'', S.wengu||"both", S.ztStrict?1:0, (S.members||[]).map(function(m){return m.role+":"+m.zhi+":"+m.date+":"+m.time+":"+(m.city||"")+":"+(m.cal||"solar")+":"+JSON.stringify(m.lunar||null);}).join("-")].join("|");
   /* 本命盘：精算通道且填了出生日期才算；面试为求测人，入宅一般法为户主（复用同一套八字喜用模块）。
      出生地经度与办事地经度分开，不混用。放在缓存命中之前，保证结果页读 S._prof 时始终是最新命局。 */
   var prof = null;
@@ -2107,8 +2107,13 @@ function calcBlock(r){
         if (g.mDetail && g.mDetail.length){
           g.mDetail.forEach(function(m){
             var wPct=Math.round(m.weight*100);
-            var coef = m.v!=null ? m.v.toFixed(2) : '—';
-            out += line('得分：'+m.who+'「'+m.zhi+'」与当日日支「'+ZHI[dr.dayZhi]+'」属'+m.rel+'，系数 '+coef+' → '+m.score+'/100，权重 '+wPct+'%，加权贡献 '+Math.round(m.score*m.weight)+'。');
+            if(m.members && m.members.length){
+              var memTxt=m.members.map(function(mm){ return mm.zhi+'（'+mm.rel+' '+mm.score+'）'; }).join("、");
+              out += line('得分：'+m.who+' '+memTxt+'；逐人评分均值 → '+m.score+'/100，权重 '+wPct+'%，加权贡献 '+Math.round(m.score*m.weight)+'。');
+            } else {
+              var coef = m.v!=null ? m.v.toFixed(2) : '—';
+              out += line('得分：'+m.who+'「'+m.zhi+'」与当日日支「'+ZHI[dr.dayZhi]+'」属'+m.rel+'，系数 '+coef+' → '+m.score+'/100，权重 '+wPct+'%，加权贡献 '+Math.round(m.score*m.weight)+'。');
+            }
           });
           var _acc=0, _wsum=0;
           g.mDetail.forEach(function(m){ _acc+=m.score*m.weight; _wsum+=m.weight; });
@@ -2116,7 +2121,7 @@ function calcBlock(r){
         } else {
           out += line('得分：'+(g.Mtxt||'—'));
         }
-        out += line('备注：年支与日支关系系数——六合 1.00（100）、三合局半合 0.95（95）、同支 0.80（80）、自刑 0.50（50）、相破 0.45（45）、相害 0.40（40）、相刑 0.35（35）、相冲 0（0）、其余无特殊关系 0.70（70）。权重：仙命 60%＋主祭人 25%＋其他孝属 15%；主祭人与其他孝属分开算，不让孝属人数稀释关键冲犯。本层只到「日支—年命支」关系，完整八字/纳音相主属专业模式，不在此层冒充。');
+        out += line('备注：年支与日支关系系数——六合 1.00（100）、三合局半合 0.95（95）、同支 0.80（80）、自刑 0.50（50）、相破 0.45（45）、相害 0.40（40）、相刑 0.35（35）、相冲 0（0）、其余无特殊关系 0.70（70）。权重：仙命 60%＋主祭人 25%＋其他孝属 15%；孝属多人逐人评分后取均值、成员等权，不让人数稀释关键冲犯。本层只到「日支—年命支」关系，完整八字/纳音相主属专业模式，不在此层冒充。');
       }
       /* 覆盖率 */
       var _cvTxt = '评估覆盖率 '+(Math.round((g.coverage||0)*100))+'%';
@@ -2681,7 +2686,8 @@ function vInput(){
           '</div><p class="hint">新碑＝首次立碑，按竖造判坐山与日课；换碑/修碑＝涉拆除与再开挖，须同时核三煞占山/占方与取土方位；改向＝碑向变更，另看「向首」是否临三煞方/岁破方。四种类型的分金与碑向精度须现场罗经核定。</p></div>':'')+
       '</div>'+
       '<div class="field"><label class="field-lbl">仙命（亡者生年生肖，日课忌冲克）</label><select class="input" id="f-immortal">'+zhiOpts(S.immortalZhi)+'</select></div>'+
-      '<div class="field"><label class="field-lbl">祭主生肖（孝子/主要参与人，可多选，日子冲到此生肖则避）</label><div class="chips">'+zodiacChips(S.mournerZhi,"zm")+'</div></div>'+
+      '<div class="field"><label class="field-lbl">主祭人（孝子/主要执行人，生肖；日子冲到此生肖则避）</label><select class="input" id="f-grave-host">'+zhiOpts(S.graveHostZhi)+'</select></div>'+
+      '<div class="field"><label class="field-lbl">其他孝属（家属/晚辈，可多选；逐人评分后取均值）</label><div class="chips">'+zodiacChips(S.mournerZhi,"zm")+'</div></div>'+
       '<div class="field"><label class="field-lbl">本事项宜忌参考（规则派生，非逐日通书）</label><div class="guide-box"><div class="guide-yi">宜：'+guide.yi+'</div><div class="guide-ji">忌：'+guide.ji+'</div></div></div>'+
       (S.deed==="入殓"
         ? '<div class="field"><label class="field-lbl">墓地方位（本事项不参）</label><p class="hint">入殓属丧仪，不涉墓地坐向与来龙，坐向／来龙／分金不参与计算（补龙、扶山权重为 0），故此处不设输入；切到安葬、动土、立碑等事项后会自动出现。</p></div>'
@@ -3360,6 +3366,8 @@ function bind(){
   if (fd) fd.onchange = function(e){ S.deed = e.target.value; _dayCache = {}; render(true); };
   var fi = document.getElementById("f-immortal");
   if (fi) fi.onchange = function(e){ S.immortalZhi = e.target.value; _dayCache = {}; render(true); };
+  var fgh = document.getElementById("f-grave-host");
+  if (fgh) fgh.onchange = function(e){ S.graveHostZhi = e.target.value; _dayCache = {}; render(true); };
   var fdt = document.getElementById("f-dst");
   if (fdt) fdt.onclick = function(){ S.dst = !S.dst; _dayCache = {}; render(true); };
   var fst = document.querySelectorAll("[data-stele]");
@@ -3453,7 +3461,7 @@ function saveRecord(){
     savedAt: new Date().toISOString(),
     date: date, dateEnd: S.dateEnd || "", cands: (S.cands||[]).slice(), cand: (S.cand||[]).slice(), timeMode: S.timeMode, city: S.city, form: S.form, role: S.role, dir: S.dir || "",
     scene: S.scene, method: S.method, hostZhi: S.hostZhi, familyZhi: S.familyZhi.slice(), sitDir: S.sitDir, sitMount: S.sitMount, brideZhi: S.brideZhi, groomZhi: S.groomZhi, parentsZhi: S.parentsZhi.slice(), parentBirth: (S.parentBirth||[]).slice(),
-    deed: S.deed, immortalZhi: S.immortalZhi, mournerZhi: S.mournerZhi.slice(), longDir: S.longDir, longWuxing: S.longWuxing, fenjin: S.fenjin, workDir: S.workDir, stage: S.stage, steleType: S.steleType,
+    deed: S.deed, immortalZhi: S.immortalZhi, graveHostZhi: S.graveHostZhi, mournerZhi: S.mournerZhi.slice(), longDir: S.longDir, longWuxing: S.longWuxing, fenjin: S.fenjin, workDir: S.workDir, stage: S.stage, steleType: S.steleType,
     optFolk: S.optFolk, optLiyue: S.optLiyue,
     /* v6 口径与权重随记录留存，回填时口径一致，避免同名记录分数对不上 */
     childZhi: (S.childZhi||[]).slice(), members: JSON.parse(JSON.stringify(S.members||[])),
@@ -3501,7 +3509,7 @@ function restoreRecord(id){
   S.scene = r.scene || "interview"; S.method = r.method || (r.scene==="house" ? "blend" : (r.scene==="bridal" ? "blend" : (r.scene==="grave" ? "general" : "qimen"))); S.hostZhi = r.hostZhi || ""; S.familyZhi = (r.familyZhi||[]).slice(); S.sitDir = r.sitDir || "";
   S.brideZhi = r.brideZhi || ""; S.groomZhi = r.groomZhi || ""; S.parentsZhi = (r.parentsZhi||[]).slice();
   S.sitMount = r.sitMount || ""; S.parentBirth = (r.parentBirth||[]).slice();
-  S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longDir = r.longDir || ""; S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || ""; S.workDir = r.workDir || ""; S.stage = r.stage || ""; S.steleType = r.steleType || ""; S.dst = !!r.dst;
+  S.deed = r.deed || "安葬"; S.immortalZhi = r.immortalZhi || ""; S.graveHostZhi = r.graveHostZhi || ""; S.mournerZhi = (r.mournerZhi||[]).slice(); S.longDir = r.longDir || ""; S.longWuxing = r.longWuxing || ""; S.fenjin = r.fenjin || ""; S.workDir = r.workDir || ""; S.stage = r.stage || ""; S.steleType = r.steleType || ""; S.dst = !!r.dst;
   S.optFolk = r.optFolk !== false; S.optLiyue = r.optLiyue !== false;
   S.childZhi = (r.childZhi||[]).slice();
   S.members = (r.members && r.members.length) ? JSON.parse(JSON.stringify(r.members)) : [{role:"spouse",zhi:"",date:"",time:""}];

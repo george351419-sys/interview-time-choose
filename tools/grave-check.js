@@ -10,7 +10,7 @@ function chk(ok,msg){ if(!ok){ console.log("FAIL "+msg); bad++; } else console.l
 const S=sb.S;
 function setup(o){
   Object.assign(S,{scene:"grave",method:"general",date:"2027-06-01",dateEnd:"2027-06-30",cand:[],cands:[],timeMode:"range",
-    deed:"安葬",immortalZhi:"",mournerZhi:[],longDir:"",longWuxing:"",fenjin:"",sitDir:"",sitMount:"",
+    deed:"安葬",immortalZhi:"",graveHostZhi:"",mournerZhi:[],longDir:"",longWuxing:"",fenjin:"",sitDir:"",sitMount:"",
     optFolk:true,optLiyue:true,tz:8,lon:120,city:"",parentsZhi:[],parentBirth:[]},o||{});
   sb._dayCache={};
 }
@@ -189,10 +189,14 @@ chk(/龙家(旺|相|休|囚|死)/.test(_gd.Ltxt), "补龙 L 旺衰按龙家在�
 chk(/年干/.test(_gd.Stxt) && /年支/.test(_gd.Stxt), "扶山 S 纳入年干/年支（不再只算日干+月支+日支）");
 chk(/山家(旺|相|休|囚|死)/.test(_gd.Stxt), "扶山 S 旺衰按山家在月令旺相休囚死折算");
 
-/* 19) M：主祭与其他孝属分列，不被人数稀释 */
-setup({deed:"安葬",immortalZhi:"6",mournerZhi:["2","0","0","0"]});
+/* 19) M：主祭与其他孝属分列，孝属逐人评分取均值，不被人数稀释 */
+setup({deed:"安葬",immortalZhi:"6",graveHostZhi:"2",mournerZhi:["0","0","0"]});
 var _gm=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
 chk(/主祭/.test(_gm.Mtxt) && /孝属/.test(_gm.Mtxt), "相主 M 主祭人与其他孝属分列计权");
+var _xm=_gm.mDetail.filter(function(m){ return m.who==="孝属"; })[0];
+chk(_xm && _xm.members && _xm.members.length===3, "孝属逐人入明细（3 人）");
+var _avg=Math.round(_xm.members.reduce(function(s,m){ return s+m.score; },0)/_xm.members.length);
+chk(_xm.score===_avg, "孝属分组分＝逐人评分均值");
 
 /* 20) 覆盖率：只填通书层＝权重占比，全填＝100% */
 setup({deed:"安葬"});
