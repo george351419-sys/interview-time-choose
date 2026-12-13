@@ -2876,6 +2876,17 @@ function _sitZhiList(){
   return [];
 }
 function _longScore(lw, rel){ return rel==="扶"?100:(rel==="泄"?45:(rel==="克"?15:60)); }
+/* 某五行相对月令的旺衰：同月令旺 1.2、月令生我相 1.1、我生月令休 0.95、月令克我囚 0.9、我克月令死 0.85，返回 [系数, 状态词]。
+   补龙/扶山两层共用：旺衰看「体」（龙家、山家）在当月的状态，不按课干支各自折算。 */
+function _monthQi(e, mwx){
+  if(!e || !mwx) return [1,"平"];
+  if(e===mwx) return [1.2,"旺"];
+  if(SHENG[mwx]===e) return [1.1,"相"];
+  if(SHENG[e]===mwx) return [0.95,"休"];
+  if(KE[mwx]===e) return [0.9,"囚"];
+  if(KE[e]===mwx) return [0.85,"死"];
+  return [1,"平"];
+}
 /* 迁坟不是单一事项：按阶段落到「启攒（旧墓）/破土（新墓）/安葬（新墓）」的口径，
    旧墓段用旧墓坐山、新墓段用新墓坐山；未选阶段时默认按安葬（与旧版兼容） */
 /* 取土/施工方位何时可用：动土/破土/迁坟恒有；立碑仅「换碑·修碑·改向」这类涉开挖的情形 */
@@ -2932,8 +2943,12 @@ function graveDayScore(dr){
     if(S.fenjin){ var _fi=gzIndex(S.fenjin); if(_fi>=0) RS.push({r:longRelWx(lw, nayinWx(_fi)), w:1, tag:"分金/透地纳音"}); }
     var acc=0,cnt=0,seq=[];
     RS.forEach(function(x){ if(!x.r) return; acc+=_longScore(lw,x.r)*x.w; cnt+=x.w; seq.push(x.tag+"·"+x.r); });
-    L = cnt ? Math.round(acc/cnt) : 60;
-    Ltxt = "来龙"+lw+"；"+seq.join("／")+" → 补龙 "+L+"（地支层与纳音层分开加权合成）";
+    /* 龙家月令旺衰：龙气衰旺全看月令，龙家旺相则课扶有力，休囚则补力减成；作用于整层补龙分 */
+    var mwxL = MONTH_WX[dr.monthZhi];
+    var _qL = _monthQi(lw, mwxL), kL=_qL[0], kLTxt=_qL[1];
+    var baseL = cnt ? acc/cnt : 60;
+    L = cnt ? Math.max(0, Math.min(100, Math.round(baseL*kL))) : 60;
+    Ltxt = "来龙"+lw+"（月令"+mwxL+"，龙家"+kLTxt+" ×"+kL+"）；"+seq.join("／")+" → 补龙 "+L+"（地支层与纳音层分开加权合成）";
   }
   /* S 扶山：古法以山为体、课为用——课山生克看「课对山」的作用，四柱（日干3·月支3·日支2·年干1·年支1）
      加权合成；月令旺衰按**山家**在当月的旺相休囚死折算（山旺相则课生有力，山休囚则扶持减成），
@@ -2942,26 +2957,7 @@ function graveDayScore(dr){
   var Sscore = null, Stxt = _noS ? (matter+"不参扶山（S 权重 0）") : "未填坐山，扶山未评估（权重已剔除）";
   if(sw && W.S>0){
     var mwx = MONTH_WX[dr.monthZhi];
-    /* 某五行相对月令的旺衰系数：同月令旺 1.2、月令生我相 1.1、我生月令休 0.95、月令克我囚 0.9、我克月令死 0.85 */
-    var _q = function(e){
-      if(!e) return 1;
-      if(e===mwx) return 1.2;
-      if(SHENG[mwx]===e) return 1.1;
-      if(SHENG[e]===mwx) return 0.95;
-      if(KE[mwx]===e) return 0.9;
-      if(KE[e]===mwx) return 0.85;
-      return 1;
-    };
-    var _qt = function(e){
-      if(!e) return "平";
-      if(e===mwx) return "旺";
-      if(SHENG[mwx]===e) return "相";
-      if(SHENG[e]===mwx) return "休";
-      if(KE[mwx]===e) return "囚";
-      if(KE[e]===mwx) return "死";
-      return "平";
-    };
-    var kM = _q(sw), kMTxt = _qt(sw);
+    var _qM = _monthQi(sw, mwx), kM=_qM[0], kMTxt=_qM[1];
     var ps = [
       [GAN_WX[GAN[dr.dayGan]], 3, "日干"],
       [mwx, 3, "月支"],
@@ -3965,7 +3961,7 @@ function calcBlock(r){
       if (g.W.L>0){
         out += '<div class="cf"><b>2）补龙 '+_disp(g.L)+' × '+g.W.L+'%</b></div>';
         out += line('得分：'+(g.Ltxt||'—'));
-        out += line('备注：扶（比和/支生龙）100、平（与龙无涉）60、泄（龙生支/龙克支）45、克（支克龙）15；分地支层（年支1·月支2·日支1）与纳音层（年柱0.5·月柱0.5·日柱1·分金/透地1）两层各自判扶/平/泄/克，再按权重合成，不把纳音与正五行等权平均。');
+        out += line('备注：扶（比和/支生龙）100、平（与龙无涉）60、泄（龙生支/龙克支）45、克（支克龙）15；分地支层（年支1·月支2·日支1）与纳音层（年柱0.5·月柱0.5·日柱1·分金/透地1）两层各自判扶/平/泄/克，再按权重合成，不把纳音与正五行等权平均。龙家月令旺衰按龙五行在当月的旺相休囚死折算（旺 1.2、相 1.1、休 0.95、囚 0.9、死 0.85），作用于整层补龙分：龙旺相则课扶有力，龙休囚则补力减成；古法墓月亦作旺月，本层暂按基础旺相休囚死处理。');
       }
       /* 3）扶山 */
       if (g.W.S>0){

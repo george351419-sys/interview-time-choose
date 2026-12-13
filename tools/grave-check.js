@@ -183,6 +183,7 @@ chk(_blk.gDetail.day.Gn>=0 && _blk.gDetail.day.Gn<=100, "归一 Gn 落在 0–10
 var _gd=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
 chk(/月令权2/.test(_gd.Ltxt), "补龙 L 月支按月令双权");
 chk(/年柱纳音/.test(_gd.Ltxt) && /月柱纳音/.test(_gd.Ltxt), "补龙 L 纳入年柱/月柱纳音（不再只取日柱纳音）");
+chk(/龙家(旺|相|休|囚|死)/.test(_gd.Ltxt), "补龙 L 旺衰按龙家在月令旺相休囚死折算");
 
 /* 18) S：四柱（年月日）同参；月令旺衰按山家（而非课干支）折算 */
 chk(/年干/.test(_gd.Stxt) && /年支/.test(_gd.Stxt), "扶山 S 纳入年干/年支（不再只算日干+月支+日支）");
