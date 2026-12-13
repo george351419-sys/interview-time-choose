@@ -1355,7 +1355,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     var _pen = Math.min(18, 2*((dr.hardCount||1)) + _softN);
     final = Math.max(25, Math.min(final, 45 - _pen));
   }
-  /* 阴宅日门槛用「本事项」的分档线：立碑/入殓线（53）低于统一的 58，用 58 会把
+  /* 阴宅日门槛用「本事项」的分档线：一般法立碑 51、入殓 50 低于统一 58，用 58 会把
      已达本事项中档的日子误压下去 */
   var tierLo = isGraveAny() ? (isGraveBlend() ? ((TIER_CAL_GRAVE_BLEND[graveTierKey()] || TIER_CAL_GENERAL.grave)[0]) : ((TIER_CAL_GRAVE_DEED[graveMatter()] || TIER_CAL_GENERAL.grave)[0])) : (isBridalAny() ? TIER_CAL_GENERAL.bridal[0] : null);
   if (gd && tierLo!=null && gd.total < tierLo){
@@ -1647,7 +1647,7 @@ var TIER_CAL_GENERAL = { house:[33,45], houseBlend:[30,42], houseMove:[35,45], h
    捡骨（启攒）{30,10,30,15}；修墓分修整/清扫两型——各自标线。 */
 var TIER_CAL_GRAVE_DEED = { "动土":[51,65], "破土":[55,68], "启攒":[55,68], "安葬":[55,68], "立碑":[51,63], "修墓·修整":[51,66], "修墓·清扫":[51,63], "入殓":[50,62] };
 /* 阴宅·综合择时法（日课 65% ＋ 时辰 35%，时辰内含奇门 20）：分布与一般法不同，另标一组线 */
-var TIER_CAL_GRAVE_BLEND = { "动土":[56,63], "破土":[57,64], "启攒":[56,64], "安葬":[59,65], "立碑":[59,65], "修墓·修整":[56,63], "修墓·清扫":[58,66], "入殓":[61,69] };   /* 2027-01~2028-12 正常日 p50/p85，日课 65%＋时辰 35%（时辰＝黄道20/时神10/日时10/山龙命40/奇门20），按固定代表性剖面标定 */
+var TIER_CAL_GRAVE_BLEND = { "动土":[56,63], "破土":[57,64], "启攒":[56,64], "安葬":[59,65], "立碑":[57,64], "修墓·修整":[56,63], "修墓·清扫":[58,66], "入殓":[61,69] };   /* 2027-01~2028-12 正常日 p50/p85，日课 65%＋时辰 35%（时辰＝黄道20/时神10/日时10/山龙命40/奇门20），按固定代表性剖面标定 */
 var T_HI = 68, T_MID = 51;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（阴宅最低为入殓 50、立碑 51，其余 ≥55），取 45 */
 var HARD_CAP = 45;

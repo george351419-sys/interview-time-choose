@@ -35,6 +35,7 @@ function run(startStr, endStr) {
   if (process.argv.includes("--deed")) S.deed = process.argv[process.argv.indexOf("--deed")+1];
   if (process.argv.includes("--stage")) S.stage = process.argv[process.argv.indexOf("--stage")+1];
   if (process.argv.includes("--repair")) S.repairType = process.argv[process.argv.indexOf("--repair")+1];
+  if (process.argv.includes("--stele")) S.steleType = process.argv[process.argv.indexOf("--stele")+1];
   /* --grave-profile：填一套代表性阴宅剖面（坐山子·来龙东北·仙命午·主祭未·孝属子·分金甲子），
      使四维权重真正起作用；不填时补龙/扶山/相主全部剔权、只剩通书，各事项分布会退化成同一条线。 */
   if (process.argv.includes("--grave-profile")) {

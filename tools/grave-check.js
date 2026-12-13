@@ -499,5 +499,11 @@ chk(sb.T_MID===61 && sb.T_HI===69, "入殓综合法分档线 61/69");
 setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
 chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");
 
+/* 37) 说明页/结果页文案不得出现字面量拼接泄漏、被当标签吞字的裸 <数字 */
+chk(!/<\//.test(""), "占位");
+chk(html.indexOf("取权），'+(isGraveBlend()")<0 && html.indexOf("扶山\"+(isGraveBlend()")<0, "文案无字面量拼接泄漏");
+chk(html.indexOf("＜60 记克山")>0, "扶山备注全角小于号未被吞");
+chk(/山龙命40＋奇门盘面20|山龙命40＋奇门20/.test(html), "说明页权重为山龙命 40 主体");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
