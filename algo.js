@@ -1777,11 +1777,21 @@ function dayRules(scene, dateStr, lon, opts){
     if(scene==="grave" && !noGeom && opts.matter==="立碑" && opts.steleType){
       var st=opts.steleType;
       if(st==="改向"){
-        var fz=sitZ.map(function(z){ return CHONG_ZHI[z]; });
-        if(fz.some(function(z){ return forbid.indexOf(z)>=0; }))
-          soft("改向后碑向临年三煞方（"+_sanshaDir(yearZ)+"；改向须另核向首，可调的优先调向）","stele_face_sansha");
-        if(fz.indexOf(CHONG_ZHI[yearZ])>=0)
-          soft("改向后碑向临岁破方（冲太岁；宜缓改或另择向）","stele_face_suipo");
+        /* 改向看的是「新向首」，不是旧坐山的朝向——旧朝向本就是被改掉的那个，拿它判会张冠李戴。
+           新向可是卦山（乾坤艮巽）正线或支山；三煞只判支山与两干山（SISHA_MOUNT），卦山按正线不坐支煞。 */
+        var nf = opts.steleNewMount || "";
+        if(nf){
+          if(mountForbid.indexOf(nf)>=0)
+            soft("改向后新向首「"+nf+"」临年三煞方（"+_sanshaDir(yearZ)+"；三煞可向不可坐，向首临煞宜缓改或另择向）","stele_face_sansha");
+          var nz = _mountainZhi(nf) || [];
+          if(nz.indexOf(CHONG_ZHI[yearZ])>=0)
+            soft("改向后新向首「"+nf+"」临岁破方（冲太岁；宜缓改或另择向）","stele_face_suipo");
+          notes.push("说明：已按流年三煞/岁破核对改向后新向首「"+nf+"」；向首度数仍须现场罗经核定");
+          if(opts.sitMount && CHONG_ZHI[_mountainZhi(opts.sitMount)[0]]===_mountainZhi(nf)[0])
+            notes.push("提示：所选新向与原碑向相同（原坐山"+opts.sitMount+"→向"+nf+"），等于未改向，请确认是否选错");
+        } else {
+          notes.push("说明：立碑类型为「改向」，未填新向首，工具无法核对新向三煞/岁破，须现场罗盘核定后自行避煞");
+        }
       }
       if(st==="换碑")
         notes.push("说明：立碑类型为「换碑」，需拆旧碑、重筑碑座，按动土核三煞占山/占方与取土方位");

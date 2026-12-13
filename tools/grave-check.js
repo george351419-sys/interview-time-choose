@@ -342,9 +342,15 @@ chk(/月柱纳音·火·扶/.test(_gN.Ltxt), "补龙月柱纳音参与判定（�
 
 /* 29) 立碑改向：向首临年三煞方要判到（2028 戊申年三煞在巳午未/南，子山向午） */
 setup({deed:"立碑",steleType:"改向",sitMount:"子"});
-var _drF=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向"});
-chk((_drF.bad||[]).some(function(x){return /碑向临年三煞方/.test(x);}), "立碑改向：向首临年三煞方命中");
-chk((_drF.items||[]).every(function(it){ return !/碑向/.test(it.label) || it.level==="B"; }), "改向向首只作重扣（B），不判全天不可用");
+var _drF=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向",steleNewMount:"午"});
+chk((_drF.bad||[]).some(function(x){return /新向首「午」临年三煞方/.test(x);}), "立碑改向：新向首临年三煞方命中（按新向，不按旧坐山朝向）");
+chk((_drF.items||[]).every(function(it){ return !/新向首/.test(it.label) || it.level==="B"; }), "改向向首只作重扣（B），不判全天不可用");
+/* 未填新向首：不给假结论，只提示须现场核向 */
+var _drF0=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向"});
+chk((_drF0.notes||[]).some(function(x){return /未填新向首/.test(x);}) && !(_drF0.bad||[]).some(function(x){return /新向首/.test(x);}), "改向未填新向首：不误判，仅提示现场核向");
+/* 旧朝向本身临煞、新向不临，不得误报 */
+var _drF2=sb.dayRules("grave","2028-06-01",120,{graveGeneral:true,matter:"立碑",persons:[],deed:"立碑",sitMount:"子",sitDir:"",steleType:"改向",steleNewMount:"艮"});
+chk(!(_drF2.bad||[]).some(function(x){return /新向首「艮」临年三煞方/.test(x);}), "改向新向为卦山（艮）不判三煞");
 
 /* 30) 取土方位不得跨事项残留：动土填过「东」，切到安葬后不再参与判定 */
 setup({deed:"动土",sitMount:"子",workDir:"东"});
