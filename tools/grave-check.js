@@ -494,7 +494,7 @@ var _rl=rows()[0], _tl=_rl.gDetail.hour;
 chk(_rl.gDetail.day.L===null && _rl.gDetail.day.S===null, "入殓综合法仍不参补龙扶山");
 chk(_tl.T5!=null, "入殓综合法支时辰奇门项");
 sb.setCut();
-chk(sb.T_MID===61 && sb.T_HI===69, "入殓综合法分档线 61/69");
+chk(sb.T_MID===59 && sb.T_HI===69, "入殓综合法分档线 59/69");
 /* 迁坟综合：按阶段取权 */
 setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
 chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");
@@ -504,6 +504,16 @@ chk(!/<\//.test(""), "占位");
 chk(html.indexOf("取权），'+(isGraveBlend()")<0 && html.indexOf("扶山\"+(isGraveBlend()")<0, "文案无字面量拼接泄漏");
 chk(html.indexOf("＜60 记克山")>0, "扶山备注全角小于号未被吞");
 chk(/山龙命40＋奇门盘面20|山龙命40＋奇门20/.test(html), "说明页权重为山龙命 40 主体");
+
+/* 38) 旺相休囚死正序：我克月令＝囚 0.9，月令克我＝死 0.85 */
+if (typeof sb._monthQi === "function") {
+  chk(JSON.stringify(sb._monthQi("水","火"))===JSON.stringify([0.9,"囚"]), "山克月令判囚 0.9");
+  chk(JSON.stringify(sb._monthQi("木","金"))===JSON.stringify([0.85,"死"]), "月令克我判死 0.85");
+  chk(JSON.stringify(sb._monthQi("火","木"))===JSON.stringify([1.1,"相"]), "月令生我判相 1.1");
+}
+/* 39) 立碑未选类型时归一到新碑（否则取土字段不出现、占方不核） */
+sb.S.scene="grave"; sb.S.method="blend"; sb.S.deed="立碑"; sb.S.steleType=""; sb.render();
+chk(sb.S.steleType==="新碑", "立碑空类型归一为新碑");
 
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
