@@ -25,7 +25,7 @@ function pct(sorted, p) { return sorted[Math.min(sorted.length-1, Math.floor(sor
 const SCENE = (process.argv.includes("--scene") ? process.argv[process.argv.indexOf("--scene")+1] : "house");
 function run(startStr, endStr) {
   const S = sandbox.S;
-  S.scene = SCENE; S.method = "general";
+  S.scene = SCENE; S.method = process.argv.includes("--method") ? process.argv[process.argv.indexOf("--method")+1] : "general";
   S.hostZhi = ""; S.familyZhi = []; S.childZhi = []; S.members = [{role:"spouse",zhi:"",date:"",time:""}];
   S.sitDir = ""; S.sitMount = ""; S.houseAct = process.argv.includes("--act") ? process.argv[process.argv.indexOf("--act")+1] : "入宅"; S.optXiu = false; S.optFolk = true;
   /* 嫁娶：不填新人信息（中性基线），大利月/不将/周堂照常生效 */
@@ -49,7 +49,9 @@ function run(startStr, endStr) {
 }
 
 const T0 = Date.now();
-const base = run("2026-12-01", "2031-12-31");
+const Y0 = process.argv.includes("--y0") ? process.argv[process.argv.indexOf("--y0")+1] : "2026-12-01";
+const Y1 = process.argv.includes("--y1") ? process.argv[process.argv.indexOf("--y1")+1] : "2031-12-31";
+const base = run(Y0, Y1);
 base.sort((a,b)=>a-b);
 console.log("scene", SCENE, "n", base.length, "用时", ((Date.now()-T0)/1000).toFixed(0)+"s");
 console.log("p10", pct(base,0.10), "p25", pct(base,0.25), "p50", pct(base,0.50),
@@ -62,7 +64,7 @@ console.log("建议分档线 [中档, 高优先] =", [Math.round(pct(base,0.50))
 
 if (SCENE === "grave") {
   const okArr = [];
-  const d2 = new Date("2026-12-01" + "T00:00:00Z"), e2 = new Date("2031-12-31" + "T00:00:00Z");
+  const d2 = new Date(Y0 + "T00:00:00Z"), e2 = new Date(Y1 + "T00:00:00Z");
   while (d2 <= e2) {
     const ds = d2.toISOString().slice(0,10);
     sandbox._dayCache = {};

@@ -472,5 +472,31 @@ setup({deed:"安葬",sitMount:"子",fenjin:"甲子",longDir:"东北"});
 var _gfj=rows()[0].gDetail.day;
 chk((_gfj.Litems||[]).some(function(x){ return /分金/.test(x.tag); }), "合法分金参与补龙纳音层");
 
+/* 36) 阴宅·综合择时法：日课 65%＋时辰 35%，时辰含奇门 45 */
+setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"2",mournerZhi:["0"],fenjin:"甲子"});
+chk(sb.isGraveBlend()===true, "综合法被识别为阴宅综合");
+var _rb=rows()[0], _tb=_rb.gDetail.hour;
+chk(_rb.gDetail!=null && _rb.gDetail.day!=null, "综合法仍出日课四维");
+chk(_tb.T5!=null && _tb.T5>=0 && _tb.T5<=45, "时辰含奇门因子 0–45");
+chk(Math.abs((_tb.T1b+_tb.bT2+_tb.bT3+_tb.bT4+_tb.T5)-_tb.St)<0.2, "时辰五分项合计＝时辰分");
+chk(Math.abs((0.65*_rb.gDetail.day.total+0.35*_tb.St)-_tb.raw)<0.15, "日/时按 65/35 合成");
+sb.setCut();
+chk(sb.T_MID===55 && sb.T_HI===65, "安葬综合法分档线 55/65");
+/* 一般法不受影响：无奇门因子、仍按事项 H 权重 */
+setup({deed:"安葬",method:"general",sitMount:"子",longDir:"东北",immortalZhi:"6"});
+var _rg=rows()[0], _tg=_rg.gDetail.hour;
+chk(_tg.T5==null && _tg.bT2==null, "一般法不引入奇门因子");
+chk(Math.abs(_rg.gDetail.hour.hourW-0.15)<1e-9, "一般法安葬时辰权重仍 15%");
+/* 入殓综合：不参山/龙，时辰仍可算 */
+setup({deed:"入殓",method:"blend"});
+var _rl=rows()[0], _tl=_rl.gDetail.hour;
+chk(_rl.gDetail.day.L===null && _rl.gDetail.day.S===null, "入殓综合法仍不参补龙扶山");
+chk(_tl.T5!=null, "入殓综合法支时辰奇门项");
+sb.setCut();
+chk(sb.T_MID===52 && sb.T_HI===60, "入殓综合法分档线 52/60");
+/* 迁坟综合：按阶段取权 */
+setup({deed:"迁坟",stage:"启攒",method:"blend",sitMount:"子",longDir:"东北"});
+chk(rows()[0].gDetail.day.W.G===30, "迁坟·启攒综合法沿用启攒权重");
+
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
