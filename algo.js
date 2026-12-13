@@ -1411,7 +1411,7 @@ var RUINIAN_TIME = {
 };
 /* 阴宅事项宜忌条目（规则派生的静态参考，非逐日通书；宜/忌汇总已编码规则） */
 var GRAVE_GUIDE = {
-  "动土": { yi:"宜鸣吠对日、天德月德、黄道吉时；先避太岁三煞方，再择日", ji:"忌月破岁破、坐山犯三煞、重丧三丧；午后夜间不宜动土" },
+  "动土": { yi:"宜鸣吠对日、天德月德、成日开日；先避太岁三煞方，再择日", ji:"忌月破岁破、月建土府、土符地囊、坐山犯三煞、日辰冲坐山；不动棺，重丧三丧与冲仙命只作慎忌" },
   "破土": { yi:"宜鸣吠对日、天德月德、黄道吉时；避重丧三丧复日重日、日时相冲", ji:"忌月破岁破、三煞八煞劫煞，午后夜间不宜动土" },
   "安葬": { yi:"宜鸣吠日、天德月德、贵人/日禄/帝旺时；避冲仙命", ji:"忌重丧三丧复日、三煞八煞、日时相冲，夜间不宜下葬" },
   "迁坟": { yi:"宜鸣吠对日、三合六合时；避冲仙命", ji:"忌重日重丧、三煞，夜间不宜迁坟" },
@@ -1598,8 +1598,9 @@ function dayRules(scene, dateStr, lon, opts){
   /* 阴宅：日冲仙命（亡者生年）单列。
      修墓不动棺（培土/砌筑/清扫），只扰坟不迁骨，日冲仙命降为重扣软忌，不判全天不可用。 */
   if(scene==="grave" && opts.immortal!=null && !isNaN(opts.immortal) && CHONG_ZHI[dayZ]===opts.immortal){
-    if(opts.graveGeneral && opts.matter==="修墓")
-      soft("日冲仙命（亡者属"+ZHI[opts.immortal]+"；修墓不动棺，作慎忌）","chong_imm_xiu");
+    /* 不动棺的两项（修墓、动土）：只扰坟不迁骨，日冲仙命降为重扣软忌 */
+    var _noGuan = opts.graveGeneral && (opts.matter==="修墓" || opts.matter==="动土");
+    if(_noGuan) soft("日冲仙命（亡者属"+ZHI[opts.immortal]+"；"+opts.matter+"不动棺，作慎忌）","chong_imm_xiu");
     else hard("日冲仙命（亡者属"+ZHI[opts.immortal]+"）");
   }
 
@@ -1634,13 +1635,13 @@ function dayRules(scene, dateStr, lon, opts){
     if(scene==="grave"){
       var zs=ZHONGSANG_GAN[effMonth]||[];
       /* 修墓不办丧（不动棺、不出殡）：重丧/三丧属葬事专忌，此处降为软忌提示 */
-      var _xiuMu = (opts.graveGeneral && opts.matter==="修墓");
+      var _xiuMu = (opts.graveGeneral && (opts.matter==="修墓" || opts.matter==="动土"));
       if(zs.indexOf(dayGan)>=0){
-        if(_xiuMu) soft("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日；修墓不办丧，作提示）","zhongsang");
+        if(_xiuMu) soft("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日；"+opts.matter+"不办丧，作提示）","zhongsang");
         else hard("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日）");
       }
       if(dayZ===SANSANG_ZHI[effMonth]){
-        if(_xiuMu) soft("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日；修墓不办丧，作提示）","sansang");
+        if(_xiuMu) soft("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日；"+opts.matter+"不办丧，作提示）","sansang");
         else hard("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日）");
       }
       if(dayGan===FURI_GAN[effMonth]) soft("复日（凶事所忌，红喜可用）");

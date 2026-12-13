@@ -84,7 +84,7 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===55 && sb.T_HI===68, "阴宅一般法分档 55/68（默认安葬）");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[55,68],破土:[55,68],启攒:[55,68],安葬:[55,68],立碑:[51,63],入殓:[50,62]};
+var _tiers={动土:[51,65],破土:[55,68],启攒:[55,68],安葬:[55,68],立碑:[51,63],入殓:[50,62]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -402,6 +402,34 @@ var _hz2=sb.graveHourScore({}, {zhi:0});
 setup({deed:"安葬",immortalZhi:"6"});
 var _hz3=sb.graveHourScore({}, {zhi:0});
 chk(_hz3 && _hz3.hard===true, "安葬：时支冲仙命仍判该辰不可用");
+
+/* 33) 动土 vs 破土：不动棺的土工 vs 开穴 */
+chk(sb.GRAVE_MATTER_W["动土"].G===30 && sb.GRAVE_MATTER_W["动土"].L===10 && sb.GRAVE_MATTER_W["动土"].M===10 && sb.GRAVE_MATTER_W["动土"].H===20,
+  "动土权重 30/10/30/10/20（仙命降权、日时提权）");
+chk(sb.GRAVE_MATTER_W["破土"].G===25 && sb.GRAVE_MATTER_W["破土"].L===20 && sb.GRAVE_MATTER_W["破土"].M===15,
+  "破土维持开穴口径 25/20/25/15");
+/* 重丧三丧：动土只作软忌，破土仍硬忌 */
+var _deco=null;
+for(var _k=1;_k<=60&&!_deco;_k++){
+  var _dd=new Date(Date.UTC(2027,0,1+_k));
+  var _dss=_dd.toISOString().slice(0,10);
+  var _o={graveGeneral:true,persons:[],sitMount:"子",immortal:""};
+  var _rA=sb.dayRules("grave",_dss,120,Object.assign({},_o,{matter:"破土",deed:"破土"}));
+  if((_rA.items||[]).some(function(x){return /重丧|三丧/.test(x.label)&&x.level==="A";})) _deco=_dss;
+}
+chk(!!_deco, "破土：重丧/三丧判硬忌");
+if(_deco){
+  var _rD=sb.dayRules("grave",_deco,120,{graveGeneral:true,persons:[],sitMount:"子",immortal:"",matter:"动土",deed:"动土"});
+  chk(!(_rD.items||[]).some(function(x){return /重丧|三丧/.test(x.label)&&x.level==="A";}), "动土：重丧/三丧不作硬忌");
+  chk((_rD.items||[]).some(function(x){return /重丧|三丧/.test(x.label)&&x.level==="B";}), "动土：重丧/三丧以软忌条目出现");
+}
+/* 日冲仙命：动土软忌 */
+setup({deed:"动土",immortalZhi:"6"});
+var _rd=sb.dayRules("grave",_chongImmDay,120,{graveGeneral:true,matter:"动土",repairType:"",persons:[],deed:"动土",immortal:6});
+chk(!(_rd.items||[]).some(function(x){return x.level==="A" && /日冲仙命/.test(x.label);}), "动土：日冲仙命降为软忌");
+/* 时辰：动土时支冲仙命不废格 */
+var _hD=sb.graveHourScore({}, {zhi:0});
+chk(_hD && _hD.hard!==true, "动土：时支冲仙命不判该辰不可用");
 
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
