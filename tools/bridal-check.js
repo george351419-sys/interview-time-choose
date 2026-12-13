@@ -191,11 +191,11 @@ chk(/wengu.{0,6}none/.test(dump), "记录留存含翁姑状态");
   chk((VIEW.innerHTML.match(/id="f-tz"/g)||[]).length===1, "入宅页时区未被移除且不重复");
 }
 
-/* 9) 分档线：一般法 31/45，奇门 60/77 */
+/* 9) 分档线：一般法 31/45，奇门 45/65 */
 S.scene="bridal"; S.method="general"; sb.setCut();
 chk(sb.T_MID===31&&sb.T_HI===45, "嫁娶一般法分档 31/45");
 S.method="qimen"; sb.setCut();
-chk(sb.T_MID===60&&sb.T_HI===77, "嫁娶奇门分档 60/77");
+chk(sb.T_MID===45&&sb.T_HI===65, "嫁娶奇门分档 45/65");
 
 
 /* 10) 自刑：辰午酉亥同支不再按「同支吉」计 */

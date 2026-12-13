@@ -82,9 +82,9 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 
 /* 8) 分档与封顶：grave 一般法按「事项」各自标定正常日 p50/p85，封顶 45 低于所有中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
-chk(sb.T_MID===55 && sb.T_HI===68, "阴宅一般法分档 55/68（默认安葬）");
+chk(sb.T_MID===61 && sb.T_HI===66, "阴宅一般法分档 61/66（默认安葬）");
 chk(sb.HARD_CAP<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[51,65],破土:[55,68],启攒:[55,68],安葬:[55,68],立碑:[51,63],入殓:[50,62]};
+var _tiers={动土:[52,61],破土:[58,64],启攒:[56,64],安葬:[61,66],立碑:[58,64],入殓:[59,68]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -94,8 +94,8 @@ S.deed="安葬"; sb.setCut();
 
 /* 8b) 迁坟按阶段取分档线（不沿用统一兜底线） */
 S.deed="迁坟";
-S.stage="启攒"; sb.setCut(); chk(sb.T_MID===55 && sb.T_HI===68, "迁坟·启攒阶段分档 55/68");
-S.stage="安葬"; sb.setCut(); chk(sb.T_MID===55 && sb.T_HI===68, "迁坟·安葬阶段分档 55/68");
+S.stage="启攒"; sb.setCut(); chk(sb.T_MID===56 && sb.T_HI===64, "迁坟·启攒阶段分档 56/64");
+S.stage="安葬"; sb.setCut(); chk(sb.T_MID===61 && sb.T_HI===66, "迁坟·安葬阶段分档 61/66");
 S.stage="安葬"; S.deed="安葬"; sb.setCut();
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */
@@ -525,6 +525,16 @@ setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:
   var _rows=rows(); var _txt=_rows.map(function(r){ return sb.deepBlock(r); }).join("");
   chk(_txt.indexOf("undefined")<0 && _txt.indexOf("NaN")<0, "综合法深读区块无 undefined/NaN");
   chk(_txt.indexOf("奇门盘面")>=0 && _txt.indexOf("/40")>=0, "综合法时辰按 /20、/10、/40 折算显示");
+})();
+
+/* 42) 分档线健康度：所有阴宅事项的中档线必须高于硬忌封顶，且 p85 高于 p50 */
+(function(){
+  var _bad=[];
+  [sb.TIER_CAL_GRAVE_DEED, sb.TIER_CAL_GRAVE_BLEND].forEach(function(tb,i){
+    Object.keys(tb).forEach(function(k){ var v=tb[k]; if(!(v[0]>sb.HARD_CAP)) _bad.push((i?"blend":"general")+":"+k+" 中档未高于45"); if(!(v[1]>v[0])) _bad.push((i?"blend":"general")+":"+k+" 高低线倒挂"); });
+  });
+  if(!(sb.TIER_CAL_SCENE.grave[0]>sb.HARD_CAP)) _bad.push("奇门grave 中档未高于45");
+  chk(_bad.length===0, "阴宅分档线均高于硬忌封顶且不倒挂"+(_bad.length?("："+_bad.join("；")):""));
 })();
 
 console.log(bad? ("bad "+bad) : "bad 0");
