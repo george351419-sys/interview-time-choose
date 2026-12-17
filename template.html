@@ -2988,7 +2988,7 @@ function vInput(){
       '<div class="field"><label class="field-lbl">仙命（亡者生年生肖，日课忌冲克）</label><select class="input" id="f-immortal">'+zhiOpts(S.immortalZhi)+'</select></div>'+
       '<div class="field"><label class="field-lbl">主祭人（孝子/主要执行人，生肖；日子冲到此生肖则避）</label><select class="input" id="f-grave-host">'+zhiOpts(S.graveHostZhi)+'</select></div>'+
       '<div class="field"><label class="field-lbl">其他孝属（家属/晚辈，可多选；逐人评分后取均值）</label><div class="chips">'+zodiacChips(S.mournerZhi,"zm")+'</div></div>'+
-      '<div class="field"><label class="field-lbl">本事项宜忌参考（规则派生，非逐日通书）</label><div class="guide-box"><div class="guide-yi">宜：'+guide.yi+'</div><div class="guide-ji">忌：'+guide.ji+'</div></div></div>'+
+      '<div class="field"><label class="field-lbl">本事项宜忌参考（文献摘要，非逐条计分；实际计分以结果页逐条明细为准）</label><div class="guide-box"><div class="guide-yi">宜：'+guide.yi+'</div><div class="guide-ji">忌：'+guide.ji+'</div></div></div>'+
       (S.deed==="入殓"
         ? '<div class="field"><label class="field-lbl">墓地方位（本事项不参）</label><p class="hint">入殓属丧仪，不涉墓地坐向与来龙，坐向／来龙／分金不参与计算（补龙、扶山权重为 0），故此处不设输入；切到安葬、动土、立碑等事项后会自动出现。</p></div>'
         : ('<div class="field"><label class="field-lbl">来龙方位（可选，按现场罗经格定入首龙所在方位；程序自动转五行，判扶龙/泄龙/克龙）'+(S.deed==="迁坟"?"——按当前阶段填：启攒填旧墓入首，破土/安葬填新穴入首，换阶段请重填":"")+'</label><select class="input" id="f-longdir"><option value="" '+(S.longDir===""?"selected":"")+'>不填（不做补龙扶泄）</option>'+DIRS.map(function(x){ var wx=dirWx(x); return '<option value="'+x+'"'+(S.longDir===x?" selected":"")+'>'+x+'（'+wx+'）</option>'; }).join("")+'</select></div>'+
@@ -3038,7 +3038,7 @@ function vInput(){
       <p class="hint">婚礼/办事地时区。真太阳时＝当地标准时＋（当地经度−时区基准经线）×4 分钟＋均时差。择日以真太阳时定四柱，所以这里影响两处：①每个时辰旁标注的钟表时间；②双方生辰（尤其 23 点前后出生）换算出的时柱/日柱。在海外（如日本 UTC+9）请切到当地时区并把城市选对，否则钟表时间与生辰时柱会差一小时。</p></div>
     ${isGraveGeneral() ? `
     <div class="field"><label class="field-lbl">日课 / 时辰合成比例</label>
-      <p class="hint">阴宅一般法由「所用事项」决定固定比例（破土·安葬·迁坟·立碑 85/15、动土 80/20、修墓·清扫 70/30，入殓 75/25）；综合法固定 65/35（日课/时辰），不提供手动调节；要改比例请在事项或算法里切换。</p></div>` : `
+      <p class="hint">阴宅一般法由「所用事项」决定固定比例（破土·启攒·安葬·迁坟·立碑·修墓·修整 85/15，动土 80/20，修墓·清扫 70/30，入殓 75/25）；综合法固定 65/35（日课/时辰），不提供手动调节；要改比例请在事项或算法里切换。</p></div>` : `
     <div class="field"><label class="field-lbl">日课 / 时辰合成比例</label>
       <div class="seg">${[[65,35,"传统 65/35"],[70,30,"重日课 70/30"],[60,40,"重时辰 60/40"]].map(function(w){ return '<div class="seg-item '+((S.dayW===w[0])?"on":"")+'" data-wh="'+w[0]+'">'+w[2]+'</div>'; }).join("")}</div>
       <p class="hint">仅切换合成权重，不改各维满分；比重只影响「日课好、时辰一般」这类分歧场景，可用于检验结论是否稳健。</p></div>`}`;
