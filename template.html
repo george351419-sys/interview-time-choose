@@ -1383,7 +1383,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
     var _pen = Math.min(18, 2*((dr.hardCount||1)) + _softN);
     final = Math.max(25, Math.min(final, _cap - _pen));
   }
-  /* 阴宅日门槛用「本事项」的分档线：立碑·新碑 57、立碑·修碑 59、入殓 56、修墓·清扫 50 都低于统一兜底 61，
+  /* 阴宅日门槛用「本事项」的分档线：立碑·新碑 57、立碑·修碑 59、入殓 58、修墓·清扫 52 都低于统一兜底 61，
      用兜底线会把已达本事项中档的日子误压下去；综合法另有自己的线，嫁娶综合法也走综合线 */
   var tierLo = isGraveAny() ? (isGraveBlend() ? ((TIER_CAL_GRAVE_BLEND[graveTierKey()] || TIER_CAL_GENERAL.grave)[0]) : ((TIER_CAL_GRAVE_DEED[graveTierKey()] || TIER_CAL_GENERAL.grave)[0])) : (isBridalAny() ? (isBridalBlend() ? TIER_CAL_GENERAL.bridalBlend[0] : TIER_CAL_GENERAL.bridal[0]) : null);
   if (gd && tierLo!=null && gd.total < tierLo){
