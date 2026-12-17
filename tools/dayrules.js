@@ -38,20 +38,43 @@ chk(rc.bad.indexOf("新人年支六冲")<0, "子午六冲不列硬忌");
 
 // 周堂起例：大月自「夫」起初一顺行；小月自「妇」起初一逆行
 if (A.zhoutangIndex && A.lunarFromDate) {
-  let big1 = null, small1 = null;
+  let big1 = null, small1 = null, bigDate = null, smallDate = null;
   let t0 = Date.UTC(2026,0,1);
-  for (let i = 0; i < 365; i++) {
+  for (let i = 0; i < 400; i++) {
     let dt = new Date(t0 + i*86400000);
     let y = dt.getUTCFullYear(), mo = dt.getUTCMonth()+1, dd = dt.getUTCDate();
     let l = A.lunarFromDate(y, mo, dd);
     if (!l || l.day !== 1) continue;
     let len = A.lunarMonthDays(y, mo, dd);
     let idx = A.zhoutangIndex(y, mo, dd);
-    if (len === 30 && big1 === null) big1 = idx;
-    if (len === 29 && small1 === null) small1 = idx;
+    if (len === 30 && big1 === null) { big1 = idx; bigDate = [y,mo,dd]; }
+    if (len === 29 && small1 === null) { small1 = idx; smallDate = [y,mo,dd]; }
   }
-  chk(big1 === 0, "周堂大月（30日）初一值夫，顺行起例");
-  chk(small1 === 1, "周堂小月（29日）初一值妇，逆行起例");
+  chk(big1 === 0 && A.ZHOUTANG[big1] === "夫", "周堂大月（30日）初一值夫，顺行起例");
+  chk(small1 === 6 && A.ZHOUTANG[small1] === "妇", "周堂小月（29日）初一值妇，逆行起例");
+  /* 完整八日循环：大月 夫姑堂翁第灶妇厨；小月 妇灶第翁堂姑夫厨（协纪卷三十五） */
+  const BIG_SEQ = ["夫","姑","堂","翁","第","灶","妇","厨"], SMALL_SEQ = ["妇","灶","第","翁","堂","姑","夫","厨"];
+  function seqOf(start, n){
+    const [y,m,d] = start; const out = [];
+    const base = Date.UTC(y,m-1,d);
+    for (let i=0;i<n;i++){
+      const dt = new Date(base + i*86400000), yy=dt.getUTCFullYear(), mm=dt.getUTCMonth()+1, dd=dt.getUTCDate();
+      const nl = A.lunarFromDate(yy,mm,dd);
+      out.push({ day: nl.day, name: A.ZHOUTANG[A.zhoutangIndex(yy,mm,dd)] });
+    }
+    return out;
+  }
+  let bs = seqOf(bigDate, 8), ss = seqOf(smallDate, 8);
+  chk(bs.every(function(x,i){ return x.day===i+1 && x.name===BIG_SEQ[i]; }), "周堂大月完整八日序：夫姑堂翁第灶妇厨");
+  chk(ss.every(function(x,i){ return x.day===i+1 && x.name===SMALL_SEQ[i]; }), "周堂小月完整八日序：妇灶第翁堂姑夫厨");
+  /* 初八顺逆同值（厨），十六、二十四同理 */
+  let d8 = seqOf(bigDate, 24), s8 = seqOf(smallDate, 24);
+  chk([7,15,23].every(function(i){ return d8[i].name===s8[i].name && d8[i].name==="厨"; }), "周堂初八/十六/二十四顺逆同值（厨）");
+  /* 月末：第 29/30 日接回循环 */
+  const BL = A.lunarMonthDays(bigDate[0],bigDate[1],bigDate[2]), SL = A.lunarMonthDays(smallDate[0],smallDate[1],smallDate[2]);
+  let bLast = seqOf(bigDate, BL), sLast = seqOf(smallDate, SL);
+  chk(bLast[BL-1].name === BIG_SEQ[(BL-1)%8], "周堂大月最后一日落在循环对应位（" + bLast[BL-1].name + "）");
+  chk(sLast[SL-1].name === SMALL_SEQ[(SL-1)%8], "周堂小月最后一日落在循环对应位（" + sLast[SL-1].name + "）");
 }
 
 // 三煞：寅午戌年（2026 丙午年，午）煞北；坐北应犯

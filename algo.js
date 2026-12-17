@@ -1230,7 +1230,7 @@ var JIAN_STAR = ["建","除","满","平","定","执","破","危","成","收","�
 var JIAN_JI = { "除":1,"危":1,"定":1,"执":1,"成":1,"开":1 };
 var JIAN_BAD = { "破":1,"闭":1 };
 /* 嫁娶专用：周堂八位、八专、四忌四穷 */
-var ZHOUTANG = ["夫","妇","翁","姑","堂","厨","灶","第"];
+var ZHOUTANG = ["夫","姑","堂","翁","第","灶","妇","厨"];   /* 《协纪辨方书》卷三十五：乾翁坎第艮灶震妇巽厨离夫坤姑兑堂；大月自夫顺数、小月自妇逆数 */
 var BAZHUAN = ["甲寅","乙卯","丁未","己未","庚申","辛酉","戊戌","癸丑"];
 var YUEYAN_Z = {2:10,3:9,4:8,5:7,6:6,7:5,8:4,9:3,10:2,11:1,0:0,1:11};   /* 月厌：正月起戌逆行 */
 var SIJI_GAN = [0,2,6,8];      /* 春甲子、夏丙子、秋庚子、冬壬子（寅卯辰/巳午未/申酉戌/亥子丑） */
@@ -1265,8 +1265,8 @@ function zhoutangIndex(y,m,d){
   var len=lunarMonthDays(y,m,d);
   var big=(len===30);
   var k=(l.day-1)%8;
-  /* 协纪卷三十五：大月自「夫」起初一顺行；小月自「妇」起初一逆行（逆序 妇→夫→第→灶→厨→堂→姑→翁） */
-  var idx = big ? k : ((1 - k + 8)%8);
+  /* 协纪卷三十五：大月自「夫」起初一顺行（夫姑堂翁第灶妇厨）；小月自「妇」起初一逆行（妇灶第翁堂姑夫厨） */
+  var idx = big ? k : ((6 - k + 8)%8);
   return idx;
 }
 function jianStar(monthZhi, dayZhi){ var k=((dayZhi-monthZhi)%12+12)%12; return { name:JIAN_STAR[k], idx:k, ji:!!JIAN_JI[JIAN_STAR[k]], bad:!!JIAN_BAD[JIAN_STAR[k]] }; }
@@ -1574,9 +1574,11 @@ function dayRules(scene, dateStr, lon, opts){
     for(var i=0;i<items.length;i++) if(items[i].id===id) return;   /* 同 ID 去重 */
     items.push({id:id,label:label,level:level,delta:delta});
   }
-  function hard(label,id){ bad.push(label); blocked=true; hardCount++; adj-=14; notes.push("忌："+label); addItem(id||label,label,"A",-14); }
-  function soft(label,id){ bad.push(label); adj-=6; notes.push("慎："+label); addItem(id||label,label,"B",-6); }
-  function good_(label,id){ good.push(label); adj+=6; notes.push("吉："+label); addItem(id||label,label,"G",6); }
+  /* 同 ID 已计过则不再重复扣/加：按「规则族 ID」去重，保证 hardCount、adj、bad 与 items 一致 */
+  function _hasItem(id){ for(var i=0;i<items.length;i++) if(items[i].id===id) return true; return false; }
+  function hard(label,id){ id=id||label; if(_hasItem(id)) return; bad.push(label); blocked=true; hardCount++; adj-=14; notes.push("忌："+label); addItem(id,label,"A",-14); }
+  function soft(label,id){ id=id||label; if(_hasItem(id)) return; bad.push(label); adj-=6; notes.push("慎："+label); addItem(id,label,"B",-6); }
+  function good_(label,id){ id=id||label; if(_hasItem(id)) return; good.push(label); adj+=6; notes.push("吉："+label); addItem(id,label,"G",6); }
   /* 嫁娶一般法：三娘煞/十恶大败/红沙/杨公忌属民俗或「百事」泛忌，协纪并不作嫁娶硬性不可用，
      故降为提示（B 级软忌）；硬忌只留月破、岁破、四离四绝。
      周堂依《协纪辨方书》卷三十五按语「遇翁姑夫妇则凶，殊为非理……第勿拘忌可耳」，
@@ -1636,7 +1638,8 @@ function dayRules(scene, dateStr, lon, opts){
       var zs=ZHONGSANG_GAN[effMonth]||[];
       /* 修墓不办丧（不动棺、不出殡）：重丧/三丧属葬事专忌，此处降为软忌提示 */
       var _xiuMu = (opts.graveGeneral && (opts.matter==="修墓" || opts.matter==="动土"));
-      if(zs.indexOf(dayGan)>=0){
+      var _zsHit = zs.indexOf(dayGan)>=0;
+      if(_zsHit){
         if(_xiuMu) soft("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日；"+opts.matter+"不办丧，作提示）","zhongsang");
         else hard("重丧日（农历"+effMonth+"月忌"+GAN[dayGan]+"日）");
       }
@@ -1644,7 +1647,15 @@ function dayRules(scene, dateStr, lon, opts){
         if(_xiuMu) soft("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日；"+opts.matter+"不办丧，作提示）","sansang");
         else hard("三丧日（季节忌"+ZHI[SANSANG_ZHI[effMonth]]+"日）");
       }
-      if(dayGan===FURI_GAN[effMonth]) soft("复日（凶事所忌，红喜可用）");
+      if(dayGan===FURI_GAN[effMonth]){
+        if(_zsHit){
+          /* 同源惩罚去重：复日单干表被重丧双干表完全包含，同日既中重丧又中复日时，
+             原始命中保留展示，但不再额外扣软忌（规则独立保留、同源惩罚去重、原始命中全部展示） */
+          addItem("furi","复日（与重丧同日，同源不重复扣分）","B",0);
+          for(var _fi2=0;_fi2<items.length;_fi2++){ if(items[_fi2].id==="furi") items[_fi2].ref=true; }
+          notes.push("慎：复日（与重丧同日，原始命中保留，同源不重复扣分）");
+        } else soft("复日（凶事所忌，红喜可用）");
+      }
       if(CHONGRI_ZHI.indexOf(dayZ)>=0) soft("重日（巳/亥日，主重复，葬仪宜避）");
     }
   }

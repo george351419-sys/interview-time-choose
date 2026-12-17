@@ -74,8 +74,8 @@ chk(!doublePenalty, "嫁娶一般法平/收/闭不在 F 维重复扣分");
     if(len===30&&big===null) big=idx;
     if(len===29&&small===null) small=idx;
   }
-  chk(big===0, "周堂大月初一值夫（顺行）");
-  chk(small===1, "周堂小月初一值妇（逆行）");
+  chk(big===0 && sb.ZHOUTANG[big]==="夫", "周堂大月初一值夫（顺行）");
+  chk(small===6 && sb.ZHOUTANG[small]==="妇", "周堂小月初一值妇（逆行）");
 }
 
 /* 5b) 周堂默认协纪口径：值夫/妇不设硬忌；严格周堂开关下才列为硬忌 */
@@ -102,7 +102,7 @@ chk(!doublePenalty, "嫁娶一般法平/收/闭不在 F 维重复扣分");
 
 /* 5c) 翁姑四态：值翁/姑按对应在世与否回避，一方已不在则该位不忌 */
 {
-  const NAMES=["夫","妇","翁","姑","堂","厨","灶","第"];
+  const NAMES=["夫","姑","堂","翁","第","灶","妇","厨"];
   function findDay(name){
     for(let i=1;i<=28;i++){
       const t="2027-07-"+String(i).padStart(2,"0");
@@ -193,7 +193,7 @@ chk(/wengu.{0,6}none/.test(dump), "记录留存含翁姑状态");
 
 /* 9) 分档线：一般法 31/49，奇门 57/76（五年正常日 p50/p85） */
 S.scene="bridal"; S.method="general"; sb.setCut();
-chk(sb.T_MID===31&&sb.T_HI===49, "嫁娶一般法分档 31/49");
+chk(sb.T_MID===30&&sb.T_HI===49, "嫁娶一般法分档 30/49");
 S.method="qimen"; sb.setCut();
 chk(sb.T_MID===57&&sb.T_HI===76, "嫁娶奇门分档 57/76");
 
@@ -217,7 +217,7 @@ chk(_p1 && Array.isArray(_p1.tiaoWX), "调候用神为五行数组");
 
 /* 12) 日期门槛只作用于嫁娶一般法，不改入宅口径 */
 S.scene="house"; S.method="general";
-var _gd={total:30};
+var _gd={total:29};
 var _h=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:1,h:2},["",true],false,false,null);
 chk(_h.final>45, "入宅不受嫁娶日期门槛压制");
 S.scene="bridal";

@@ -86,9 +86,9 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 S.scene="grave"; S.method="general"; sb.setCut();
 chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
 chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[51,61],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[58,64],入殓:[59,69]};
+var _tiers={动土:[53,62],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[58,69]};
 /* 立碑按类型分线：新碑/换碑与修碑/改向资格判定不同，各取各的线 */
-var _stele={新碑:[58,64],换碑:[58,64],修碑:[60,66],改向:[60,66]};
+var _stele={新碑:[57,64],换碑:[57,64],修碑:[59,66],改向:[59,66]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -601,6 +601,30 @@ setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:
   eq(["满日","闭日"],5,"建除");
   eq(["平日","收日"],4,"建除");
   chk(_bad.length===0, "通书软忌分级同档同权"+(_bad.length?("："+_bad.slice(0,4).join("；")):""));
+})();
+
+/* 46) 重丧/复日同源去重：同日双中时复日保留命中展示但不重复扣分；hardCount 与唯一 A 级条目一致 */
+(function(){
+  var _hit=null;
+  for(var i=0;i<400&&!_hit;i++){
+    var dt=new Date(Date.UTC(2027,0,1)+i*86400000), ds=dt.toISOString().slice(0,10);
+    setup({deed:"安葬",immortalZhi:"6"});
+    var dr=sb.sceneRuleDay(ds,120);
+    if(dr.items.some(function(x){return /^重丧日/.test(x.label);}) && dr.items.some(function(x){return x.id==="furi";})) _hit={ds:ds,dr:dr};
+  }
+  chk(!!_hit, "抽样到重丧与复日同日");
+  if(_hit){
+    var fu=_hit.dr.items.filter(function(x){return x.id==="furi";})[0];
+    chk(fu && fu.ref===true && fu.delta===0, "重丧复日同日：复日条目标记为参考、不再扣分");
+    var dsum=_hit.dr.items.reduce(function(a,x){return a+(x.delta||0);},0);
+    chk(_hit.dr.adj===Math.max(-30,Math.min(18,dsum)) && fu.delta===0, "重丧复日同日：adj 只含重丧一次扣分（复日 delta 0）");
+    setup({deed:"安葬",immortalZhi:"6"}); sb._dayCache={};
+    var g=sb.evalDay(_hit.ds,120,false,null)[0].gDetail.day;
+    chk(g.refDetail.some(function(x){return /复日/.test(x.label);}), "重丧复日同日：原始命中在参考明细中展示");
+  }
+  var drAll=sb.sceneRuleDay("2027-06-01",120);
+  var aN=drAll.items.filter(function(x){return x.level==="A";}).length;
+  chk(aN===drAll.hardCount, "hardCount 等于唯一 A 级规则数（按规则族去重）");
 })();
 
 console.log(bad? ("bad "+bad) : "bad 0");

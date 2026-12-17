@@ -69,7 +69,8 @@ console.log("p10", pct(base,0.10), "p25", pct(base,0.25), "p50", pct(base,0.50),
    TIER_CAL_GENERAL.grave 的口径是「正常日（未 BLOCKED）终分 p50/p85」，故另算一遍正常日分位。 */
 console.log("建议分档线 [中档, 高优先] =", [Math.round(pct(base,0.50)), Math.round(pct(base,0.85))]);
 
-if (SCENE === "grave") {
+/* 正常日（未 BLOCKED 日与辰）口径：所有场景一律输出，供分档线定线使用 */
+{
   const okArr = [];
   const d2 = new Date(Y0 + "T00:00:00Z"), e2 = new Date(Y1 + "T00:00:00Z");
   while (d2 <= e2) {
@@ -82,7 +83,7 @@ if (SCENE === "grave") {
   }
   okArr.sort((a,b)=>a-b);
   console.log("正常日 n", okArr.length, "p50", pct(okArr,0.50), "p75", pct(okArr,0.75), "p85", pct(okArr,0.85), "p95", pct(okArr,0.95));
-  console.log("建议分档线（正常日口径，grave 实际采用）= [", Math.round(pct(okArr,0.50)), ",", Math.round(pct(okArr,0.85)), "]");
+  console.log("建议分档线（正常日口径，全部场景采用）= [", Math.round(pct(okArr,0.50)), ",", Math.round(pct(okArr,0.85)), "]");
 }
 
 if (process.argv.includes("--weights")) {
