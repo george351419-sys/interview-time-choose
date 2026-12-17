@@ -4709,9 +4709,10 @@ function calcBlock(r){
   out += '<div class="cf-h">分档线的来历</div>';
   var sceneName = S.scene==="house"?"入宅":(S.scene==="bridal"?"嫁娶":"阴宅");
   var cutBasis = (S.scene && S.scene !== "interview")
-    ? '按该场景（' + sceneName + '）未来五年（2026-12 至 2031-12）每天 12 时辰、约 21912 个时局的终分分布标定'
-    : '按未来五年（2026-12 至 2031-12）每天 12 时辰、每角色约 21912 个时局标定';
+    ? '按该场景（' + sceneName + '）未来五年（2026-12-01 至 2031-12-31，1857 天 × 12 时辰 = 22284 格）中「日期与时辰均未 BLOCKED」的正常格终分分布标定'
+    : '按未来五年（2026-12-01 至 2031-12-31，1857 天 × 12 时辰）每角色约 22284 个时局标定';
   out += line('低/中分界 ' + T_MID + '、中/高分界 ' + T_HI + '：' + cutBasis + '，取分布<b>中位数</b>（p50）与<b>第 85 百分位</b>（p85）。');
+  if (S.scene && S.scene !== "interview" && S.scene !== "grave") out += line('口径提示：入宅/搬家/开业/嫁娶的一般法与综合法、以及三者奇门法，均按「未填坐向、未填家人/新人」的中性剖面标定；填写坐向或家人生辰后分数会系统性偏高（探针：入宅一般法已填坐山子＋家人剖面 p50 45 / p85 56，中性剖面 39 / 50），档位只宜在同一剖面内比较。');
   if (S.scene==="grave" && S.method==="qimen") out += line('阴宅奇门法按「已填坐山·来龙·仙命」的典型剖面标定：三煞占山/岁破会先筛掉一批盘面分偏高的日子，只用盘面分分布会把这些日子的缺失算歪。坐山未填时可用日会偏多，分数宜与同法同事项比，不与其他算法横比。');
 
   /* 日课层与时辰冲煞：非面试场景才叠加 */
@@ -4720,7 +4721,11 @@ function calcBlock(r){
     out += '<div class="cf-h">第四层：日课加减</div>';
     var shown = 0;
     drc.notes.forEach(function(n){
-      var v = n.indexOf("忌：")===0 ? -14 : (n.indexOf("慎：")===0 ? -6 : 6);
+      /* 明细分值一律取 items 的实际 delta：参考项(ref/0)、说明与提示 +0，同 ID 去重后不会虚报 */
+      var lb = n.replace(/^(忌：|慎：|吉：|说明：|提示：)/, '');
+      var it = null;
+      (drc.items||[]).forEach(function(x){ if(!it && x.label===lb) it=x; });
+      var v = it ? (it.ref===true ? 0 : it.delta) : (n.indexOf("忌：")===0 ? -14 : (n.indexOf("慎：")===0 ? -6 : (n.indexOf("吉：")===0 ? 6 : 0)));
       out += line(n + '　<b>' + (v>0?'+':'') + v + '</b>');
       shown++;
     });
