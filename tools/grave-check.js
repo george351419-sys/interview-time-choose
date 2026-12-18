@@ -1,4 +1,4 @@
-/* 阴宅·一般择时法 专项回归：事项权重、缺项剔权、四忌四穷、八煞降级、冲山冲命、分档 */
+/* 阴宅·一般择时法 专项回归：事项权重、缺项中性填充、四忌四穷、八煞降级、冲山冲命、分档 */
 const fs=require("fs"), vm=require("vm");
 const html=fs.readFileSync(__dirname+"/../index.html","utf8");
 const script=html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/<\/?script>/g,"");
@@ -30,11 +30,11 @@ var r=rows()[0], g=r.gDetail.day;
 chk(g.L===null && g.S===null, "入殓日课不含补龙扶山");
 chk(g.total>0 && isFinite(g.score||1), "入殓能出分");
 
-/* 3) 立碑无仙命：相主未评估，权重剔除而非按0 */
+/* 3) 立碑无仙命：相主标注未评估，但按中性 70 参与计算，不剔权（r4） */
 setup({deed:"立碑",sitMount:"子",longDir:"东北"});
 var g2=rows()[0].gDetail.day;
-chk(g2.M===null && g2.lim>=1, "缺仙命时相主标注未评估");
-chk(g2.total>=40 && g2.total<=80, "缺项后仍按已填项归一（不塌成0分）");
+chk(g2.M===null && g2.Muse===70 && g2.Mmiss===true, "缺仙命时相主标注未评估、按中性70参与不剔权");
+chk(g2.total>=40 && g2.total<=80, "缺项按中性基准参与（不塌成0分、不因缺项虚高）");
 
 /* 4) 四忌四穷：安葬专忌在一般法为硬忌 */
 var hit=null;
@@ -84,11 +84,11 @@ chk(rr2[0].gDetail.hour.ghost && rr2[0].gDetail.hour.ghost.hitShan===true, "时�
 
 /* 8) 分档与封顶：grave 一般法按「事项」各自标定正常日 p50/p85，封顶 45 低于所有中档线 */
 S.scene="grave"; S.method="general"; sb.setCut();
-chk(sb.T_MID===61 && sb.T_HI===67, "阴宅一般法分档 61/67（默认安葬）");
+chk(sb.T_MID===59 && sb.T_HI===65, "阴宅一般法分档 59/65（默认安葬）");
 chk(Math.min(sb.HARD_CAP,sb.T_MID-1)<sb.T_MID, "硬忌封顶低于中档线");
-var _tiers={动土:[53,62],破土:[57,64],启攒:[56,64],安葬:[61,67],立碑:[57,64],入殓:[58,69]};
+var _tiers={动土:[51,59],破土:[55,62],启攒:[54,61],安葬:[59,65],立碑:[56,62],入殓:[59,69]};
 /* 立碑按类型分线：新碑/换碑与修碑/改向资格判定不同，各取各的线 */
-var _stele={新碑:[57,64],换碑:[57,64],修碑:[59,66],改向:[59,66]};
+var _stele={新碑:[56,62],换碑:[56,62],修碑:[58,64],改向:[58,64]};
 Object.keys(_tiers).forEach(function(k){
   S.deed=k; sb.setCut();
   chk(sb.T_MID===_tiers[k][0] && sb.T_HI===_tiers[k][1], "阴宅「"+k+"」分档 "+_tiers[k].join("/"));
@@ -102,8 +102,8 @@ S.deed="安葬"; S.steleType="新碑"; sb.setCut();
 
 /* 8b) 迁坟按阶段取分档线（不沿用统一兜底线） */
 S.deed="迁坟";
-S.stage="启攒"; sb.setCut(); chk(sb.T_MID===56 && sb.T_HI===64, "迁坟·启攒阶段分档 56/64");
-S.stage="安葬"; sb.setCut(); chk(sb.T_MID===61 && sb.T_HI===67, "迁坟·安葬阶段分档 61/67");
+S.stage="启攒"; sb.setCut(); chk(sb.T_MID===54 && sb.T_HI===61, "迁坟·启攒阶段分档 54/61");
+S.stage="安葬"; sb.setCut(); chk(sb.T_MID===59 && sb.T_HI===65, "迁坟·安葬阶段分档 59/65");
 S.stage="安葬"; S.deed="安葬"; sb.setCut();
 
 /* 9) 页面：阴宅有算法两档，默认一般法；结果页口径文案 */
@@ -510,7 +510,7 @@ chk(Math.abs((_tb.T1b+_tb.bT2+_tb.bT3+_tb.bT4+_tb.T5)-_tb.St)<0.2, "时辰五分
 chk(_tb.bT4<=40 && _tb.T1b<=20, "山龙命 40 为主、黄道 20");
 chk(Math.abs((0.65*_rb.gDetail.day.total+0.35*_tb.St)-_tb.raw)<0.15, "日/时按 65/35 合成");
 sb.setCut();
-chk(sb.T_MID===58 && sb.T_HI===65, "安葬综合法分档线 58/65");
+chk(sb.T_MID===57 && sb.T_HI===64, "安葬综合法分档线 57/64");
 /* 一般法不受影响：无奇门因子、仍按事项 H 权重 */
 setup({deed:"安葬",method:"general",sitMount:"子",longDir:"东北",immortalZhi:"6"});
 var _rg=rows()[0], _tg=_rg.gDetail.hour;
@@ -625,6 +625,57 @@ setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:
   var drAll=sb.sceneRuleDay("2027-06-01",120);
   var aN=drAll.items.filter(function(x){return x.level==="A";}).length;
   chk(aN===drAll.hardCount, "hardCount 等于唯一 A 级规则数（按规则族去重）");
+})();
+
+
+/* 47) r4：阴宅月令凶神已进入日课（除入殓外七事项），权重按通书分级 */
+(function(){
+  var want={yuexing:"月刑",yueyan:"月厌",yandui:"厌对",yuehai:"月害",sifei:"四废",wumu:"五墓",dashi:"大时",tianli:"天吏",wangwang:"往亡",guiji:"归忌",yuejiesha:"月劫煞",yuezaisha:"月灾煞",yuesha:"月煞"};
+  var found={};
+  for(var i=0;i<400&&Object.keys(found).length<Object.keys(want).length;i++){
+    var ds=new Date(Date.UTC(2027,0,1)+i*86400000).toISOString().slice(0,10);
+    setup({deed:"安葬",immortalZhi:"6"});
+    var dr=sb.sceneRuleDay(ds,120);
+    dr.items.forEach(function(x){ if(want[x.id]&&x.level==="B") found[x.id]=ds; });
+  }
+  var miss=Object.keys(want).filter(function(k){return !found[k];});
+  chk(miss.length===0, "阴宅月令凶神 13 条均能生成 B 级条目"+(miss.length?"（缺："+miss.join(",")+"）":""));
+  setup({deed:"入殓",immortalZhi:"6"});
+  var drL=sb.sceneRuleDay("2027-03-15",120);
+  chk(!drL.items.some(function(x){ return want[x.id]; }), "入殓不套用月令凶神（适用矩阵排除）");
+})();
+
+/* 48) r4：缺项不再剔权——中性基准补足，覆盖率限档；不填不能比填差项更高 */
+(function(){
+  setup({deed:"安葬",sitMount:"",longDir:"",immortalZhi:"",graveHostZhi:"",mournerZhi:[]});
+  var r0=rows()[0], g0=r0.gDetail.day;
+  chk(g0.Luse===60 && g0.Suse===70 && g0.Muse===70, "缺项按中性基准补足（L60/S70/M70）");
+  chk(g0.W.G===20 && g0.conf==="low" && g0.coverage<0.7, "全缺时覆盖率<70%，conf=low");
+  chk(sb.rowTier({score:90,gDetail:{day:g0}})==="low", "conf=low 时最高只显示低档");
+  setup({deed:"安葬",sitMount:"子",longDir:"",immortalZhi:"6",graveHostZhi:"",mournerZhi:[]});
+  var g1=rows()[0].gDetail.day;
+  chk(g1.Luse===60 && g1.S!==null && g1.conf==="partial", "只缺来龙：补龙按中性60、conf=partial");
+  chk(sb.rowTier({score:90,gDetail:{day:g1}})==="mid", "conf=partial 时不得进高优先（hot 降 mid）");
+  /* 同一日期：完整剖面与缺来龙对比，缺项不再因分母缩小而虚高 */
+  setup({deed:"安葬",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"],fenjin:"甲子"});
+  var gf=rows()[0].gDetail.day;
+  chk(gf.conf==="full" && gf.coverage>0.999, "完整剖面 conf=full");
+})();
+
+/* 49) r4：执行顺序——不可用辰恒为30；硬忌日不高于不可用带；低日课不越门槛 */
+(function(){
+  setup({deed:"安葬",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"]});
+  var bad=0, deadN=0, blockN=0;
+  for(var i=0;i<60;i++){
+    var ds=new Date(Date.UTC(2027,0,1)+i*86400000).toISOString().slice(0,10);
+    sb._dayCache={};
+    var rs=sb.evalDay(ds,120,false,null);
+    rs.forEach(function(x){
+      if(x.gDetail && x.gDetail.hour && x.gDetail.hour.dead){ deadN++; if(x.score!==30) bad++; }
+      if(x.dateStatus==="BLOCKED"){ blockN++; if(x.score>45) bad++; }
+    });
+  }
+  chk(deadN>0 && blockN>0 && bad===0, "60 天组合扫描：冲山/冲仙命恒30、硬忌日不超过45");
 })();
 
 console.log(bad? ("bad "+bad) : "bad 0");

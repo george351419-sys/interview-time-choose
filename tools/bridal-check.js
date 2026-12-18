@@ -193,7 +193,7 @@ chk(/wengu.{0,6}none/.test(dump), "记录留存含翁姑状态");
 
 /* 9) 分档线：一般法 31/49，奇门 57/76（五年正常日 p50/p85） */
 S.scene="bridal"; S.method="general"; sb.setCut();
-chk(sb.T_MID===30&&sb.T_HI===49, "嫁娶一般法分档 30/49");
+chk(sb.T_MID===38&&sb.T_HI===49, "嫁娶一般法分档 38/49");
 S.method="qimen"; sb.setCut();
 chk(sb.T_MID===57&&sb.T_HI===76, "嫁娶奇门分档 57/76");
 
@@ -222,7 +222,12 @@ var _h=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:1,h:2},["",true],false,f
 chk(_h.final>45, "入宅不受嫁娶日期门槛压制");
 S.scene="bridal";
 var _h2=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:1,h:2},["",true],false,false,null);
-chk(_h2.final<=45, "嫁娶日分低于中档线时综合分不进高优先档");
+chk(_h2.dayGate===true, "嫁娶日分低于中档线：标记 dayGate（不压平综合分）");
+chk(sb.rowTier({score:_h2.final,dayGate:_h2.dayGate})==="low", "嫁娶日分低于中档线时推荐档位强制为低档");
+chk(_h2.final>45, "嫁娶日分低于中档线时综合分保留真实排序值（可高于中档线）");
+/* 同日不同时辰保留分数差异：同一低分日，两个不同时辰综合分不应被压成同一值 */
+var _h3=sb.generalHourScore(_gd,{dayGan:0,dayZhi:0},{zhi:5,h:6},["",true],false,false,null);
+chk(_h2.final!==_h3.final, "嫁娶低分日的不同时辰保留排序差异（不压成地板同分）");
 
 console.log(bad? ("bad "+bad) : "bad 0");
 process.exit(bad?1:0);
