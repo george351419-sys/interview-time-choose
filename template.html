@@ -743,14 +743,23 @@ function personCoupleScore(dz, wx, p){
     m1:m1, m1txt:m1txt, m2:m2, m2txt:m2txt, m3:m3, m3txt:m3txt, bestTiao:bestTiao,
     m4y:m4y, m4m:m4m, m4:m4, yZhi:yZ, mZhi:mZ, r4y:r4y.label, r4m:r4m.label };
 }
+function zodiacCoupleScore(dz, p, z){
+  if (z==null || isNaN(z)) return null;
+  var m = genZhiMatch(dz, z);
+  return { m:m, zodiacOnly:true, z:z, yZhi:z, m1:m, m1txt:ZHI_REL_LABEL[m]||"无特殊关系" };
+}
 function coupleScore(dz, wx){
   var c = S._cprof || {};
   var a = personCoupleScore(dz, wx, c.bride), b = personCoupleScore(dz, wx, c.groom);
-  if (!a && !b) return { score:0.7, txt:"未填双方生辰，双方适配按中性 70% 计（不加成、不惩罚）", known:0, detail:null };
+  /* r5：明确双路径。完整八字优先；无完整生辰但有生肖时，走独立「生肖模式」——只以年支与当日日支的冲合计算，不再用中性 70 伪装完整评估。 */
+  if (!a) a = zodiacCoupleScore(dz, c.bride, _brideZhi());
+  if (!b) b = zodiacCoupleScore(dz, c.groom, _groomZhi());
+  if (!a && !b) return { score:0.7, txt:"未填双方生辰或生肖，双方适配按中性 70% 计（不加成、不惩罚）", known:0, mode:"neutral", detail:null };
   var coupleDetail = a&&b ? {bride:a,groom:b} : (a?{bride:a,groom:null}:{bride:null,groom:b});
   var score = a&&b ? (a.m+b.m)/2 : (a?a.m:b.m);
-  var txt = a&&b ? ("新娘适配 "+(a.m*100).toFixed(0)+"%、新郎适配 "+(b.m*100).toFixed(0)+"%（各 50%）") : (a?"仅填新娘生辰，按新娘单方适配计（新郎未填，不计入）":"仅填新郎生辰，按新郎单方适配计（新娘未填，不计入）");
-  return { score:score, txt:txt, known:(a?1:0)+(b?1:0), detail:coupleDetail };
+  function oneTxt(x){ return x.zodiacOnly ? ("生肖模式 "+(x.m*100).toFixed(0)+"%") : ("八字模式 "+(x.m*100).toFixed(0)+"%"); }
+  var txt = a&&b ? ("新娘"+oneTxt(a)+"、新郎"+oneTxt(b)+"（各 50%）") : (a?"仅填新娘"+(a.zodiacOnly?"生肖":"生辰")+"，按新娘单方适配计（新郎未填，不计入）":"仅填新郎"+(b.zodiacOnly?"生肖":"生辰")+"，按新郎单方适配计（新娘未填，不计入）");
+  return { score:score, txt:txt, known:(a?1:0)+(b?1:0), mode:(a&&b?(a.zodiacOnly||b.zodiacOnly?"mixed":"full"):(a?a.zodiacOnly?"zodiac":"full":b?b.zodiacOnly?"zodiac":"full":"neutral")), detail:coupleDetail };
 }
 /* 嫁娶·时辰层双方适配（hourOnly）：只取新人年支（生肖）与时支冲合，不计夫妻宫/喜用/调候/年月支。 */
 function coupleHourScore(dz){
@@ -1213,15 +1222,19 @@ function graveDayScore(dr){
   var dims = [[Gn,W.G],[Luse,W.L],[Suse,W.S],[Muse,W.M]].filter(function(x){ return x[1]>0 && x[0]!=null; });
   var tw=0, tv=0; dims.forEach(function(x){ tw+=x[1]; tv+=x[0]*x[1]; });
   var total = tw ? Math.round(tv/tw*10)/10 : 50;
-  /* 评估覆盖率：实际提供的维度权重 / 全部启用维度权重（G 恒有，故不会为 0） */
-  var provW = W.G || 0;
+  /* r5 两级覆盖率：维度内部覆盖率由该维度实际提供的子项权重决定。
+     G=1（日历恒可算）；L/S 有填即 1，否则 0；M 内部按 60%仙命 + 25%主祭 + 15%孝属 加权。 */
+  var mLv = (im!=null&&!isNaN(im) ? 0.6 : 0) + (hostZhi!=null&&!isNaN(hostZhi) ? 0.25 : 0) + (mour.length ? 0.15 : 0);
+  var mCov = (W.M>0) ? Math.min(1, mLv) : null;
+  var provW = (W.G || 0);
   if(W.L>0 && L!=null) provW += W.L;
   if(W.S>0 && Sscore!=null) provW += W.S;
-  if(W.M>0 && M!=null) provW += W.M;
-  var miss = []; if(L==null && W.L>0) miss.push("来龙方位/五行"); if(Sscore==null && W.S>0) miss.push("坐山坐向"); if(M==null && W.M>0) miss.push("仙命/主祭人/孝属");
+  if(W.M>0) provW += W.M * (mCov||0);
+  var miss = []; if(L==null && W.L>0) miss.push("来龙方位/五行"); if(Sscore==null && W.S>0) miss.push("坐山坐向");
+  if(W.M>0 && (mCov||0) < 0.999) miss.push("仙命/主祭/孝属"+(mCov>0?("已填权重"+Math.round(mCov*100)+"%"):""));
   var coverage = wAll ? Math.min(1, provW/wAll) : 0;
   var conf = (coverage >= 0.999) ? "full" : (coverage >= 0.7 ? "partial" : "low");
-  return { G:G, L:L, S:Sscore, M:M, Luse:Luse, Suse:Suse, Muse:Muse, Lmiss:(W.L>0&&L==null), Smiss:(W.S>0&&Sscore==null), Mmiss:(W.M>0&&M==null), F:0, total:total, W:W, matter:matter, coverage:coverage, conf:conf, missing:miss,
+  return { G:G, L:L, S:Sscore, M:M, Luse:Luse, Suse:Suse, Muse:Muse, Lmiss:(W.L>0&&L==null), Smiss:(W.S>0&&Sscore==null), Mmiss:(W.M>0&&(mCov||0)<0.999), Mcov:mCov, F:0, total:total, W:W, matter:matter, coverage:coverage, conf:conf, missing:miss,
     gg:gg, gb:gb, Gn:Gn, goodDetail:goodDetail, refDetail:refDetail, mDetail:mDetail,
     Ltxt:Ltxt, Stxt:Stxt, Mtxt:Mtxt, Litems:Litems, Sitems:Sitems, LscoreLine:LscoreLine, SscoreLine:SscoreLine, Lbase:Lbase, Sbase:Sbase,
     lim:(L==null?1:0)+(Sscore==null?1:0)+(M==null?1:0),
@@ -1238,10 +1251,14 @@ function graveHourScore(dr, s){
   var im = (function(){var v=(S.immortalZhi===""||S.immortalZhi==null)?null:+S.immortalZhi;return v==null||isNaN(v)?null:v;})();
   var hitShan = sitZ.length && sitZ.some(function(z){ return CHONG_ZHI[hz]===z; });
   var hitImm = (im!=null && !isNaN(im) && CHONG_ZHI[hz]===im);
-  /* 修墓不动棺：时支冲仙命只让命层计 0，不废整格时辰 */
-  if(hitShan || (hitImm && !isXiuMu)) return {score:0, txt:"时支"+ZHI[hz]+"冲"+(hitShan?"坐山":"仙命")+"，此辰不可用", hard:true, hitShan:hitShan, hitImm:hitImm, t4Items:[], t4Line:""};
   var sw = (!isLian && (S.sitDir || S.sitMount)) ? sitWuxing() : "";
   var lw = (isLian || noLong) ? "" : (S.longWuxing || dirWx(S.longDir));
+  /* r5：T4 内部覆盖率＝已填子项权重 ÷ 启用子项权重（山20／龙15／命10；入殓只计命，清扫不计龙）。 */
+  var _t4Den = (isLian?0:20) + ((isLian||noLong)?0:15) + 10;
+  var _t4Prov = (sw?20:0) + (lw?15:0) + (im!=null?10:0);
+  var _hCov = _t4Den ? Math.max(0, Math.min(1, _t4Prov/_t4Den)) : 1;
+  /* 修墓不动棺：时支冲仙命只让命层计 0，不废整格时辰 */
+  if(hitShan || (hitImm && !isXiuMu)) return {score:0, txt:"时支"+ZHI[hz]+"冲"+(hitShan?"坐山":"仙命")+"，此辰不可用", hard:true, hitShan:hitShan, hitImm:hitImm, t4Items:[], t4Line:"", coverage:_hCov};
   var hwx = MONTH_WX[hz];
   var relShan = function(r){ return r===100?"课生山":r===85?"比和":r===60?"山生课":r===40?"山克课":r===20?"课克山":"无明显生克"; };
   /* r4：时辰层同样不剔权——未填的山/龙/命按中性 50（半底）补足权重，避免缺项把分母缩小后虚高 */
@@ -1251,7 +1268,7 @@ function graveHourScore(dr, s){
   else if(!isLian && !noLong){ parts.push({v:0.5, w:15, neutral:true}); t4Items.push({layer:"龙", body:"未填", wx:hwx, rel:"中性基准", score:50, w:15, neutral:true}); txt.push("龙未填按中性50"); }
   if(im!=null){ var mv=genZhiMatch(hz,im); var msc=Math.round(mv*100); parts.push({v:mv, w:10}); t4Items.push({layer:"命", zhi:ZHI[im], wx:hwx, rel:ZHI_REL_LABEL[mv]||"无特殊关系", score:msc, w:10}); txt.push("仙命"+ZHI[im]); }
   else { parts.push({v:0.5, w:10, neutral:true}); t4Items.push({layer:"命", body:"未填", wx:hwx, rel:"中性基准", score:50, w:10, neutral:true}); txt.push("命未填按中性50"); }
-  if(!parts.length) return {score:22.5, txt:(isLian?"入殓不参山/龙，且未填仙命":"未填坐山/来龙/仙命")+"，按中性占位 22.5/45 计", hard:false, neutral:true, t4Items:[], t4Line:""};
+  if(!parts.length) return {score:22.5, txt:(isLian?"入殓不参山/龙，且未填仙命":"未填坐山/来龙/仙命")+"，按中性占位 22.5/45 计", hard:false, neutral:true, t4Items:[], t4Line:"", coverage:_hCov};
   var acc=0, wt=0; parts.forEach(function(x){ wt+=x.w; acc+=x.v*x.w; });
   /* 明细带上时支本名，避免只显示五行时把「支」与「五行」混为一谈（如「时支土」） */
   t4Items.forEach(function(x){ x.hzz = ZHI[hz]; });
@@ -1260,7 +1277,7 @@ function graveHourScore(dr, s){
   var _head="权重：山"+(sw?20:(isLian?0:20))+"·龙"+(lw?15:(isLian||noLong?0:15))+"·命10（缺项按中性50补足权重，不剔权）";
   var _sum=t4Items.map(function(x){ return x.score+"×"+x.w; }).join("＋");
   var t4Line=_head+"；baseT4＝（"+_sum+"）÷ "+wt+" ＝ "+base.toFixed(1)+"；T4＝round(45×"+base.toFixed(1)+"/100) ＝ <b>"+sc+"</b>/45";
-  return {score:sc, txt:txt.join("／")||"仅按仙命计", hard:false, neutral:false, t4Items:t4Items, t4Line:t4Line};
+  return {score:sc, txt:txt.join("／")||"仅按仙命计", hard:false, neutral:false, t4Items:t4Items, t4Line:t4Line, coverage:_hCov};
 }
 /* 地支六破 / 三刑（用时法增补） */
 var LIUPO = {0:9,9:0,1:4,4:1,2:11,11:2,3:6,6:3,5:8,8:5,7:10,10:7};
@@ -1391,11 +1408,10 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   /* 日期门槛（防吉时救回不合格日期）：一般法日分低于中档线时，综合分不得进入高优先档；
      时辰只在同等级日期之间发挥主要排序作用。 */
   /* 阴宅硬忌多（冲山/冲仙命/三煞/重丧等一叠就是大半月），若一律压到 45 会让结果全同分、失去排序意义：
-     在「不可用带」内按硬忌条数与逐条凶神数做递减（25–44），既保证低于可用线，又保留先后。 */
+     在「不可用带」内按硬忌条数与逐条凶神数做递减，落在 30–44，既保证低于可用线，又保留先后。 */
   if (isGraveAny() && dr.blocked){
     var _softN = (gd && gd.badDet) ? gd.badDet.filter(function(b){ return !b.eligibility && !b.ref; }).length : 0;
-    var _pen = Math.min(18, 2*((dr.hardCount||1)) + _softN);
-    final = Math.max(25, Math.min(final, _cap - _pen));
+    final = graveBandScore(final, _cap, dr.hardCount || 1, _softN);
   }
   /* 阴宅日门槛用「本事项」的分档线：立碑·新碑 57、立碑·修碑 59、入殓 58、修墓·清扫 52 都低于统一兜底 61，
      用兜底线会把已达本事项中档的日子误压下去；综合法另有自己的线，嫁娶综合法也走综合线 */
@@ -1415,7 +1431,7 @@ function generalHourScore(gd, dr, s, shen, dayClash, slotClash, qCalc, qimenR){
   /* 执行顺序最末位：时支冲坐山/冲仙命（不可用辰）必须最终压到地板 30，
      不能被之后的日期门槛或加分抬高；若门槛更低也只取 30。 */
   if (dead) final = 30;
-  return {T1:T1,T1b:T1b,T2:T2,T2d:_t2d,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,T4det:T4det,t4Items:(ghost&&ghost.t4Items)||null,t4Line:(ghost&&ghost.t4Line)||null,T5:T5,qRaw:qRaw,bT2:bT2,bT3:bT3,bT4:bT4,conv:conv,St:St,raw:raw,final:final,dayGate:dayGate,dayFit:(gd?gd.total:null),hourFit:St,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,ghost:ghost,dead:dead,shenTxt:shenTxt,dayTotal:(gd?gd.total:null),dayW:dw,hourW:hw,
+  return {T1:T1,T1b:T1b,T2:T2,T2d:_t2d,T3:T3,T3z:T3z,T3g:T3g,T4:T4,T4txt:T4txt,T4det:T4det,t4Items:(ghost&&ghost.t4Items)||null,t4Line:(ghost&&ghost.t4Line)||null,hourCoverage:(ghost&&ghost.coverage!=null)?ghost.coverage:null,T5:T5,qRaw:qRaw,bT2:bT2,bT3:bT3,bT4:bT4,conv:conv,St:St,raw:raw,final:final,dayGate:dayGate,dayFit:(gd?gd.total:null),hourFit:St,hourHard:hourHard,wubu:wubu,dayClash:dayClash,slotClash:slotClash,ghost:ghost,dead:dead,shenTxt:shenTxt,dayTotal:(gd?gd.total:null),dayW:dw,hourW:hw,
     dateStatus:((dr&&dr.blocked)||(gd&&gd.blocked))?"BLOCKED":"OK",
     hourStatus:(hourHard?"BLOCKED":"OK")};
 }
@@ -1543,6 +1559,14 @@ function evalDay(dateStr, lon, light, only){
       }
     }
     var gd = gDay ? generalHourScore(gDay, dr, s, shen, dayClash, slotClash, r.calc, r) : null;
+    if (gd && gDay && isGraveAny()) {
+      var _dCov = (gDay.coverage!=null) ? gDay.coverage : 1;
+      var _hCov2 = (gd.hourCoverage!=null) ? gd.hourCoverage : 1;
+      var _totCov = Math.max(0, Math.min(1, (gd.dayW||0.65)*_dCov + (gd.hourW||0.35)*_hCov2));
+      var _totConf = _totCov >= 0.999 ? "full" : (_totCov >= 0.7 ? "partial" : "low");
+      gDay.totalCoverage = _totCov; gDay.totalConf = _totConf; gDay.hourCoverage = _hCov2;
+      gd.dayCoverage = _dCov; gd.totalCoverage = _totCov; gd.totalConf = _totConf;
+    }
     var finalScore = gd ? gd.final : Math.max(30, Math.min(94, Math.round(r.score + dayAdj + slotAdj)));
     /* 日课带硬忌的日子不得进入中高档，避免盘面分高被推荐成首选。
        封顶取「本场景中档线−1」与 45 的较小者：奇门法阴宅的中档线低于 45，仍封 45 会漏进中档 */
@@ -1720,6 +1744,13 @@ var TIER_CAL_GRAVE_BLEND = { "动土":[49,58], "破土":[53,61], "启攒":[52,60
 var T_HI = 64, T_MID = 53;
 /* 日课带硬忌时的终分封顶：须低于所有场景/算法的低/中分界（阴宅一般法最低中档线 50，综合法最低 50；其余场景 ≥31），取 45 */
 var HARD_CAP = 45;
+/* r5：阴宅硬忌日递减带完整公式（终分统一钳在 30–94）：
+   cap = min(45, 本事项中档线−1)；pen = min(18, 2×独立硬忌条数 + 独立软忌条数)；
+   final = max(30, min(finalBefore, cap − pen))。硬忌条数多→pen 更大→终分更低或持平，最低 30。 */
+function graveBandScore(v, cap, hardN, softN){
+  var pen = Math.min(18, 2 * (hardN || 1) + (softN || 0));
+  return Math.max(30, Math.min(v, cap - pen));
+}
 var CAL_VER = "cal-2026-12-r4";   /* 标定版本号：分档线或规则改动导致重标时递增，便于追溯分数变化来自规则还是窗口 */
 function setCut(){
   var c;
@@ -1746,8 +1777,9 @@ function rowTier(r){
   var t = tierOf(r.score);
   if (isBridalAny() && r.dayGate) return "low";
   var d = r.gDetail && r.gDetail.day;
-  if (d && d.conf && d.conf !== "full"){
-    if (d.conf === "low") return "low";
+  var _cf = (d && (d.totalConf || d.conf)) || "full";
+  if (_cf !== "full"){
+    if (_cf === "low") return "low";
     if (t === "hot") return "mid";
   }
   return t;
@@ -2356,11 +2388,13 @@ function calcBlock(r){
         out += lineRem2('<b>口径：</b>本层只到「日支—年命支」关系，完整八字/纳音相主属专业模式，不在此层冒充。');
       }
       /* 覆盖率 */
-      var _cvTxt = '评估覆盖率 '+(Math.round((g.coverage||0)*100))+'%';
-      if(g.missing&&g.missing.length) _cvTxt += '（缺：'+g.missing.join('、')+'；按中性基准计入：补龙 60、扶山 70、相主 70，不剔权）';
+      var _totC = (g.totalCoverage!=null ? g.totalCoverage : (g.coverage||0));
+      var _cvTxt = '评估覆盖率 '+(Math.round(_totC*100))+'%（日课 '+Math.round((g.coverage||0)*100)+'%、T4 '+Math.round(((g.hourCoverage!=null?g.hourCoverage:1))*100)+'%）';
+      if(g.missing&&g.missing.length) _cvTxt += '（缺/部分：'+g.missing.join('、')+'；按中性基准计入：补龙 60、扶山 70、相主 70，不剔权）';
       else if(g.W.L===0||g.W.S===0) _cvTxt += '（'+g.matter+'不参'+(g.W.L===0?'补龙':'')+(g.W.L===0&&g.W.S===0?'/':'')+(g.W.S===0?'扶山':'')+'，该维度权重为 0，不计入分母）';
       else _cvTxt += '（分项均已评估）';
-      var _confTxt = g.conf==='full' ? '完整评估，推荐档位不受限' : (g.conf==='partial' ? '部分评估：可显示中档，但不得进入高优先档' : '低覆盖：最高只显示低档（建议补齐后再择优）');
+      var _confNow = g.totalConf || g.conf;
+      var _confTxt = _confNow==='full' ? '完整评估，推荐档位不受限' : (_confNow==='partial' ? '部分评估：可显示中档，但不得进入高优先档' : '低覆盖：最高只显示低档（建议补齐后再择优）');
       out += line(_cvTxt+'；'+_confTxt+'；覆盖率只表达信息完整度，不改变已算出的分数。');
       out += line('分档线：「'+matterLabel(g.matter)+'」'+(S.deed==="迁坟"?"（迁坟按当前阶段口径）":"")+(S.deed==="立碑"?"（立碑按新建/原位分两线：新碑·换碑 / 修碑·改向）":"")+'按五年（2026-12～2031-12）固定代表性剖面（坐山子·来龙东北·仙命午·主祭未·孝属子·分金甲子）'+'正常日（未带硬忌）终分分布独立标定 p50/p85，本事项中档 ≥'+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[graveTierKey()]||TIER_CAL_GENERAL.grave)[0]+'、高优先 ≥'+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[graveTierKey()]||TIER_CAL_GENERAL.grave)[1]+'；'+(isGraveBlend()?'综合法与一般法分布不同，不共用一条线；':'')+'各事项权重不同（通书 '+(g.W.G||0)+'%），故逐事项各自标线（'+Object.keys(isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED).map(function(k2){ return k2+' '+((isGraveBlend()?TIER_CAL_GRAVE_BLEND:TIER_CAL_GRAVE_DEED)[k2]).join('/'); }).join('、')+'），分数不跨事项比较。标定版本 '+CAL_VER+'。');
       /* 5）A级凶神资格判定（软忌已在通书项逐条列出） */
@@ -2460,7 +2494,7 @@ function calcBlock(r){
       var _ghostTxt = (t.ghost&&t.ghost.hard) ? ('时冲'+(t.ghost.hitShan?'坐山':'')+(t.ghost.hitShan&&t.ghost.hitImm?'/':'')+(t.ghost.hitImm?'仙命':'')+'；') : ((r.clashImm)?'时冲仙命；':'');
       out += line('时辰硬忌：'+(t.dayClash?'日时相冲；':'')+(r.clashPeople?'时冲主祭/孝属；':'')+(t.wubu?'五不遇时；':'')+_ghostTxt+(t.hourHard?'命中即压到不可用带（≤45；冲山冲命为 30 并后置）。':'无。'));
       out += '<div class="cf">合成</div>';
-      out += line(Math.round((1-(t.hourW||0.15))*100)/100+' × '+g.total+' ＋ '+(t.hourW||0.15)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.dead?'（'+(t.ghost&&t.ghost.hitShan&&t.ghost.hitImm?'时辰冲坐山、冲仙命':(t.ghost&&t.ghost.hitImm?'时辰冲仙命':'时辰冲坐山'))+'，压到 30 并后置）':(t.hourHard?'（时辰硬忌封顶 45）':''))+(dr.blocked?'（当日硬忌：按忌项数压入 25–45 不可用带）':''));
+      out += line(Math.round((1-(t.hourW||0.15))*100)/100+' × '+g.total+' ＋ '+(t.hourW||0.15)+' × '+t.St+' ＝ '+t.raw+' → <b>'+r.score+' 分</b>'+(t.dead?'（'+(t.ghost&&t.ghost.hitShan&&t.ghost.hitImm?'时辰冲坐山、冲仙命':(t.ghost&&t.ghost.hitImm?'时辰冲仙命':'时辰冲坐山'))+'，压到 30 并后置）':(t.hourHard?'（时辰硬忌封顶 45）':''))+(dr.blocked?'（当日硬忌：按忌项数与软忌数压入 30–44 不可用带）':''));
       out += line('资格：日期 '+(r.dateStatus==="BLOCKED"?'<b>不可用</b>':'可用')+'；时辰 '+(r.hourStatus==="BLOCKED"?'<b>不可用</b>':'可用')+'。资格与分数分离——不可用日永远排在可用日之后，不可用辰永远排在可用辰之后，高分辰不能把硬忌日救回前排。');
       out += line('口径：《协纪辨方书》造葬权法＋通用神煞（三煞/岁破/冲山/重丧三丧/四忌四穷/鸣吠）＋正五行补龙扶山相主；入殓不套补龙扶山'+(isGraveBlend()?'；综合法把时家奇门盘面分（30–94 → 0–20）并入时辰层，日课仍按一般法四维，日/时 65/35':'')+'。分值为工程权重，非吉凶概率；一般法、综合法与奇门择时法各自标线，分数不可跨算法比较。');
       return out;
@@ -2486,6 +2520,10 @@ function calcBlock(r){
           var who=k==="bride"?"新娘":"新郎";
           var dz = dr.dayZhi, dzn = zhiName(dz);
           var parts=[];
+          if (p.zodiacOnly){
+            out += line('得分：'+who+'生肖模式：年支「'+zhiName(p.z)+'」与当日日支「'+dzn+'」'+p.m1txt+' '+p.m1.toFixed(2)+'×100% ＝ '+p.m.toFixed(2)+'（仅生肖输入，不含夫妻宫/喜用/调候/月支）');
+            return;
+          }
           parts.push('夫妻宫日支「'+zhiName(p.gong)+'」与当日日支「'+dzn+'」'+p.m1txt+' '+p.m1.toFixed(2)+'×35%');
           parts.push('日主喜用「'+(p.xiyong||'—')+'」对照当日日干'+p.m2txt+' '+p.m2.toFixed(2)+'×30%');
           if (p.m3!=null && !p.dupTiao) parts.push('调候「'+(p.bestTiao||'—')+'」对照当日日干'+p.m3txt+' '+p.m3.toFixed(2)+'×15%');
@@ -2496,7 +2534,8 @@ function calcBlock(r){
         });
         var pb = g.Pdetail.bride, pg = g.Pdetail.groom;
         var fm = pb&&pg ? '('+pb.m.toFixed(2)+' + '+pg.m.toFixed(2)+')/2' : (pb?pb.m.toFixed(2):pg.m.toFixed(2));
-        out += line('得分：双方八字适配得分：'+fm+'×30 ＝ '+g.P+'/30');
+        var modeLbl = (pb&&pb.zodiacOnly)||(pg&&pg.zodiacOnly) ? '双方适配（含生肖模式）' : '双方八字适配';
+        out += line('得分：'+modeLbl+'得分：'+fm+'×30 ＝ '+g.P+'/30');
       } else {
         out += line('得分：'+g.PTxt+' ＝ '+g.P+'/30');
       }
@@ -3213,8 +3252,8 @@ function byScore(a,b){
   var ag = !!a.dayGate, bg = !!b.dayGate;
   if (ag !== bg) return ag ? 1 : -1;
   /* 阴宅：输入完整度不足（conf）限档，同分排序仍按分数 */
-  var ac = (a.gDetail && a.gDetail.day && a.gDetail.day.conf) || "full";
-  var bc = (b.gDetail && b.gDetail.day && b.gDetail.day.conf) || "full";
+  var ac = (a.gDetail && a.gDetail.day && (a.gDetail.day.totalConf || a.gDetail.day.conf)) || "full";
+  var bc = (b.gDetail && b.gDetail.day && (b.gDetail.day.totalConf || b.gDetail.day.conf)) || "full";
   if (ac !== bc) return ac === "full" ? -1 : (bc === "full" ? 1 : (ac === "partial" ? -1 : 1));
   /* 同分（尤其都被硬忌封顶）时，硬忌项少的排前；再按原始盘面分高低 */
   if (b.score !== a.score) return b.score - a.score;
@@ -3333,8 +3372,8 @@ function vResult(){
         const br=S._cprof&&S._cprof.bride, gr=S._cprof&&S._cprof.groom;
         if(!br && !gr) return '';
         let seg=[];
-        seg.push(br?_one(br,"新娘"):"新娘 · 未填生辰（按生肖算行嫁月与冲避）");
-        seg.push(gr?_one(gr,"新郎"):"新郎 · 未填生辰（只按生肖算合冲）");
+        seg.push(br?_one(br,"新娘"):"新娘 · 未填生辰（按生肖算年支适配、行嫁月与冲避）");
+        seg.push(gr?_one(gr,"新郎"):"新郎 · 未填生辰（按生肖算年支适配与合冲）");
         let extra=(br&&!S.brideBirth.time)||(gr&&!S.groomBirth.time)?"（有空缺时间，按午时估）":"";
         return '<p class="res-sub" style="margin-top:5px;">'+seg.join('　｜　')+extra+'</p>';
       }

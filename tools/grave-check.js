@@ -241,9 +241,9 @@ chk(JSON.stringify(sb.rulePersons())==="[2]", "主祭/孝属同生肖去重");
 setup({deed:"安葬"});
 var _cv1=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
 chk(Math.abs(_cv1.coverage-20/85)<1e-6, "覆盖率：仅通书层＝20/85（安葬四维权重合计 85，H 另计 15）");
-setup({deed:"安葬",sitMount:"子",immortalZhi:"6",mournerZhi:["2"],longDir:"东北"});
+setup({deed:"安葬",sitMount:"子",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["2"],longDir:"东北"});
 var _cv2=sb.evalDay("2027-06-01",120,true)[0].gDetail.day;
-chk(Math.abs(_cv2.coverage-1)<1e-6, "覆盖率：全填＝100%");
+chk(Math.abs(_cv2.coverage-1)<1e-6 && Math.abs(_cv2.totalCoverage-1)<1e-6, "覆盖率：全填＝100%（日课与总覆盖）");
 
 /* 21) 三煞 ↔ 劫煞：同一煞气系不重复扣 */
 setup({deed:"安葬",sitMount:"申"});
@@ -645,37 +645,72 @@ setup({deed:"安葬",method:"blend",sitMount:"子",longDir:"东北",immortalZhi:
   chk(!drL.items.some(function(x){ return want[x.id]; }), "入殓不套用月令凶神（适用矩阵排除）");
 })();
 
-/* 48) r4：缺项不再剔权——中性基准补足，覆盖率限档；不填不能比填差项更高 */
+/* 48) r4/r5：缺项中性填充、两级覆盖率限档；维度内部缺项不得按整维计满 */
 (function(){
   setup({deed:"安葬",sitMount:"",longDir:"",immortalZhi:"",graveHostZhi:"",mournerZhi:[]});
   var r0=rows()[0], g0=r0.gDetail.day;
   chk(g0.Luse===60 && g0.Suse===70 && g0.Muse===70, "缺项按中性基准补足（L60/S70/M70）");
   chk(g0.W.G===20 && g0.conf==="low" && g0.coverage<0.7, "全缺时覆盖率<70%，conf=low");
   chk(sb.rowTier({score:90,gDetail:{day:g0}})==="low", "conf=low 时最高只显示低档");
-  setup({deed:"安葬",sitMount:"子",longDir:"",immortalZhi:"6",graveHostZhi:"",mournerZhi:[]});
+  setup({deed:"安葬",sitMount:"子",longDir:"",immortalZhi:"6",graveHostZhi:"7",mournerZhi:[]});
   var g1=rows()[0].gDetail.day;
-  chk(g1.Luse===60 && g1.S!==null && g1.conf==="partial", "只缺来龙：补龙按中性60、conf=partial");
+  chk(g1.Luse===60 && g1.S!==null && g1.conf==="partial" && g1.totalConf==="partial", "缺来龙（相主完整）：补龙按中性60、日课/总覆盖均为 partial");
   chk(sb.rowTier({score:90,gDetail:{day:g1}})==="mid", "conf=partial 时不得进高优先（hot 降 mid）");
+  /* r5 P0-3：只填仙命时 M 维度内部仅 60%，不能按整个 M 维度视为已覆盖 */
+  setup({deed:"安葬",sitMount:"子",longDir:"",immortalZhi:"6",graveHostZhi:"",mournerZhi:[]});
+  var gm=rows()[0].gDetail.day;
+  chk(Math.abs(gm.Mcov-0.6)<1e-6 && Math.abs(gm.coverage-(20+25+20*0.6)/85)<1e-6, "M 只填仙命：内部覆盖 60%、日课覆盖按 20×0.6 计");
+  chk(gm.conf==="low" && gm.totalConf==="low", "M 仅仙命且缺龙：日课/总覆盖均为 low");
   /* 同一日期：完整剖面与缺来龙对比，缺项不再因分母缩小而虚高 */
   setup({deed:"安葬",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"],fenjin:"甲子"});
   var gf=rows()[0].gDetail.day;
   chk(gf.conf==="full" && gf.coverage>0.999, "完整剖面 conf=full");
 })();
 
-/* 49) r4：执行顺序——不可用辰恒为30；硬忌日不高于不可用带；低日课不越门槛 */
+/* 49) r4/r5：执行顺序——不可用辰恒为30；硬忌日统一落在 30–44；低日课不越门槛 */
 (function(){
   setup({deed:"安葬",sitMount:"子",longDir:"东北",immortalZhi:"6",graveHostZhi:"7",mournerZhi:["0"]});
-  var bad=0, deadN=0, blockN=0;
+  var bad=0, badFloor=0, deadN=0, blockN=0, hardWithHighHour=0;
   for(var i=0;i<60;i++){
     var ds=new Date(Date.UTC(2027,0,1)+i*86400000).toISOString().slice(0,10);
     sb._dayCache={};
     var rs=sb.evalDay(ds,120,false,null);
     rs.forEach(function(x){
       if(x.gDetail && x.gDetail.hour && x.gDetail.hour.dead){ deadN++; if(x.score!==30) bad++; }
-      if(x.dateStatus==="BLOCKED"){ blockN++; if(x.score>45) bad++; }
+      if(x.dateStatus==="BLOCKED"){ blockN++; if(x.score<30 || x.score>44) badFloor++; }
     });
   }
-  chk(deadN>0 && blockN>0 && bad===0, "60 天组合扫描：冲山/冲仙命恒30、硬忌日不超过45");
+  chk(deadN>0 && blockN>0 && bad===0, "60 天组合扫描：冲山/冲仙命恒30");
+  chk(blockN>0 && badFloor===0, "60 天组合扫描：硬忌日终分全部落在 30–44（不再出现 25–29）");
+  /* 完整公式：cap−pen，floor 30；多硬忌必更低，软忌增加只降不升 */
+  var b1=sb.graveBandScore(80,45,1,0), b2=sb.graveBandScore(80,45,2,0), b3=sb.graveBandScore(80,45,2,3), b4=sb.graveBandScore(80,45,9,9);
+  chk(b1===43 && b2===41 && b3===38, "递减带公式：1硬=43、2硬=41、2硬3软=38");
+  chk(b2>b3 && b3>=30 && b4===30 && Math.min(b1,b2,b3,b4)>=30, "多条硬忌严格更低；软忌只降不升；触底恒 30");
+  /* 6 组合矩阵：日冲/时冲与正常日、硬忌日的交互 */
+  function slotByH(ds, h){ sb._dayCache={}; return sb.evalDay(ds,120,false,null).filter(function(x){return x.slot && x.slot.h===h;})[0]; }
+  /* 找一天硬忌日与一天正常日 */
+  var hardDay=null, normalDay=null;
+  for(var k=0;k<90 && (!hardDay||!normalDay);k++){
+    var d2=new Date(Date.UTC(2027,0,1)+k*86400000).toISOString().slice(0,10);
+    sb._dayCache={};
+    var r0=sb.evalDay(d2,120,false,null)[0];
+    if(!r0) continue;
+    if(r0.dateStatus==="BLOCKED" && !hardDay) hardDay=d2;
+    if(r0.dateStatus!=="BLOCKED" && !normalDay) normalDay=d2;
+  }
+  chk(!!hardDay && !!normalDay, "组合矩阵：可找到硬忌日与正常日");
+  if(hardDay && normalDay){
+    var hp=rows; /* noop */
+    function dayStatus(ds){ sb._dayCache={}; return sb.evalDay(ds,120,false,null)[0].dateStatus; }
+    var hd=dayStatus(hardDay);
+    chk(hd==="BLOCKED", "硬忌日 dateStatus=BLOCKED");
+    var hRows=(function(){ sb._dayCache={}; return sb.evalDay(hardDay,120,false,null); })();
+    chk(hRows.length>0 && hRows.every(function(x){return x.score>=30 && x.score<=44;}), "硬忌日+任意时辰（含高分时辰）：终分不越 44，不能被时辰救回可用");
+    /* 正常日 + 时冲坐山 / 时冲仙命：对应时辰恒 30；这里检查至少存在 dead 时辰为 30 */
+    var nRows=(function(){ sb._dayCache={}; return sb.evalDay(normalDay,120,false,null); })();
+    var deads=nRows.filter(function(x){ return x.gDetail && x.gDetail.hour && x.gDetail.hour.dead; });
+    chk(deads.length>0 && deads.every(function(x){return x.score===30;}), "正常日+时冲坐山/仙命：对应时辰恒 30（组合扫描已覆盖）");
+  }
 })();
 
 console.log(bad? ("bad "+bad) : "bad 0");

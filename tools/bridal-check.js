@@ -26,6 +26,12 @@ chk(r1[0].gDetail.day.PTxt.indexOf("中性")>=0, "无新人信息标注按中性
 setup({brideBirth:{date:"1995-08-12",time:"10:20",city:"上海"},brideZhi:"2"});
 let r2=rows();
 chk(r2[0].gDetail.day.PTxt.indexOf("仅填新娘")>=0, "只填新娘时标注单方计");
+/* 2b) r5：只填生肖时走独立生肖模式（仅年支冲合），不伪装成完整八字、也不走中性 70 */
+setup({brideZhi:"2"});
+let rz=rows()[0];
+let pd=rz.gDetail.day.Pdetail && rz.gDetail.day.Pdetail.bride;
+chk(!!pd && pd.zodiacOnly===true && Math.abs(pd.m-sb.genZhiMatch(rz.gDetail.day.dayZhi||rz.dayZhi, 2))<1e-9, "仅生肖：P 走生肖模式且只用年支冲合");
+chk(rz.gDetail.day.PTxt.indexOf("生肖模式")>=0 || rz.gDetail.day.PTxt.indexOf("仅填新娘生肖")>=0, "仅生肖：明细标注生肖模式");
 
 /* 3) 日冲新人年支：提示级，不封顶整天 */
 const A=sb;
