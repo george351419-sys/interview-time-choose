@@ -68,11 +68,11 @@ ok('排序键：等级降序、日期分 N 降序、日课降序、日期升序�
   const r=S._obResult.active[0];
   sandbox.obToggleDetail('date:'+r.date);
   let hh=renderRoute('#/result');
-  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级（日期不含奇门）') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分') && hh.includes('22 分怎么分') && hh.includes('关系系数表') && hh.includes('本次出生剖面') && hh.includes('5 × 系数 0.2（忌神） = 1') && hh.includes('2 × 系数 0.25 = 0.5') && hh.includes('日期分与等级只由日课＋本命决定');
+  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级（日期不含奇门）') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分') && hh.includes('22 分怎么分') && hh.includes('关系系数表') && hh.includes('本次出生剖面') && hh.includes('5 × 系数 0.2（忌神） = 1') && hh.includes('2 × 系数 0.25 = 0.5') && hh.includes('日期分与等级只由日课＋本命决定') && hh.includes('N（日期分，0–80）') && hh.includes('Q（该时辰奇门分，0–20）');
   const slot0=sandbox.obRankSlots(r)[0];
   sandbox.obToggleDetail('slot:'+r.date+':'+slot0.zhi);
   hh=renderRoute('#/result');
-  const hasSlotDetail=hh.includes('奇门出处') && hh.includes('盘面六因子') && hh.includes('时辰总分') && hh.includes('Q = clamp((') && hh.includes('第 '+slot0.rank+' 名');
+  const hasSlotDetail=hh.includes('奇门出处') && hh.includes('盘面六因子') && hh.includes('时辰总分') && hh.includes('Q = clamp((') && hh.includes('第 '+slot0.rank+' 名') && hh.includes('N 是什么：') && hh.includes('Q 是什么：') && hh.includes('只由日课 D 与本命 P 分层归一，不含奇门') && hh.includes('该时辰的奇门分（0–20）') && hh.includes('时辰总分（0–100）：');
   const cmp=hh.includes('点击看评分明细') && hh.includes('时辰总分');
   ok('点击日期/时辰可看评分来源、每项得分与排名', hasDateDetail && hasSlotDetail && cmp && !hh.includes('undefined'), `rank=${slot0.rank} total=${slot0.total}`);
 })();

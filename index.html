@@ -5634,12 +5634,14 @@ function obSlotDetail(r, s){
   var factors = Object.keys(f).map(function(k){ return k + " " + f[k]; }).join(" · ");
   return '<div class="ob-slot-detail">'+
     '<div class="ob-dtl-line"><span>时辰总分</span><b>'+s.total+'</b><span>第'+(s.rank == null ? "–" : s.rank)+'名'+(s.eligible?'':'（不足覆盖门槛，不参与默认排名）')+'</span></div>'+
-    '<div class="ob-dtl-formula">N '+r.N+'（日课＋本命分层归一） + Q '+s.q+'（奇门 20 分制） = 时辰总分 '+s.total+'</div>'+
+    '<div class="ob-dtl-formula"><b>N 是什么：</b>日期分（0–80），只由日课 D 与本命 P 分层归一，不含奇门。本日 N = 80 × ('+r.dr.D+' + '+r.P+') / (50 + '+r.M+') = '+r.N+'。</div>'+
+    '<div class="ob-dtl-formula"><b>Q 是什么：</b>该时辰的奇门分（0–20），由奇门盘面原始分（30–94）折算，盘面分越高 Q 越高。Q = clamp(('+s.q30+' − 30) ÷ 64 × 20, 0, 20) = '+s.q+'。</div>'+
+    '<div class="ob-dtl-formula"><b>时辰总分（0–100）：</b>N '+r.N+' + Q '+s.q+' = '+s.total+'；只在同一日期内横向比较并排名。</div>'+
     '<div class="ob-dtl-block"><b>奇门出处</b>：'+(q.term || "")+(q.yuan || "")+(q.yinYang || "")+(q.ju == null ? "" : q.ju+"局")+
       '；值符 '+(q.fuStar || "—")+'，值使 '+(q.fuDoor || "—")+
       (use.label ? '；用神 '+use.label+'（'+(use.drop ? "剔除「"+use.drop+"」自身项" : "不剔除")+'）' : "")+'</div>'+
-    '<div class="ob-dtl-block"><b>盘面六因子</b>：'+(factors || "—")+'</div>'+
-    '<div class="ob-dtl-formula">Q = clamp((原盘 '+(s.q30)+' − 30) ÷ 64 × 20, 0, 20) = '+s.q+' / 20；钟表 '+s.clockT+'，窗口覆盖 '+s.overlap+' 分钟'+(s.fixed?'（公司安排时刻命中）':'')+'</div>'+
+    '<div class="ob-dtl-block"><b>盘面六因子</b>：'+(factors || "—")+'；原盘 '+(s.q30)+' 分</div>'+
+    '<div class="ob-dtl-formula"><b>覆盖与钟表：</b>钟表 '+s.clockT+'，窗口覆盖 '+s.overlap+' 分钟'+(s.fixed?'（公司安排时刻命中）':'')+'。</div>'+
     ((notes.length || extra.length) ? '<div class="ob-dtl-block"><b>命中/备注</b>：'+notes.concat(extra).join("；")+'</div>' : '')+
     '</div>';
 }
@@ -5711,12 +5713,13 @@ function obDateDetail(r, includeSlots){
     '<div class="ob-dtl-sec"><div class="ob-dtl-h">② 本命适配 P = '+r.P+' / '+r.M+'</div>'+birthHtml+'</div>'+
     '<div class="ob-dtl-sec"><div class="ob-dtl-h">③ 分层归一与等级（日期不含奇门）</div>'+
       '<div class="ob-dtl-formula">日期分 N = 80 × (D + P) / (50 + M) = 80 × ('+dr.D+' + '+r.P+') / (50 + '+r.M+') = '+r.N+' / 80</div>'+
-      '<div class="ob-dtl-formula">日期分与等级只由日课＋本命决定，继续受硬忌/重忌/个人冲/建除忌限档；奇门不参与日期分、等级和日期排序，只进入 ④ 的每个时辰总分。</div>'+
+      '<div class="ob-dtl-formula">日期分与等级只由日课＋本命决定，继续受硬忌/重忌/个人冲/建除忌限档；奇门不参与日期分、等级和日期排序，只折算为该时辰的 Q（0–20）进入 ④ 的时辰总分 N + Q。</div>'+
       '<div class="ob-dtl-formula">基础等级（按 N 查 '+({none:"无生辰",zodiac:"仅生肖",full:"完整本命"}[bs.mode||"none"])+'标定）：'+r.baseGrade+' → 限档后：<b>'+r.grade+'</b></div>'+
       '<div class="ob-dtl-items">'+rs.no.map(function(x){ return '<span class="ob-dtl-item warn">'+x+'</span>'; }).join("")+'</div>'+
     '</div>'+
     (includeSlots ? '<div class="ob-dtl-sec"><div class="ob-dtl-h">④ 当天各时辰总分与排名</div>'+
-      '<div class="ob-dtl-formula">时辰总分 = N '+r.N+' + 该时辰奇门 Q；同一日期内按总分从高到低排名（不足 30 分钟覆盖的时支只作参考、不参与排名）。点击时辰看奇门原盘与六因子。</div>'+
+      '<div class="ob-dtl-formula"><b>N（日期分，0–80）</b>：日课 D 与本命 P 分层归一的结果，不含奇门（算法见 ③）。<b>Q（该时辰奇门分，0–20）</b>：该时辰奇门盘面原始分（30–94）按 (盘面分 − 30) ÷ 64 × 20 折算。<b>时辰总分 = N + Q</b>（0–100）。</div>'+
+      '<div class="ob-dtl-formula">同一日期内按时辰总分从高到低排名（不足 30 分钟覆盖的时支只作参考、不参与排名）。点击时辰看 N/Q 来源、奇门原盘与六因子。</div>'+
       obSlotsHtml(r, "pickDate", null, true)+'</div>' : '')+
     '</div>';
   return html;
