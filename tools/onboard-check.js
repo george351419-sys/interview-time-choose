@@ -1,4 +1,4 @@
-/* 入职择时 V1.0 规则层回归：T01–T18、T21、T22（T19/T20 见 onboard-page-check / 原回归） */
+/* 入职择时 V1.1 规则层回归：T01–T18、T21–T24（T19/T20 见 onboard-page-check / 原回归） */
 const fs=require('fs'), vm=require('vm');
 const html=fs.readFileSync(__dirname+'/../index.html','utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/<\/?script>/g,'');
@@ -17,14 +17,17 @@ function ok(name,cond,extra){ if(cond){pass++; console.log('ok',name,extra==null
 function dateRange(a0,b0){ const out=[]; let cur=new Date(a0+'T00:00:00Z'), end=new Date(b0+'T00:00:00Z'); while(cur<=end){ out.push(cur.toISOString().slice(0,10)); cur.setUTCDate(cur.getUTCDate()+1);} return out; }
 const d2027=dateRange('2027-01-01','2027-12-31');
 const prof=a.birthProfile(Date.UTC(1990,1,13,15-8,30),120,8);
-const optsFull=extra=>Object.assign({tz:8,birthMode:'full',prof,startMin:420,endMin:660,policy:'unknown',fixedDate:false},extra||{});
-const optsNone=extra=>Object.assign({tz:8,birthMode:'none',startMin:420,endMin:660,policy:'unknown',fixedDate:false},extra||{});
+const optsFull=extra=>Object.assign({tz:8,birthMode:'full',prof,startMin:420,endMin:660,fixedDate:false},extra||{});
+const optsNone=extra=>Object.assign({tz:8,birthMode:'none',startMin:420,endMin:660,fixedDate:false},extra||{});
 
-/* T01 无生辰：奇门仍占 20%，M=0 时 N=80×D/50 */
+/* T01 无生辰：日期分 N=80×D/50，日期层无 Q/T；时辰 q 单独在 0–20 */
 (()=>{
   const s=a.onboardScoreDate('2027-01-08',120,optsNone());
   const expectN=Math.round(80*s.dr.D/50*10)/10;
-  ok('T01 无生辰 M=0、N=80×D/50、Q<=20、T=N+Q', s.M===0 && Math.abs(s.N-expectN)<0.05 && s.Q>=0 && s.Q<=20 && Math.abs(s.T-(s.N+s.Q))<0.05, `D=${s.dr.D} N=${s.N} Q=${s.Q} T=${s.T}`);
+  const qs=s.qr.slots.map(x=>x.q);
+  ok('T01 无生辰 M=0、N=80×D/50、日期无Q/T、时辰q∈[0,20]',
+    s.M===0 && Math.abs(s.N-expectN)<0.05 && s.Q===undefined && s.T===undefined && qs.length>0 && qs.every(x=>x>=0&&x<=20),
+    `D=${s.dr.D} N=${s.N} q=${qs.slice(0,3).join('/')}...`);
 })();
 
 /* T02 仅生肖 M=3 */
@@ -41,15 +44,14 @@ const optsNone=extra=>Object.assign({tz:8,birthMode:'none',startMin:420,endMin:6
   const d='2027-01-08';
   const o=optsFull();
   const s7=a.onboardScoreDate(d,120,o), s30=a.onboardScoreDate(d,120,o);
-  ok('T03 同日不随查询窗口改变分数/等级', s7.N===s30.N && s7.grade===s30.grade && s7.T===s30.T, s7.grade);
+  ok('T03 同日日期分/等级不随查询范围改变', s7.N===s30.N && s7.grade===s30.grade && s7.T===undefined && s7.Q===undefined, s7.grade);
 })();
 
-/* T04 奇门不得跨等级 */
+/* T04 日期层完全不聚合奇门：日期对象没有 Q/T，等级只由 N 与限档决定 */
 (()=>{
-  const sFree=a.onboardScoreDate('2027-01-06',120,optsFull({policy:'free'}));
-  const sAvg=a.onboardScoreDate('2027-01-06',120,optsFull({policy:'unknown'}));
-  const raw=a.obGradeFromN(sFree.N,a.OB_CAL.full);
-  ok('T04 奇门取值不同但等级只随 N（不跨等级）', sFree.grade===sAvg.grade && raw===sFree.baseGrade, `Q ${sAvg.Q}/${sFree.Q} grade=${sFree.grade}`);
+  const s=a.onboardScoreDate('2027-01-06',120,optsFull());
+  const raw=a.obGradeFromN(s.N,a.OB_CAL.full);
+  ok('T04 日期层无 Q/T，基础等级只随 N', s.Q===undefined && s.T===undefined && raw===s.baseGrade, `N=${s.N} base=${s.baseGrade} grade=${s.grade}`);
 })();
 
 /* T05 同源只扣一次 */
@@ -87,18 +89,18 @@ const optsNone=extra=>Object.assign({tz:8,birthMode:'none',startMin:420,endMin:6
   ok('T09 09:30 固定时刻只取巳时', s.qr.hitSlot && s.qr.hitSlot.name==='巳时' && s.qr.valid.length===1 && s.qr.valid[0].zhi===5, s.qr.hitSlot && s.qr.hitSlot.name);
 })();
 
-/* T10 三时辰按时长加权 */
+/* T10 07–12 窗口三个有效时辰：各自保留 q，不再聚合为当天 q */
 (()=>{
-  const q=a.onboardSlots('2027-01-06',120,{tz:8,startMin:420,endMin:720,policy:'unknown'});
+  const q=a.onboardSlots('2027-01-06',120,{tz:8,startMin:420,endMin:720});
   const valid=q.slots.filter(x=>x.eligible);
-  const tw=valid.reduce((s,x)=>s+x.overlap,0);
-  const exp=Math.round(valid.reduce((s,x)=>s+x.q*x.overlap,0)/tw*10)/10;
-  ok('T10 07–12 窗口三个有效时辰，按时长加权', valid.length===3 && Math.abs(q.q-exp)<0.05, `valid=${valid.map(x=>x.name+':'+x.overlap).join(',')} q=${q.q}`);
+  ok('T10 07–12 窗口三个有效时辰，各自有 q 且无聚合 q',
+    valid.length===3 && q.q===undefined && valid.every(x=>x.overlap>=30 && x.q>=0 && x.q<=20),
+    `valid=${valid.map(x=>x.name+':'+x.overlap+' Q'+x.q).join(', ')}`);
 })();
 
 /* T11 2 分钟重叠不默认首选 */
 (()=>{
-  const q=a.onboardSlots('2027-01-06',120,{tz:8,startMin:420,endMin:547,policy:'unknown'});
+  const q=a.onboardSlots('2027-01-06',120,{tz:8,startMin:420,endMin:547});
   const si=q.slots.filter(x=>x.name==='巳时')[0];
   ok('T11 仅重叠 2 分钟的时支不达门槛、不作默认首选', si && si.overlap===2 && si.eligible===false && q.valid.every(x=>x.zhi!==5), si && `overlap=${si.overlap}`);
 })();
@@ -153,6 +155,24 @@ const optsNone=extra=>Object.assign({tz:8,birthMode:'none',startMin:420,endMin:6
   const x=a.onboardScoreDate('2027-01-11',120,optsFull());
   const y=a.onboardScoreDate('2027-01-11',120,optsFull());
   ok('T18 同日重复计算结果稳定', JSON.stringify(x)===JSON.stringify(y));
+})();
+
+/* T23 地支关系系数：修正五行索引后不再一律 0.7；负面优先于六合 */
+(()=>{
+  const a1=a.obBranchRel(9,6,[6,2,9]), a2=a.obBranchRel(9,9,[9]), a3=a.obBranchRel(9,4,[9,4]), a4=a.obBranchRel(0,1,[0,1]), a5=a.obBranchRel(2,11,[2,11]);
+  ok('T23 地支关系：酉午平0.5、酉酉自刑0.25、酉辰六合0.9、子丑六合0.9、寅亥六合但相破优先0.2',
+    a1.coef===0.5 && a2.coef===0.25 && a3.coef===0.9 && a4.coef===0.9 && a5.coef===0.2,
+    `酉午=${a1.coef}(${a1.label}) / 酉酉=${a2.coef} / 酉辰=${a3.coef} / 子丑=${a4.coef} / 寅亥=${a5.coef}(${a5.label})`);
+})();
+
+/* T24 本命明细带基数/系数/关系标签与出生剖面 */
+(()=>{
+  const dr=a.onboardDayRules('2027-01-06',120,{tz:8});
+  const bs=a.onboardBirthScore(prof,dr,'full');
+  const xy=bs.details[0].parts[0], day=bs.details[1].parts[0];
+  ok('T24 本命明细可复核：5×0.2=1（忌神）、2×0.25=0.5（相克）、剖面含日主强弱',
+    xy.base===5 && xy.coef===0.2 && xy.coefWhy==='忌神' && xy.score===1 && day.base===2 && day.coef===0.25 && day.score===0.5 && bs.basis && bs.basis.me==='土',
+    `喜用part=${JSON.stringify(xy)} basis=${JSON.stringify(bs.basis)}`);
 })();
 
 /* T21 冲生肖固定日提示且不淘汰 */

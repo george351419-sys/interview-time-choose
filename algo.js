@@ -2006,11 +2006,11 @@ var OB_SHOU = [9,0,3,6];    /* 守日：春酉 夏子 秋卯 冬午 */
 var OB_PO = {0:9,9:0,6:3,3:6,4:1,1:4,10:7,7:10,2:11,11:2,5:8,8:5}; /* 六破 */
 var OB_SELF_XING = [4,6,9,11]; /* 辰午酉亥自刑 */
 /* 标定版本与分位（V1.0 工程初值，由 tools/calibrate-onboard.js 生成；上线前可重跑） */
-var OB_CAL_VER = "cal-onboard-v1.0";
+var OB_CAL_VER = "cal-onboard-v1.1";
 var OB_CAL = {
   none:   [0.1, 11.2, 24.0],   /* 无生辰：样本 P20/P50/P85（P20 实际为 0，下沿取 0.1 以保留零分日的最低档） */
   zodiac: [3.2, 12.2, 25.4],   /* 仅生肖（M=3） */
-  full:   [14.3, 20.6, 30.3]   /* V1.0 完整本命（M=22） */
+  full:   [13.8, 20.0, 29.7]   /* V1.0 完整本命（M=22）；v1.1 修正地支五行索引后重标 */
 };
 var OB_GRADE_RANK = { "谨慎选择":1, "一般":2, "推荐":3, "优先推荐":4 };
 var OB_RANK_GRADE = { 1:"谨慎选择", 2:"一般", 3:"推荐", 4:"优先推荐" };
@@ -2022,26 +2022,27 @@ function obIsXing(a, b){
   if ([1,10,7].indexOf(a) >= 0 && [1,10,7].indexOf(b) >= 0) return true; /* 丑戌未 */
   return false;
 }
-function obStemCoef(a, b){
-  if (a === b) return 0.7;
-  if (WUHE_GAN[a] === b) return 0.8;
+function obStemRel(a, b){
+  if (a === b) return { coef:0.7, label:"比和" };
+  if (WUHE_GAN[a] === b) return { coef:0.8, label:"天干五合" };
   if ((a === 0 && b === 6) || (a === 6 && b === 0) ||
       (a === 1 && b === 7) || (a === 7 && b === 1) ||
       (a === 2 && b === 8) || (a === 8 && b === 2) ||
-      (a === 3 && b === 9) || (a === 9 && b === 3)) return 0.0;
+      (a === 3 && b === 9) || (a === 9 && b === 3)) return { coef:0.0, label:"天干相冲" };
   var wa = GAN_WX[GAN[a]], wb = GAN_WX[GAN[b]];
-  if (SHENG[wa] === wb || SHENG[wb] === wa) return 0.7;
-  if (KE[wa] === wb || KE[wb] === wa) return 0.25;
-  return 0.5;
+  if (SHENG[wa] === wb || SHENG[wb] === wa) return { coef:0.7, label:"相生" };
+  if (KE[wa] === wb || KE[wb] === wa) return { coef:0.25, label:"相克" };
+  return { coef:0.5, label:"平" };
 }
-function obBranchCoef(dayZ, natalZ, natalSet){
+function obStemCoef(a, b){ return obStemRel(a, b).coef; }
+function obBranchRel(dayZ, natalZ, natalSet){
   var dz = dayZ, nz = natalZ;
-  if (CHONG_ZHI[dz] === nz) return 0.0;
-  if (dz === nz) return OB_SELF_XING.indexOf(dz) >= 0 ? 0.25 : 0.8;
-  if (obIsXing(dz, nz)) return 0.25;
-  if (LIUHAI[dz] === nz) return 0.25;
-  if (OB_PO[dz] === nz) return 0.20;
-  if (LIUHE[dz] === nz) return 0.90;
+  if (CHONG_ZHI[dz] === nz) return { coef:0.0, label:"六冲" };
+  if (dz === nz) return OB_SELF_XING.indexOf(dz) >= 0 ? { coef:0.25, label:"自刑" } : { coef:0.8, label:"同支" };
+  if (obIsXing(dz, nz)) return { coef:0.25, label:"相刑" };
+  if (LIUHAI[dz] === nz) return { coef:0.25, label:"相害" };
+  if (OB_PO[dz] === nz) return { coef:0.20, label:"相破" };
+  if (LIUHE[dz] === nz) return { coef:0.90, label:"六合" };
   /* 三合：命局 + 日支并集 */
   var g = null;
   for (var i=0;i<SANHE_GROUPS.length;i++){
@@ -2051,15 +2052,16 @@ function obBranchCoef(dayZ, natalZ, natalSet){
     var set = {};
     (natalSet || []).forEach(function(x){ set[x] = 1; });
     set[dz] = 1;
-    if (g.every(function(x){ return !!set[x]; })) return 1.0;
+    if (g.every(function(x){ return !!set[x]; })) return { coef:1.0, label:"三合全" };
     var wang = [0,6,3,9].filter(function(x){ return g.indexOf(x) >= 0; })[0];
-    return (dz === wang || nz === wang) ? 0.70 : 0.50;
+    return (dz === wang || nz === wang) ? { coef:0.70, label:"半合" } : { coef:0.50, label:"拱合" };
   }
-  var a = ZHI_WUXING[ZHI[dz]], b = ZHI_WUXING[ZHI[nz]];
-  if (a === b) return 0.70;
-  if (SHENG[a] === b || SHENG[b] === a) return 0.65;
-  return 0.50;
+  var a = ZHI_WUXING[dz], b = ZHI_WUXING[nz];
+  if (SHENG[a] === b || SHENG[b] === a) return { coef:0.65, label:"相生" };
+  if (KE[a] === b || KE[b] === a) return { coef:0.50, label:"相克（按平）" };
+  return { coef:0.50, label:(a === b ? "平（同五行）" : "平") };
 }
+function obBranchCoef(dayZ, natalZ, natalSet){ return obBranchRel(dayZ, natalZ, natalSet).coef; }
 
 function obDedupBad(bad){
   var byGroup = {}, out = [];
@@ -2171,10 +2173,10 @@ function onboardDayRules(dateStr, lon, opts){
 }
 
 /* 喜用系数：V1.0 只用现有的 primary/favored 与强弱推忌，不用“重点忌神”0 系数 */
-function obWxCoef(w, prof){
-  if (!prof) return 0.5;
-  if (w === prof.xiyong) return 1.0;
-  if ((prof.favored || []).indexOf(w) >= 0) return 0.85;
+function obWxCoefInfo(w, prof){
+  if (!prof) return { coef:0.5, label:"中性" };
+  if (w === prof.xiyong) return { coef:1.0, label:"喜用" };
+  if ((prof.favored || []).indexOf(w) >= 0) return { coef:0.85, label:"次喜" };
   var me = prof.me;
   var taboo = [];
   if (prof.strong){
@@ -2184,8 +2186,9 @@ function obWxCoef(w, prof){
     for (var k in KE) if (KE[k] === me) ctrl = k;
     taboo = [ctrl, KE[me], SHENG[me]].filter(Boolean);
   }
-  return taboo.indexOf(w) >= 0 ? 0.20 : 0.50;
+  return taboo.indexOf(w) >= 0 ? { coef:0.20, label:"忌神" } : { coef:0.5, label:"中性" };
 }
+function obWxCoef(w, prof){ return obWxCoefInfo(w, prof).coef; }
 
 /* 本命适配：V1.0 可用 M=22（喜用10+日柱6+年柱3+月柱3）；仅生肖 M=3；无生辰 M=0 */
 function onboardBirthScore(prof, dr, mode, zodiac){
@@ -2221,48 +2224,61 @@ function onboardBirthScore(prof, dr, mode, zodiac){
 
   /* 1) 喜用神 10：日干 5；日支主气 3；其他藏干 2（无其他则并入主气=5） */
   var dgWx = GAN_WX[GAN[dr.dayGan]];
-  var dgC = obWxCoef(dgWx, prof);
+  var dgI = obWxCoefInfo(dgWx, prof), dgC = dgI.coef;
   var hidden = ZHI_HIDE[ZHI[dr.dayZhi]] || [];
   var mainCoef = 0, otherCoef = 0;
   var mainWx = hidden[0] ? GAN_WX[hidden[0]] : "";
-  var branchScore = 0, branchMax = 5;
+  var mainI = obWxCoefInfo(mainWx, prof);
+  var branchScore = 0;
   if (hidden.length <= 1) {
-    mainCoef = obWxCoef(mainWx, prof);
+    mainCoef = mainI.coef;
     branchScore = 5 * mainCoef;
   } else {
-    mainCoef = obWxCoef(mainWx, prof);
+    mainCoef = mainI.coef;
     var others = hidden.slice(1).map(function(g){ return obWxCoef(GAN_WX[g], prof); });
     otherCoef = others.reduce(function(a,b){ return a + b; }, 0) / others.length;
     branchScore = 3 * mainCoef + 2 * otherCoef;
   }
   var xiyongScore = 5 * dgC + branchScore;
-  out.details.push({ key:"xiyong", label:"喜用适配（日干+日支藏干）", score:Math.round(xiyongScore*10)/10, max:10,
-    parts:[{label:"日干"+GAN[dr.dayGan]+"·"+dgWx, score:Math.round(5*dgC*10)/10, coef:dgC},
-           {label:"日支"+ZHI[dr.dayZhi]+"藏干", score:Math.round(branchScore*10)/10, coef:mainCoef, other:otherCoef}] });
+  var xyParts = [{ label:"日干"+GAN[dr.dayGan]+"·"+dgWx, base:5, coef:dgC, coefWhy:dgI.label, score:Math.round(5*dgC*10)/10 }];
+  if (hidden.length <= 1) {
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"藏干·"+mainWx, base:5, coef:mainCoef, coefWhy:mainI.label, score:Math.round(5*mainCoef*10)/10 });
+  } else {
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"主气·"+mainWx, base:3, coef:mainCoef, coefWhy:mainI.label, score:Math.round(3*mainCoef*10)/10 });
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"余气（均系）", base:2, coef:Math.round(otherCoef*1000)/1000, coefWhy:"余气均值", score:Math.round(2*otherCoef*10)/10 });
+  }
+  out.details.push({ key:"xiyong", label:"喜用适配（日干+日支藏干）", score:Math.round(xiyongScore*10)/10, max:10, parts:xyParts });
 
   /* 2) 日柱 6：干 2 + 支 4 */
-  var dsC = obStemCoef(dr.dayGan, ndg);
-  var dbC = obBranchCoef(dr.dayZhi, nd, natalSet);
+  var dsR = obStemRel(dr.dayGan, ndg);
+  var dbR = obBranchRel(dr.dayZhi, nd, natalSet);
+  var dsC = dsR.coef, dbC = dbR.coef;
   var dayScore = 2 * dsC + 4 * dbC;
   out.details.push({ key:"day", label:"本命日柱", score:Math.round(dayScore*10)/10, max:6, parts:[
-    {label:"天干", score:Math.round(2*dsC*10)/10, coef:dsC}, {label:"地支", score:Math.round(4*dbC*10)/10, coef:dbC}] });
+    {label:"天干"+GAN[dr.dayGan]+" vs 本命"+GAN[ndg]+"·"+dsR.label, base:2, score:Math.round(2*dsC*10)/10, coef:dsC},
+    {label:"地支"+ZHI[dr.dayZhi]+" vs 本命"+ZHI[nd]+"·"+dbR.label, base:4, score:Math.round(4*dbC*10)/10, coef:dbC}] });
 
   /* 3) 年柱 3：只年支 */
-  var yC = obBranchCoef(dr.dayZhi, ny, natalSet);
+  var yR = obBranchRel(dr.dayZhi, ny, natalSet);
+  var yC = yR.coef;
   var yScore = 3 * yC;
-  out.details.push({ key:"year", label:"本命年支（生肖）", score:Math.round(yScore*10)/10, max:3, coef:yC });
+  out.details.push({ key:"year", label:"本命年支（生肖）", score:Math.round(yScore*10)/10, max:3, coef:yC,
+    rel:"日支"+ZHI[dr.dayZhi]+" vs 年支"+ZHI[ny]+"·"+yR.label, base:3 });
 
   /* 4) 月柱 3：干 1 + 支 2 */
-  var msC = obStemCoef(dr.dayGan, nmg);
-  var mbC = obBranchCoef(dr.dayZhi, nm, natalSet);
+  var msR = obStemRel(dr.dayGan, nmg);
+  var mbR = obBranchRel(dr.dayZhi, nm, natalSet);
+  var msC = msR.coef, mbC = mbR.coef;
   var mScore = 1 * msC + 2 * mbC;
   out.details.push({ key:"month", label:"本命月柱", score:Math.round(mScore*10)/10, max:3, parts:[
-    {label:"月干", score:Math.round(1*msC*10)/10, coef:msC}, {label:"月支", score:Math.round(2*mbC*10)/10, coef:mbC}] });
+    {label:"月干 vs "+GAN[nmg]+"·"+msR.label, base:1, score:Math.round(1*msC*10)/10, coef:msC},
+    {label:"月支 vs "+ZHI[nm]+"·"+mbR.label, base:2, score:Math.round(2*mbC*10)/10, coef:mbC}] });
 
   out.P = Math.round((xiyongScore + dayScore + yScore + mScore) * 10) / 10;
   out.M = 22;
   out.clashYear = CHONG_ZHI[ny] === dr.dayZhi;
   out.clashDay = CHONG_ZHI[nd] === dr.dayZhi;
+  out.basis = { me:prof.me, strong:!!prof.strong, xiyong:prof.xiyong, favored:(prof.favored || []).slice() };
   return out;
 }
 
@@ -2320,8 +2336,8 @@ function obClockInSlot(min, c){
   return m >= c.start || m < c.end;
 }
 
-/* 计算某日窗口内各时辰的 Q20 与重叠分钟
-   opts: {tz,dst, startMin,endMin, policy:'unknown'|'free'|'stable', fixedMin:null|minutes} */
+/* 计算某日窗口内各时辰的 Q20 与重叠分钟（奇门只精确到时辰，不再聚合为“当天奇门分”）
+   opts: {tz,dst, startMin,endMin, fixedMin:null|minutes} */
 function onboardSlots(dateStr, lon, opts){
   opts = opts || {};
   var tz = (opts.tz == null ? 8 : opts.tz);
@@ -2346,7 +2362,7 @@ function onboardSlots(dateStr, lon, opts){
       overlap:Math.round(overlap), eligible:eligible, fixed:isHit, q30:r.score, q:Math.round(q20*10)/10,
       scoreObj:r });
   }
-  /* 固定时刻优先用命中的时支（即使它不在窗口重叠列表里）；否则在有效时辰里取最高/加权 */
+  /* 固定时刻优先用命中的时支（即使它不在窗口重叠列表里）；否则列出有效时辰，由时辰排行逐时比较 */
   var hitSlot = out.filter(function(x){ return x.fixed; })[0] || null;
   var valid = hitSlot ? [hitSlot] : out.filter(function(x){ return x.eligible; });
   var fallback = false;
@@ -2354,24 +2370,12 @@ function onboardSlots(dateStr, lon, opts){
     valid = out.slice().sort(function(a,b){ return b.overlap - a.overlap; });
     fallback = true;
   }
-  var q = 0, qMin = 0, qMax = 0;
-  if (valid.length) {
-    qMin = Math.min.apply(null, valid.map(function(x){ return x.q; }));
-    qMax = Math.max.apply(null, valid.map(function(x){ return x.q; }));
-    if (hitSlot) {
-      q = hitSlot.q;
-    } else if (opts.policy === "free") {
-      q = qMax;
-    } else {
-      var tw = valid.reduce(function(a,x){ return a + (x.overlap || 1); }, 0);
-      q = valid.reduce(function(a,x){ return a + x.q * (x.overlap || 1); }, 0) / tw;
-    }
-  }
-  return { slots:out, valid:valid, q:Math.round(q*10)/10, qMin:qMin, qMax:qMax,
+  return { slots:out, valid:valid,
     fallback:fallback, startMin:startMin, endMin:endMin, winLen:winLen, hitSlot:hitSlot };
 }
 
-/* 整合单日：N + Q = T；等级只由 N 决定，再受硬忌/重忌/个人冲/建除忌限档 */
+/* 整合单日：只算日课本命分 N（0–80），不把奇门聚合进日期；等级由 N 与硬忌/重忌/个人冲/建除忌限档决定。
+   奇门 Q 只在时辰层计算，时辰总分 = N + 该时辰 Q。 */
 function onboardScoreDate(dateStr, lon, opts){
   opts = opts || {};
   var base = onboardDateBase(dateStr, lon, opts);
@@ -2387,10 +2391,9 @@ function onboardScoreDate(dateStr, lon, opts){
   var grade = obApplyCaps(base.baseGrade, caps);
   var excludeAuto = !fixedDate && (base.dr.excludeAuto || base.bs.clashYear);
   var qr = onboardSlots(dateStr, lon, opts);
-  var T = Math.round((base.N + qr.q) * 10) / 10;
   return {
-    date:dateStr, dr:base.dr, bs:base.bs, P:base.P, M:base.M, N:base.N, Q:qr.q, qMin:qr.qMin, qMax:qr.qMax,
-    T:T, baseGrade:base.baseGrade, grade:grade, excludeAuto:excludeAuto,
+    date:dateStr, dr:base.dr, bs:base.bs, P:base.P, M:base.M, N:base.N,
+    baseGrade:base.baseGrade, grade:grade, excludeAuto:excludeAuto,
     fixedHard:base.dr.hard.length > 0, fixedClash:base.bs.clashYear || base.bs.clashDay,
     qr:qr
   };
@@ -2401,5 +2404,5 @@ var SLOT_NAME = ["子时","丑时","寅时","卯时","辰时","巳时","午时",
 
 /* ---------- 导出 ---------- */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, zhoutangIndex, lunarMonthDays, ZHOUTANG, BAZHUAN, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, SISHA_MOUNT, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS, onboardDayRules, onboardBirthScore, onboardDateBase, onboardSlots, onboardScoreDate, OB_CAL, OB_CAL_VER, obGradeFromN, obApplyCaps, obSlotClock, obStemCoef, obBranchCoef, obDedupBad, OB_B, OB_PO, _isLiJue };
+  module.exports = { toJD, jdToParts, sunLon, yearTerms, findTermJD, fourPillars, dzeYearIndex, dzeYearCalendar, xiuOf, zhoutangIndex, lunarMonthDays, ZHOUTANG, BAZHUAN, xiuIndex, XIU_NAME, XIU_LUCK, qimenPan, scoreMoment, sceneWeights, noteAdj, noteAdjTags, NOTE_RULES, relation, DIR_PAL, birthProfile, ganzhiName, dayGZ, slotMoment, solarOffset, fiveYellowZhi: _fiveYellowZhi, GAN, ZHI, dayRules, lunarFromDate, jianStar, DAYI_MONTH, XIAOLI_MONTH, LIUHE, SANHE_GROUPS, LIUHAI, SISHA_ZHI, SISHA_MOUNT, DIR_ZHI, SHI_E, HONGSHA_ZHI, XISHEN_DIR, BUJIANG, MOUNTAINS, TIANDE, TIANDE_PAL, YUEDE_GAN, TIANXI_ZHI, RIMA_ZHI, BASHA_ZHI, JIESHA_GROUP, ZHONGSANG_GAN, SANSANG_ZHI, FURI_GAN, CHONGRI_ZHI, SHICHEN_SHEN, shichenShen, QINGLONG_START, SHICHEN_SHEN_NAME, SHICHEN_SHEN_HUANG, MINGFEI_RI, MINGFEI_DUI, YINFU_PAIR, JINSHEN_ZHI, LU_ZHI, EMPOWER_ZHI, ZHI_WUXING, GUIREN, XUNLUO_MOUNTAIN, CHUANLUO_MOUNTAIN, LUOSHA_GUA_ZHI, MOUNTAIN_GUA, GRAVE_GUIDE, gzIndex, longRel, longRelWx, dirWx, DIR_WUXING, nayinWx, NAYIN_WX, RUINIAN_TIME, TIAN_SHE, SANHE_GROUPS, onboardDayRules, onboardBirthScore, onboardDateBase, onboardSlots, onboardScoreDate, OB_CAL, OB_CAL_VER, obGradeFromN, obApplyCaps, obSlotClock, obStemRel, obBranchRel, obStemCoef, obBranchCoef, obWxCoef, obWxCoefInfo, obDedupBad, OB_B, OB_PO, _isLiJue };
 }

@@ -1,4 +1,4 @@
-/* 入职择时 V1.0 页面层回归：三入口、全强忌不首选、周末保留、2 分钟重叠、历史复现、固定日强忌 UI */
+/* 入职择时 V1.1 页面层回归：三入口、日期去奇门、评分明细、时辰排名、历史复现 */
 const fs=require('fs'), vm=require('vm');
 const html=fs.readFileSync(__dirname+'/../index.html','utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/g).pop().replace(/<\/?script>/g,'');
@@ -19,7 +19,7 @@ function resetS(onb){
     scene:'onboard', city:'', tz:8, dst:false, date:'', dateEnd:'', cands:[], cand:sandbox.DEFAULT_CAND.slice(),
     birthDate:'1990-02-13', birthTime:'15:30', birthCity:'', birthCal:'solar', birthLunar:null,
     onboardMode:'pickDate', onboardDateMode:'range', onboardWinStart:'07:00', onboardWinEnd:'11:00',
-    onboardPolicy:'unknown', onboardFixed:'09:30', onboardBirthMode:'full', onboardZodiac:'', onboardFolkStrict:false,
+    onboardFixed:'09:30', onboardBirthMode:'full', onboardZodiac:'', onboardFolkStrict:false,
     _savedId:null, _obResult:null
   }, onb||{});
   S.lon=sandbox.cityLon(S.city); sandbox._dayCache={}; sandbox._obResult=null;
@@ -30,7 +30,7 @@ function renderRoute(hash){ sandbox.location.hash=hash; sandbox._obResult=S._obR
 resetS();
 let h=renderRoute('#/input');
 ok('输入页包含第五场景「入职」与三种入口', h.includes('data-scene="onboard"') && h.includes('data-obmode="pickDate"') && h.includes('data-obmode="pickTime"') && h.includes('data-obmode="fixed"') && h.includes('选入职日期') && h.includes('选报到时间') && h.includes('data-obbirth="full"'));
-ok('输入页默认窗口 07–11 且含本命口径说明', h.includes('07:00') && h.includes('11:00') && h.includes('本命适配共 22 分'));
+ok('输入页默认窗口 07–11、含本命口径说明且已去掉奇门日均选择器', h.includes('07:00') && h.includes('11:00') && h.includes('本命适配共 22 分') && !h.includes('data-obpolicy') && h.includes('不取当天奇门平均分'));
 
 /* T03 页面层：7 天与 30 天同日分数等级一致 */
 resetS({ date:'2027-01-04', dateEnd:'2027-01-10', onboardBirthMode:'full' });
@@ -39,13 +39,13 @@ const row7=r7.rows.filter(r=>r.date==='2027-01-08')[0];
 resetS({ date:'2027-01-04', dateEnd:'2027-02-02', onboardBirthMode:'full' });
 let r30=sandbox.obCompute();
 const row30=r30.rows.filter(r=>r.date==='2027-01-08')[0];
-ok('T03 7 天/30 天同日 T、N、等级完全一致', row7 && row30 && row7.T===row30.T && row7.N===row30.N && row7.grade===row30.grade, `${row7.T}/${row7.grade}`);
+ok('T03 7 天/30 天同日日期分 N/等级完全一致且无日期级 T/Q', row7 && row30 && row7.N===row30.N && row7.grade===row30.grade && row7.T===undefined && row7.Q===undefined && row30.T===undefined, `${row7.N}/${row7.grade}`);
 
 /* 首选卡与横向对比渲染 */
 resetS({ date:'2027-01-04', dateEnd:'2027-01-14', onboardBirthMode:'full' });
 h=renderRoute('#/result');
-ok('结果页有首选卡、分层分数、横向对比且无 undefined', h.includes('首选日期') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('奇门 /20') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.0') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
-ok('排序键：等级降序、T 降序、日期升序可验证', (()=>{ const a=S._obResult.active; for(let i=1;i<a.length;i++){ const x=a[i-1],y=a[i]; const gx=sandbox.OB_GRADE_RANK[x.grade],gy=sandbox.OB_GRADE_RANK[y.grade]; if(gx<gy) return false; if(gx===gy){ if(x.T<y.T-1e-9) return false; if(Math.abs(x.T-y.T)<1e-9 && x.date>y.date) return false; } } return a.length>0; })());
+ok('结果页有首选卡、日期分/日课/本命/最高时辰、横向对比且无日期级奇门', h.includes('首选日期') && h.includes('日期分 /80') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('最高时辰') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.1') && !h.includes('综合 T') && !h.includes('奇门 /20') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
+ok('排序键：等级降序、日期分 N 降序、日课降序、日期升序可验证', (()=>{ const a=S._obResult.active; for(let i=1;i<a.length;i++){ const x=a[i-1],y=a[i]; const gx=sandbox.OB_GRADE_RANK[x.grade],gy=sandbox.OB_GRADE_RANK[y.grade]; if(gx<gy) return false; if(gx===gy){ if(x.N<y.N-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && x.dr.D<y.dr.D-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && Math.abs(x.dr.D-y.dr.D)<1e-9 && x.date>y.date) return false; } } return a.length>0; })());
 
 
 /* 评分来源明细 & 时辰总分/排名 */
@@ -53,7 +53,7 @@ ok('排序键：等级降序、T 降序、日期升序可验证', (()=>{ const a
   const r=S._obResult.active[0];
   sandbox.obToggleDetail('date:'+r.date);
   let hh=renderRoute('#/result');
-  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分');
+  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级（日期不含奇门）') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分') && hh.includes('22 分怎么分') && hh.includes('关系系数表') && hh.includes('本次出生剖面') && hh.includes('5 × 系数 0.2（忌神） = 1') && hh.includes('2 × 系数 0.25 = 0.5') && hh.includes('日期分与等级只由日课＋本命决定');
   const slot0=sandbox.obRankSlots(r)[0];
   sandbox.obToggleDetail('slot:'+r.date+':'+slot0.zhi);
   hh=renderRoute('#/result');
@@ -81,7 +81,7 @@ h=renderRoute('#/result');
 ok('T08 固定候选中周六周日都保留', ds.includes('2027-01-09') && ds.includes('2027-01-10') && S._obResult.rows.length===2 && h.includes('1/9') && h.includes('1/10'), ds.join(','));
 
 /* T11 2 分钟重叠不成为默认首选 */
-resetS({ date:'2027-01-06', dateEnd:'2027-01-06', onboardWinStart:'07:00', onboardWinEnd:'09:07', onboardPolicy:'unknown', onboardBirthMode:'none' });
+resetS({ date:'2027-01-06', dateEnd:'2027-01-06', onboardWinStart:'07:00', onboardWinEnd:'09:07', onboardBirthMode:'none' });
 sandbox.obCompute();
 const rr=S._obResult.rows[0];
 const si=rr.qr.slots.filter(s=>s.name==='巳时')[0];
@@ -94,7 +94,7 @@ resetS({ date:'2027-01-06', dateEnd:'2027-01-06', onboardMode:'pickTime', onboar
 sandbox.obCompute();
 const pt=S._obResult.rows[0];
 h=renderRoute('#/result');
-ok('pickTime 日期已定，Q 取窗口内最高时辰', Math.abs(pt.Q-pt.qr.qMax)<0.05 && h.includes('日期已定') && h.includes('窗口内各时辰'));
+ok('pickTime 日期已定：日期层无 Q/T，时辰层各自带 Q 与总分排名', pt.Q===undefined && pt.T===undefined && pt.qr.valid.length>0 && h.includes('日期已定') && h.includes('窗口内各时辰总分与排名') && h.includes('日期分 /80') && !h.includes('当天时辰 Q 范围'));
 
 /* T06 固定日强忌仍出时段与“以公司安排为准” */
 resetS({ date:'2027-01-03', dateEnd:'', onboardMode:'fixed', onboardFixed:'09:30', onboardBirthMode:'none' });
@@ -121,7 +121,7 @@ const before=S._obResult.active.map(sandbox.obResultSummaryRow);
 sandbox.saveRecord();
 const recs=sandbox.loadRecords();
 const rec=recs[0];
-ok('T19a 历史保存版本/时区/经度/窗口/明细', !!rec && rec.scene==='onboard' && rec.onboard.versions.cal==='cal-onboard-v1.0' && rec.onboard.versions.algo==='onboard-1.0' && rec.tz===8 && rec.onboard.winStart==='07:00' && rec.onboard.details.length===before.length, rec&&rec.id);
+ok('T19a 历史保存版本/时区/经度/窗口/明细（日期级无 T/Q）', !!rec && rec.scene==='onboard' && rec.onboard.versions.cal==='cal-onboard-v1.1' && rec.onboard.versions.algo==='onboard-1.1' && rec.tz===8 && rec.onboard.winStart==='07:00' && rec.onboard.details.length===before.length && before.every(x=>x.T===undefined && x.Q===undefined && x.N!=null && x.topTotal!=null) && rec.rows.every(x=>x.t.indexOf('日期分 ')===0), rec&&rec.id);
 resetS();
 sandbox.restoreRecord(rec.id);
 const after=S._obResult.active.map(sandbox.obResultSummaryRow);
@@ -135,7 +135,7 @@ const act=S._obResult.active;
 let tieOk=true;
 for(let i=1;i<act.length;i++){
   const x=act[i-1], y=act[i];
-  if(x.grade===y.grade && Math.abs(x.T-y.T)<1e-9 && x.date>y.date) tieOk=false;
+  if(x.grade===y.grade && Math.abs(x.N-y.N)<1e-9 && Math.abs(x.dr.D-y.dr.D)<1e-9 && x.date>y.date) tieOk=false;
 }
 ok('T18b 同等级同分按日期升序', tieOk);
 
