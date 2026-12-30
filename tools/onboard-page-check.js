@@ -59,7 +59,7 @@ ok('T03 7 天/30 天同日日期分 N/等级完全一致且无日期级 T/Q', ro
 /* 首选卡与横向对比渲染 */
 resetS({ date:'2027-01-04', dateEnd:'2027-01-14', onboardBirthMode:'full' });
 h=renderRoute('#/result');
-ok('结果页有首选卡、日期分/日课/本命/最高时辰、横向对比且无日期级奇门', h.includes('首选日期') && h.includes('日期分 /80') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('最高时辰') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.1.1') && !h.includes('综合 T') && !h.includes('奇门 /20') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
+ok('结果页有首选卡、日期分/日课/本命/最高时辰、横向对比且无日期级奇门', h.includes('首选日期') && h.includes('日期分 /80') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('最高时辰') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.1.1') && h.includes('四档怎么分') && h.includes('优先推荐 ≥29.7') && h.includes('谨慎选择 <13.8') && !h.includes('综合 T') && !h.includes('奇门 /20') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
 ok('横向对比显示排序位次、排序规则与限档原因', h.includes('ob-cmp-rank') && h.includes('日期怎么排') && h.includes('原优先推荐 → 推荐（重忌1项限档）') && h.includes('日期分（同档比较）') && h.includes('不参与日期排名'));
 ok('排序键：等级降序、日期分 N 降序、日课降序、日期升序可验证', (()=>{ const a=S._obResult.active; for(let i=1;i<a.length;i++){ const x=a[i-1],y=a[i]; const gx=sandbox.OB_GRADE_RANK[x.grade],gy=sandbox.OB_GRADE_RANK[y.grade]; if(gx<gy) return false; if(gx===gy){ if(x.N<y.N-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && x.dr.D<y.dr.D-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && Math.abs(x.dr.D-y.dr.D)<1e-9 && x.date>y.date) return false; } } return a.length>0; })());
 
@@ -69,7 +69,7 @@ ok('排序键：等级降序、日期分 N 降序、日课降序、日期升序�
   const r=S._obResult.active[0];
   sandbox.obToggleDetail('date:'+r.date);
   let hh=renderRoute('#/result');
-  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级（日期不含奇门）') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分') && hh.includes('22 分怎么分') && hh.includes('关系系数表') && hh.includes('本次出生剖面') && hh.includes('5 × 系数 0.2（忌神） = 1') && hh.includes('2 × 系数 0.25 = 0.5') && hh.includes('日期分与等级只由日课＋本命决定') && hh.includes('N（日期分，0–80）') && hh.includes('Q（该时辰奇门分，0–20）');
+  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级（日期不含奇门）') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分') && hh.includes('22 分怎么分') && hh.includes('关系系数表') && hh.includes('本次出生剖面') && hh.includes('5 × 系数 0.2（忌神） = 1') && hh.includes('2 × 系数 0.25 = 0.5') && hh.includes('日期分与等级只由日课＋本命决定') && hh.includes('N（日期分，0–80）') && hh.includes('Q（该时辰奇门分，0–20）') && hh.includes('四档定义（按日期分 N，0–80）') && hh.includes('四档阈值（N/80）') && hh.includes('限档规则') && hh.includes('重忌 1 项最高推荐') && hh.includes('冲本命日支最高一般') && hh.includes('不是吉凶概率');
   const slot0=sandbox.obRankSlots(r)[0];
   sandbox.obToggleDetail('slot:'+r.date+':'+slot0.zhi);
   hh=renderRoute('#/result');
