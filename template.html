@@ -248,6 +248,8 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .ob-excluded{border:1px dashed var(--line);border-radius:10px;padding:4px 10px;background:var(--paper2);}
 .ob-ex-row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;padding:6px 0;border-bottom:1px solid var(--line);color:var(--ink2);}
 .ob-ex-row:last-child{border-bottom:0;}
+.ob-ex-row.clickable{cursor:pointer;}
+.ob-best-rank{font-size:11px;color:var(--ink2);font-weight:400;margin-left:4px;}
 .ob-empty{padding:18px;font-size:13px;line-height:1.75;color:var(--ink2);margin-bottom:10px;}
 .ob-fixed-banner{font-size:12.5px;line-height:1.7;background:var(--paper2);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px;padding:9px 11px;margin-bottom:10px;color:var(--ink2);}
 .ob-fixed-banner b{color:var(--ink);}
@@ -263,6 +265,34 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .ob-slot-meta{font-size:10.5px;color:var(--ink3);margin-top:4px;line-height:1.55;}
 .ob-actions{margin-top:18px;}
 .ob-actions .btn{margin-top:10px;}
+.ob-detail-link{margin-top:11px;padding:9px 10px;border:1px dashed var(--line);border-radius:8px;text-align:center;font-size:11.5px;color:var(--red);cursor:pointer;background:var(--paper);}
+.ob-cmp.clickable,.ob-slot.clickable{cursor:pointer;}
+.ob-cmp-hint{font-size:9.5px;color:var(--red);margin-top:5px;text-align:right;}
+.ob-rank{font-size:10px;color:var(--gold);border:1px solid #D8C19A;border-radius:999px;padding:1px 6px;white-space:nowrap;}
+.ob-total{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap;}
+.ob-slot-hd em + .ob-total{margin-left:auto;}
+.ob-slot-tap{font-size:10px;color:var(--red);margin-top:5px;text-align:right;}
+.ob-slot-detail{margin-top:9px;padding:10px;border-radius:8px;background:var(--paper);border:1px solid var(--line);}
+.ob-dtl-line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--ink3);}
+.ob-dtl-line b{font-family:var(--serif);font-size:18px;color:var(--ink);}
+.ob-dtl-formula{font-size:10.5px;color:var(--ink3);line-height:1.65;margin:5px 0;}
+.ob-dtl-block{font-size:11px;color:var(--ink2);line-height:1.7;margin:5px 0;}
+.ob-dtl-block b,.ob-dtl-sub b{color:var(--ink);}
+.ob-detail{padding:15px;margin:4px 0 10px;}
+.ob-detail-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:9px;border-bottom:1px solid var(--line);}
+.ob-detail-hd b{display:block;font-family:var(--serif);font-size:16px;}
+.ob-detail-hd span{font-size:11px;color:var(--ink3);}
+.ob-detail-close{border:1px solid var(--line);background:var(--paper);color:var(--ink2);border-radius:999px;padding:4px 9px;font-size:10.5px;font-family:inherit;cursor:pointer;white-space:nowrap;}
+.ob-dtl-sec{padding-top:12px;margin-top:12px;border-top:1px dashed var(--line);}
+.ob-dtl-sec:first-of-type{border-top:0;margin-top:0;}
+.ob-dtl-h{font-family:var(--serif);font-size:13px;font-weight:600;margin-bottom:5px;}
+.ob-dtl-sub{font-size:11.5px;color:var(--ink2);line-height:1.7;margin:6px 0;}
+.ob-dtl-items{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;}
+.ob-dtl-item{display:inline-block;font-size:10.5px;line-height:1.5;padding:2px 6px;border-radius:5px;background:var(--paper);border:1px solid var(--line);color:var(--ink2);}
+.ob-dtl-item.hit{color:#2E6A4D;border-color:#B8D6C4;background:#F0F7F2;}
+.ob-dtl-item.bad{color:#8E2F22;border-color:#DDAFA6;background:#FBF0EC;}
+.ob-dtl-item.warn{color:#8A5A16;border-color:#E0C89A;background:#FBF4E4;}
+.ob-dtl-none{font-size:10.5px;color:var(--ink3);}
 @media (max-width:420px){
   .ob-reasons{grid-template-columns:1fr;}
   .ob-metrics{grid-template-columns:repeat(2,1fr);}
@@ -379,7 +409,7 @@ var S = {
   /* v6.2 嫁娶：双方生辰（date/time/city）、核心事项、翁姑在世（周堂回避条件） */
   brideBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, groomBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, mact:"拜堂", wengu:"both",
   /* 入职择时 v1.0（方案 v0.3） */
-  onboardMode:"pickDate", onboardDateMode:"range", onboardWinStart:"07:00", onboardWinEnd:"11:00", onboardPolicy:"unknown", onboardFixed:"09:30", onboardBirthMode:"full", onboardZodiac:"", onboardFolkStrict:false,
+  onboardMode:"pickDate", onboardDateMode:"range", onboardWinStart:"07:00", onboardWinEnd:"11:00", onboardPolicy:"unknown", onboardFixed:"09:30", onboardBirthMode:"full", onboardZodiac:"", onboardFolkStrict:false, onboardOpen:"",
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", birthCal:"solar", birthLunar:null, gender:"f", job:"money", topic:"cap"
 };
@@ -3010,6 +3040,7 @@ function obEnsureState(){
   if (!S.onboardFixed) S.onboardFixed = "09:30";
   if (!S.onboardBirthMode) S.onboardBirthMode = "full";
   if (S.onboardZodiac == null) S.onboardZodiac = "";
+  if (S.onboardOpen == null) S.onboardOpen = "";
   S.onboardFolkStrict = !!S.onboardFolkStrict;
 }
 function obCityLon(){ return cityLon(S.city); }
@@ -3018,13 +3049,15 @@ function obBirthProfile(){
   return _birthProfileOf({ date:S.birthDate, time:S.birthTime || "12:00", city:S.birthCity || "" });
 }
 function obDateList(){
-  if (S.onboardMode === "pickDate" && S.onboardDateMode === "multi") {
-    var seen = {}, out = [];
-    (S.cands || []).forEach(function(c){ if (c && validDate(c.date) && !seen[c.date]) { seen[c.date]=1; out.push(c.date); } });
-    return out.sort();
+  if (S.onboardMode === "pickDate") {
+    if (S.onboardDateMode === "multi") {
+      var seen = {}, out = [];
+      (S.cands || []).forEach(function(c){ if (c && validDate(c.date) && !seen[c.date]) { seen[c.date]=1; out.push(c.date); } });
+      return out.sort();
+    }
+    return dateRangeDates();
   }
   var a = validDate(S.date) ? S.date : todayStr();
-  if (S.onboardMode !== "pickDate" || S.onboardDateMode === "range") return dateRangeDates();
   return [a];
 }
 function obWindow(){
@@ -3056,6 +3089,7 @@ function obValidate(){
   return true;
 }
 function obCompute(){
+  S.onboardOpen = "";
   var fixedDate = (S.onboardMode !== "pickDate") || S.onboardDateMode === "multi";
   var opts = obOpts(fixedDate);
   var lon = obCityLon();
@@ -3126,6 +3160,8 @@ function obCard(r, mode, topSlot){
   if (r.bs.clashYear) warn.push("冲本命年支（生肖）");
   if (r.bs.clashDay) warn.push("冲本命日支");
   var bestName = topSlot ? topSlot.name+" "+topSlot.clockT : "—";
+  var rkTop = topSlot ? (obRankSlots(r).filter(function(x){ return x.zhi===topSlot.zhi; })[0] || null) : null;
+  var bestExtra = rkTop ? (' <span class="ob-best-rank">第 '+rkTop.rank+' 名 · 总分 '+rkTop.total+'</span>') : '';
   return '<div class="ob-card card">'+
     '<div class="ob-card-hd">'+
       '<div><div class="ob-date">'+obDateLabel(r.date)+'</div><div class="ob-gz">'+r.dr.dayGZ+'日 · '+r.dr.jian+'日'+(r.dr.lunar?(' · 农历'+(r.dr.lunar.month)+'月'+(r.dr.lunar.day)+'日'):'')+'</div></div>'+
@@ -3138,26 +3174,133 @@ function obCard(r, mode, topSlot){
       '<div><span>奇门 /20</span><b>'+r.Q+'</b></div>'+
     '</div>'+
     '<div class="ob-formula">T = N + Q = '+r.N+'（日课与本命分层归一 80 分）+ '+r.Q+'（奇门 20 分）</div>'+
-    (bestName !== "—" ? '<div class="ob-bestline">'+(mode==='pickTime'?'推荐时段':(mode==='pickDate'?(S.onboardPolicy==='free'?'首选时段':'当天最高分时辰（参考）'):'公司安排时段'))+'：<b>'+bestName+'</b>'+(r.qr.fallback?' <span class="ob-warn">窗口不足 30 分钟，按时长最长时辰兜底</span>':'')+'</div>' : '')+
+    (bestName !== "—" ? '<div class="ob-bestline">'+(mode==='pickTime'?'推荐时段':(mode==='pickDate'?(S.onboardPolicy==='free'?'首选时段':'当天最高分时辰（参考）'):'公司安排时段'))+'：<b>'+bestName+'</b>'+bestExtra+(r.qr.fallback?' <span class="ob-warn">窗口不足 30 分钟，按时长最长时辰兜底</span>':'')+'</div>' : '')+
     (warn.length ? '<div class="ob-warnbox">'+warn.map(function(x){ return '<div>⚠ '+x+(mode==='pickDate'&&!r.excludeAuto?'（已限档）':'')+'</div>'; }).join('')+'</div>' : '')+
     '<div class="ob-reasons"><div><b>推荐/加分原因</b><ul>'+rs.yes.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul></div>'+
     '<div><b>限档/不推荐原因</b><ul>'+rs.no.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul></div></div>'+
+    '<div class="ob-detail-link" onclick="obToggleDetail(\'date:'+r.date+'\')">'+((S.onboardOpen||'')==='date:'+r.date||(S.onboardOpen||'').indexOf('slot:'+r.date+':')===0?'收起评分来源 ▴':'查看评分来源与每一项得分 ▾')+'</div>'+
     '</div>';
 }
-function obSlotsHtml(r, mode, selectedZhi){
-  var slots = r.qr.slots || [];
+function obToggleDetail(key){
+  S.onboardOpen = (S.onboardOpen === key) ? "" : key;
+  render(true);
+}
+function obRankSlots(r){
+  var arr = (r.qr && r.qr.slots ? r.qr.slots.slice() : []);
+  arr.forEach(function(s){ s.total = Math.round((r.N + s.q) * 10) / 10; });
+  arr.sort(function(a,b){
+    if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+    if (Math.abs(b.total - a.total) > 1e-9) return b.total - a.total;
+    return a.clock.start - b.clock.start;
+  });
+  var rank = 0;
+  arr.forEach(function(s){ if (s.eligible) { rank++; s.rank = rank; } else s.rank = null; });
+  return arr;
+}
+var OB_G_NAMES = ["天德","天德合","月德","月德合","天赦","天愿","月恩","四相","时德"];
+var OB_W_NAMES = ["王日","官日","守日","相日","临日","吉期","天喜","驿马","民日"];
+function obSlotDetail(r, s){
+  var so = s.scoreObj || {}, det = so.detail || {}, mine = det.mine || {}, f = mine.f || {};
+  var q = so.qimen || {}, calc = so.calc || {}, use = det.use || calc.use || {};
+  var notes = [];
+  (mine.notes || []).concat(mine.geNote || [], mine.zhouNote || []).forEach(function(x){ if (x && notes.indexOf(x) < 0) notes.push(x); });
+  var extra = [];
+  if (mine.doorRel) extra.push("门关系：" + mine.doorRel);
+  if (mine.cs) extra.push("十二长生：" + mine.cs);
+  if (mine.jixing) extra.push("六仪击刑");
+  if (mine.kongStatus) extra.push("空亡：" + mine.kongStatus);
+  if (mine.muStatus) extra.push("入墓：" + mine.muStatus);
+  var factors = Object.keys(f).map(function(k){ return k + " " + f[k]; }).join(" · ");
+  return '<div class="ob-slot-detail">'+
+    '<div class="ob-dtl-line"><span>时辰总分</span><b>'+s.total+'</b><span>第'+(s.rank == null ? "–" : s.rank)+'名'+(s.eligible?'':'（不足覆盖门槛，不参与默认排名）')+'</span></div>'+
+    '<div class="ob-dtl-formula">N '+r.N+'（日课＋本命分层归一） + Q '+s.q+'（奇门 20 分制） = 时辰总分 '+s.total+'</div>'+
+    '<div class="ob-dtl-block"><b>奇门出处</b>：'+(q.term || "")+(q.yuan || "")+(q.yinYang || "")+(q.ju == null ? "" : q.ju+"局")+
+      '；值符 '+(q.fuStar || "—")+'，值使 '+(q.fuDoor || "—")+
+      (use.label ? '；用神 '+use.label+'（'+(use.drop ? "剔除「"+use.drop+"」自身项" : "不剔除")+'）' : "")+'</div>'+
+    '<div class="ob-dtl-block"><b>盘面六因子</b>：'+(factors || "—")+'</div>'+
+    '<div class="ob-dtl-formula">Q = clamp((原盘 '+(s.q30)+' − 30) ÷ 64 × 20, 0, 20) = '+s.q+' / 20；钟表 '+s.clockT+'，窗口覆盖 '+s.overlap+' 分钟'+(s.fixed?'（公司安排时刻命中）':'')+'</div>'+
+    ((notes.length || extra.length) ? '<div class="ob-dtl-block"><b>命中/备注</b>：'+notes.concat(extra).join("；")+'</div>' : '')+
+    '</div>';
+}
+function obDateDetail(r, includeSlots){
+  var dr = r.dr, bs = r.bs;
+  var goodG = dr.good.filter(function(x){ return OB_G_NAMES.indexOf(x.name) >= 0; });
+  var goodW = dr.good.filter(function(x){ return OB_W_NAMES.indexOf(x.name) >= 0; });
+  function goodList(list){
+    if (!list.length) return '<span class="ob-dtl-none">未命中（0 分）</span>';
+    return list.map(function(x){ return '<span class="ob-dtl-item hit">'+x.name+' +'+x.w+'</span>'; }).join("");
+  }
+  var badHtml = dr.bad.length
+    ? dr.bad.map(function(x){ return '<span class="ob-dtl-item bad">'+x.name+' '+x.delta+' 分（'+x.group+'）</span>'; }).join("")
+    : '<span class="ob-dtl-none">未命中重忌（0 分）</span>';
+  var hardHtml = dr.hard.length
+    ? dr.hard.map(function(x){ return '<span class="ob-dtl-item bad">'+x.name+'（A 级资格忌，不重复扣分）</span>'; }).join("")
+    : '<span class="ob-dtl-none">未命中 A 级硬忌</span>';
+  var folkHtml = dr.folk.length
+    ? dr.folk.map(function(x){ return '<span class="ob-dtl-item warn">'+x.name+'</span>'; }).join("") + '<span class="ob-dtl-none">（默认只提示'+(S.onboardFolkStrict?'；严格模式同组最多 −2，本日 F 已含 −2':'')+'）</span>'
+    : '<span class="ob-dtl-none">无民俗提示</span>';
+  var birthHtml = "";
+  if (!bs.M) {
+    birthHtml = '<div class="ob-dtl-formula">未用生辰：M=0，P=0；N=80×D/50。</div>';
+  } else {
+    birthHtml = bs.details.map(function(d){
+      var parts = (d.parts || []).map(function(p){
+        var coef = (p.coef == null ? "" : " × 系数 " + p.coef);
+        return '<span class="ob-dtl-item">'+p.label+' '+p.score+(p.max!=null?'/'+p.max:'')+coef+'</span>';
+      }).join("");
+      var coef = (d.coef == null ? "" : ' <span class="ob-dtl-none">系数 '+d.coef+'</span>');
+      return '<div class="ob-dtl-sub"><b>'+d.label+'</b> '+d.score+'/'+d.max+coef+'<div class="ob-dtl-items">'+parts+'</div></div>';
+    }).join("");
+    birthHtml += '<div class="ob-dtl-formula">P = 喜用 '+((bs.details[0]||{}).score||0)+' + 日柱 '+((bs.details[1]||{}).score||0)+' + 年支 '+((bs.details[2]||{}).score||0)+' + 月柱 '+((bs.details[3]||{}).score||0)+' = '+r.P+' / '+r.M+'</div>'+
+      (bs.clashYear||bs.clashDay ? '<div class="ob-dtl-formula"><b>个人冲忌：</b>'+(bs.clashYear?'日支冲本命年支 ':'')+(bs.clashDay?'日支冲本命日支':'')+'</div>' : '');
+  }
+  var rs = obReasons(r);
+  var html = '<div class="ob-detail card">'+
+    '<div class="ob-detail-hd"><div><b>'+obDateLabel(r.date)+'</b><span>评分来源与每一项得分</span></div>'+
+      '<button type="button" class="ob-detail-close" onclick="obToggleDetail(\''+(S.onboardOpen||"")+'\')">收起 ▴</button></div>'+
+    '<div class="ob-dtl-sec"><div class="ob-dtl-h">① 日课 D = '+dr.D+' / 50</div>'+
+      '<div class="ob-dtl-formula">B 建除 '+dr.B+' + G 通用吉神 '+dr.G+' + W 赴任专用 '+dr.W+' + F 重忌 '+dr.F+' ；日课 = max(0, min(50, B+G+W+F)) = '+dr.D+'</div>'+
+      '<div class="ob-dtl-sub"><b>建除</b> '+dr.jian+'日 '+dr.B+' / 15</div>'+
+      '<div class="ob-dtl-sub"><b>G 通用吉神（封顶 15）</b> '+dr.G+' 分<div class="ob-dtl-items">'+goodList(goodG)+'</div></div>'+
+      '<div class="ob-dtl-sub"><b>W 赴任专用（封顶 20）</b> '+dr.W+' 分<div class="ob-dtl-items">'+goodList(goodW)+'</div></div>'+
+      '<div class="ob-dtl-sub"><b>F 重忌（同源去重后 '+dr.majorCount+' 项）</b> '+dr.F+' 分<div class="ob-dtl-items">'+badHtml+'</div></div>'+
+      '<div class="ob-dtl-sub"><b>A 级硬忌</b><div class="ob-dtl-items">'+hardHtml+'</div></div>'+
+      '<div class="ob-dtl-sub"><b>民俗提示</b><div class="ob-dtl-items">'+folkHtml+'</div></div>'+
+    '</div>'+
+    '<div class="ob-dtl-sec"><div class="ob-dtl-h">② 本命适配 P = '+r.P+' / '+r.M+'</div>'+birthHtml+'</div>'+
+    '<div class="ob-dtl-sec"><div class="ob-dtl-h">③ 分层归一与等级</div>'+
+      '<div class="ob-dtl-formula">N = 80 × (D + P) / (50 + M) = 80 × ('+dr.D+' + '+r.P+') / (50 + '+r.M+') = '+r.N+'</div>'+
+      '<div class="ob-dtl-formula">基础等级（按 N 查 '+({none:"无生辰",zodiac:"仅生肖",full:"完整本命"}[bs.mode||"none"])+'标定）：'+r.baseGrade+' → 限档后：<b>'+r.grade+'</b></div>'+
+      '<div class="ob-dtl-items">'+rs.no.map(function(x){ return '<span class="ob-dtl-item warn">'+x+'</span>'; }).join("")+'</div>'+
+    '</div>'+
+    (includeSlots ? '<div class="ob-dtl-sec"><div class="ob-dtl-h">④ 当天各时辰总分与排名</div>'+
+      '<div class="ob-dtl-formula">时辰总分 = N '+r.N+' + 该时辰奇门 Q；同一日期内按总分从高到低排名（不足 30 分钟覆盖的时支只作参考、不参与排名）。点击时辰看奇门原盘与六因子。</div>'+
+      obSlotsHtml(r, "pickDate", null, true)+'</div>' : '')+
+    '</div>';
+  return html;
+}
+function obSlotsHtml(r, mode, selectedZhi, showDetail){
+  var slots = obRankSlots(r);
   if (!slots.length) return '<p class="hint">窗口内没有可比较的时辰。</p>';
   var winnerZ = selectedZhi;
-  if (winnerZ == null && mode !== 'pickDate') {
-    var best = null;
-    slots.slice().sort(function(a,b){ return b.q - a.q || a.clock.start - b.clock.start; }).forEach(function(s){ if (!best && s.eligible) best = s; });
+  if (winnerZ == null) {
+    var best = slots.filter(function(s){ return s.eligible; })[0] || slots[0];
     winnerZ = best ? best.zhi : null;
   }
   return '<div class="ob-slots">'+slots.map(function(s){
-    var sel = winnerZ === s.zhi || (mode==='fixed' && selectedZhi === s.zhi);
-    return '<div class="ob-slot'+(sel?' sel':'')+(s.eligible?'':' dim')+'">'+
-      '<div class="ob-slot-hd"><b>'+s.name+'</b><span>'+s.clockT+'</span>'+(sel?'<em>'+(mode==='fixed'?'公司安排':'最高分')+'</em>':'')+'</div>'+
-      '<div class="ob-slot-meta">Q '+s.q+'/20 · 覆盖 '+s.overlap+' 分钟'+(s.eligible?'':' · 不足门槛')+' · 原盘 '+s.q30+' 分</div>'+
+    var sel = winnerZ === s.zhi;
+    var openKey = 'slot:' + r.date + ':' + s.zhi;
+    var isOpen = S.onboardOpen === openKey;
+    return '<div class="ob-slot clickable'+(sel?' sel':'')+(s.eligible?'':' dim')+'" onclick="obToggleDetail(\''+openKey+'\')">'+
+      '<div class="ob-slot-hd">'+
+        '<span class="ob-rank">'+(s.rank==null?'不排名':'第 '+s.rank+' 名')+'</span>'+
+        '<b>'+s.name+'</b><span>'+s.clockT+'</span>'+
+        (sel?'<em>'+(mode==='fixed'?'公司安排':'首选')+'</em>':'')+
+        '<span class="ob-total">总分 '+s.total+'</span>'+
+      '</div>'+
+      '<div class="ob-slot-meta">N '+r.N+' + Q '+s.q+' = '+s.total+' · 奇门 '+s.q+'/20 · 覆盖 '+s.overlap+' 分钟'+(s.eligible?'':' · 不足 30 分钟门槛')+' · 原盘 '+s.q30+' 分</div>'+
+      '<div class="ob-slot-tap">'+(isOpen?'收起评分明细 ▴':'点击看评分明细 ▾')+'</div>'+
+      (isOpen ? obSlotDetail(r, s) : '')+
     '</div>';
   }).join('')+'</div>';
 }
@@ -3293,29 +3436,38 @@ function vOnboardResult(){
       var top = res.active[0];
       var topSlots = top.qr.valid || [];
       var topSlot = topSlots.slice().sort(function(a,b){ return b.q - a.q || a.clock.start - b.clock.start; })[0] || null;
+      var openKey0 = S.onboardOpen || '';
+      var openDate0 = openKey0.indexOf('date:') === 0 ? openKey0.slice(5) : (openKey0.indexOf('slot:') === 0 ? openKey0.split(':')[1] : '');
+      var openTop = openDate0 === top.date;
       html += '<div class="ob-section-title">首选日期</div>'+obCard(top, 'pickDate', topSlot);
+      if (openTop) html += obDateDetail(top, true);
       if (res.excluded.length) {
         html += '<div class="ob-section-title">不主动推荐（'+res.excluded.length+' 天）</div>'+
           '<div class="ob-excluded">'+res.excluded.map(function(r){
-            return '<div class="ob-ex-row"><span>'+obDateLabel(r.date)+'</span><span>'+r.dr.jian+'日 · '+(r.dr.hard.length?r.dr.hard.map(function(x){return x.name;}).join('、'):'冲本命年支')+'</span></div>';
+            return '<div class="ob-ex-row clickable" onclick="obToggleDetail(\'date:'+r.date+'\')"><span>'+obDateLabel(r.date)+'</span><span>'+r.dr.jian+'日 · '+(r.dr.hard.length?r.dr.hard.map(function(x){return x.name;}).join('、'):'冲本命年支')+' · 看明细 ▾</span></div>';
           }).join('')+'</div>';
       }
       html += '<div class="ob-section-title">横向对比（按 等级 → T → 日课 → 奇门 → 日期）</div>'+
         '<div class="ob-compare">'+res.active.map(function(r, idx){
-          var sn = r.qr.valid && r.qr.valid.length ? r.qr.valid.slice().sort(function(a,b){ return b.q-a.q; })[0] : null;
+          var rk = obRankSlots(r), sn = rk.filter(function(x){ return x.eligible; })[0] || rk[0] || null;
           var tag = [];
           if (r.dr.hard.length) tag.push('A级硬忌');
           if (r.dr.majorCount) tag.push('重忌'+r.dr.majorCount);
           if (r.bs.clashYear) tag.push('冲生肖');
           if (r.bs.clashDay) tag.push('冲日支');
           if (r.dr.gradeCap) tag.push('建除限档');
-          return '<div class="ob-cmp'+(idx===0?' top':'')+'">'+
+          return '<div class="ob-cmp clickable'+(idx===0?' top':'')+'" onclick="obToggleDetail(\'date:'+r.date+'\')">'+
             '<div class="ob-cmp-hd"><b>'+shortDate(r.date)+'</b><span class="ob-grade sm '+obGradeClass(r.grade)+'">'+r.grade+'</span></div>'+
             '<div class="ob-cmp-nums"><span><i>T</i> '+r.T+'</span><span><i>日课</i> '+r.dr.D+'</span><span><i>本命</i> '+r.P+'</span><span><i>奇门</i> '+r.Q+'</span></div>'+
-            '<div class="ob-cmp-meta">'+r.dr.jian+'日'+(sn?(' · '+sn.name+' '+sn.q+'分'):'')+'</div>'+
+            '<div class="ob-cmp-meta">'+r.dr.jian+'日'+(sn?(' · '+sn.name+' 第'+sn.rank+'名'):'')+(sn?'<br>时辰总分 '+sn.total+'（Q '+sn.q+'）':'')+'</div>'+
             (tag.length?'<div class="ob-tags">'+tag.map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div>':'')+
+            '<div class="ob-cmp-hint">点击看评分明细</div>'+
             '</div>';
         }).join('')+'</div>';
+      var openKey = S.onboardOpen || '';
+      var openDate = openKey.indexOf('date:') === 0 ? openKey.slice(5) : (openKey.indexOf('slot:') === 0 ? openKey.split(':')[1] : '');
+      var openRow = res.active.concat(res.excluded).filter(function(r){ return r.date === openDate; })[0];
+      if (openRow && !openTop) html += '<div class="ob-section-title">评分来源明细</div>' + obDateDetail(openRow, true);
     }
   } else {
     var r = res.rows[0];
@@ -3340,7 +3492,8 @@ function vOnboardResult(){
       html += '<div class="ob-fixed-banner"><b>日期已定</b>：只比较当天窗口内时辰；日期等级只由日课本命分 N 决定，不因时辰高分抬档。</div>';
     }
     html += '<div class="ob-section-title">'+(isFixed?'当日评估':'当日等级与推荐时段')+'</div>'+obCard(r, res.mode, selectedZhi!=null ? (r.qr.slots.filter(function(s){ return s.zhi===selectedZhi; })[0]) : null);
-    html += '<div class="ob-section-title">'+(isFixed?'当天可选时段（公司时刻高亮）':'窗口内各时辰 Q / 20')+'</div>'+obSlotsHtml(r, res.mode, selectedZhi);
+    if ((S.onboardOpen||'')==='date:'+r.date) html += obDateDetail(r, false);
+    html += '<div class="ob-section-title">'+(isFixed?'当天可选时段（公司时刻高亮）':'窗口内各时辰总分与排名')+'</div>'+obSlotsHtml(r, res.mode, selectedZhi, true);
     if (res.mode==='pickTime' && r.qr.fallback) html += '<div class="ob-warnbox">窗口内没有时辰有效覆盖满 30 分钟，已按时长最长时辰兜底，建议放宽窗口。</div>';
     if (r.qr.qMin !== r.qr.qMax && res.mode!=='fixed') html += '<p class="hint">当天时辰 Q 范围：最低 '+r.qMin+' / 最高 '+r.qMax+'；当前取值 '+r.Q+'（'+(S.onboardPolicy==='free'?'取最高':(o.policy==='unknown'?'按时长加权平均':'求稳：加权平均'))+'）。</p>';
   }
@@ -4472,7 +4625,7 @@ function restoreRecord(id){
     S.onboardBirthMode = ob.birthMode || "none";
     S.onboardZodiac = (ob.zodiac==null ? "" : ob.zodiac);
     S.onboardFolkStrict = !!ob.folkStrict;
-    S._obResult = null;
+    S._obResult = null; S.onboardOpen = "";
     obEnsureState();
     if (obValidate()) obCompute();
     go("#/result");

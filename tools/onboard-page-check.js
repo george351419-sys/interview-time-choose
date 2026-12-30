@@ -47,6 +47,26 @@ h=renderRoute('#/result');
 ok('结果页有首选卡、分层分数、横向对比且无 undefined', h.includes('首选日期') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('奇门 /20') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.0') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
 ok('排序键：等级降序、T 降序、日期升序可验证', (()=>{ const a=S._obResult.active; for(let i=1;i<a.length;i++){ const x=a[i-1],y=a[i]; const gx=sandbox.OB_GRADE_RANK[x.grade],gy=sandbox.OB_GRADE_RANK[y.grade]; if(gx<gy) return false; if(gx===gy){ if(x.T<y.T-1e-9) return false; if(Math.abs(x.T-y.T)<1e-9 && x.date>y.date) return false; } } return a.length>0; })());
 
+
+/* 评分来源明细 & 时辰总分/排名 */
+(()=>{
+  const r=S._obResult.active[0];
+  sandbox.obToggleDetail('date:'+r.date);
+  let hh=renderRoute('#/result');
+  const hasDateDetail=hh.includes('评分来源与每一项得分') && hh.includes('① 日课 D =') && hh.includes('② 本命适配 P =') && hh.includes('③ 分层归一与等级') && hh.includes('④ 当天各时辰总分与排名') && hh.includes('第 1 名') && hh.includes('时辰总分');
+  const slot0=sandbox.obRankSlots(r)[0];
+  sandbox.obToggleDetail('slot:'+r.date+':'+slot0.zhi);
+  hh=renderRoute('#/result');
+  const hasSlotDetail=hh.includes('奇门出处') && hh.includes('盘面六因子') && hh.includes('时辰总分') && hh.includes('Q = clamp((') && hh.includes('第 '+slot0.rank+' 名');
+  const cmp=hh.includes('点击看评分明细') && hh.includes('时辰总分');
+  ok('点击日期/时辰可看评分来源、每项得分与排名', hasDateDetail && hasSlotDetail && cmp && !hh.includes('undefined'), `rank=${slot0.rank} total=${slot0.total}`);
+})();
+
+/* 单日期入口不受遗留 dateEnd 影响 */
+resetS({ date:'2027-01-06', dateEnd:'2027-01-14', onboardMode:'pickTime', onboardBirthMode:'none' });
+sandbox.obCompute();
+ok('pickTime/fixed 只算当天（不沿用遗留结束日期）', S._obResult.rows.length===1 && S._obResult.dates.length===1 && S._obResult.rows[0].date==='2027-01-06', S._obResult.dates.join(','));
+
 /* T07 全强忌不强行首选 */
 resetS({ date:'2027-01-03', dateEnd:'2027-01-03', onboardBirthMode:'none' });
 sandbox.obCompute();

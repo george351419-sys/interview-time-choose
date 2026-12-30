@@ -1,5 +1,5 @@
 /* 择时 PWA Service Worker：离线缓存应用外壳。每次发布若改了页面/样式，请递增 CACHE_VERSION。 */
-const CACHE_VERSION = "interview-oracle-shell-r7";
+const CACHE_VERSION = "interview-oracle-shell-r8";
 const ASSETS = [
   "./index.html",
   "./manifest.webmanifest",
