@@ -7,6 +7,17 @@
 <meta name="html-box-height-mode" content="auto">
 <meta name="description" content="择时工具：面试、入宅、嫁娶、阴宅四类事项，按日课宜忌与时家奇门盘面输出日期与时辰优先级排序，含评分来源与分享卡。">
 <title>择时 · 面试 / 入宅 / 嫁娶 / 阴宅</title>
+<meta name="theme-color" content="#F7F4ED">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="择时">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="64x64" href="./icons/favicon-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<link rel="preload" href="./sw.js" as="script">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap">
 <style>
 :root{
@@ -15,9 +26,12 @@
 html,body{margin:0;padding:0;background:var(--paper);}
 body{font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased;}
 h1,h2,h3,.serif{font-family:"Noto Serif SC","Songti SC",serif;font-weight:600;letter-spacing:.02em;}
-.wrap{max-width:520px;margin:0 auto;padding:0 22px 60px;}
-nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);}
+.wrap{max-width:520px;margin:0 auto;padding:0 22px calc(60px + env(safe-area-inset-bottom));}
+nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top);}
 .nav-in{max-width:520px;margin:0 auto;padding:13px 22px;display:flex;align-items:center;justify-content:space-between;}
+.nav-right{display:flex;align-items:center;gap:11px;}
+.nav-install{border:1px solid var(--gold);background:transparent;color:var(--ink);border-radius:999px;padding:4px 10px;font-size:11px;font-family:inherit;letter-spacing:.05em;cursor:pointer;white-space:nowrap;}
+.nav-install[hidden]{display:none;}
 .brand{display:flex;align-items:center;gap:9px;}
 .brand-mark{width:26px;height:26px;border:1px solid var(--ink);display:flex;align-items:center;justify-content:center;font-family:"Noto Serif SC",serif;font-size:13px;border-radius:3px;}
 .brand-txt{font-family:"Noto Serif SC",serif;font-size:15px;letter-spacing:.18em;}
@@ -69,7 +83,7 @@ nav{position:sticky;top:0;z-index:20;background:rgba(247,244,237,.94);backdrop-f
 .birth-trigger .ph{color:var(--ink3);}
 .birth-trigger .arrow{color:var(--ink3);font-size:12px;}
 .birth-derived{border:1px dashed var(--line);border-radius:10px;background:#F7F3EC;padding:11px 13px;font-size:13px;color:var(--ink2);}
-.birth-mask{position:fixed;inset:0;background:rgba(30,26,20,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;}
+.birth-mask{position:fixed;inset:0;background:rgba(30,26,20,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));}
 .birth-modal{background:var(--paper2);border-radius:16px;width:100%;max-width:400px;padding:18px;box-shadow:var(--shadow);}
 .birth-modal h3{font-size:14px;margin:0 0 12px;font-family:var(--serif);}
 .birth-modal .modal-actions{display:flex;gap:10px;margin-top:14px;}
@@ -185,7 +199,7 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .role.on::after{content:"✓";position:absolute;top:10px;right:12px;color:var(--red);font-size:13px;}
 .input.err{border-color:var(--red);}
 .err-tip{font-size:11px;color:var(--red);margin-top:6px;line-height:1.6;}
-.toptip{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:var(--ink);color:#FBF9F4;font-size:13px;padding:11px 18px;border-radius:11px;box-shadow:var(--shadow);z-index:50;opacity:0;pointer-events:none;transition:opacity .18s;max-width:86%;text-align:center;}
+.toptip{position:fixed;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#FBF9F4;font-size:13px;padding:11px 18px;border-radius:11px;box-shadow:var(--shadow);z-index:50;opacity:0;pointer-events:none;transition:opacity .18s;max-width:86%;text-align:center;}
 .toptip.on{opacity:1;}
 .btn.saved{background:#6B7A57;border-color:#6B7A57;}
 .form-card{background:var(--paper2);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:14px;}
@@ -194,8 +208,22 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 </style>
 </head>
 <body>
-<nav><div class="nav-in"><div class="brand" style="cursor:pointer;" onclick="go('#/input')"><div class="brand-mark"><span>择</span></div><span class="brand-txt">择时</span></div><span class="nav-link" onclick="go('#/history')">历史记录</span></div></nav>
+<nav><div class="nav-in"><div class="brand" style="cursor:pointer;" onclick="go('#/input')"><div class="brand-mark"><span>择</span></div><span class="brand-txt">择时</span></div><div class="nav-right"><button id="pwaInstall" class="nav-install" type="button" hidden>安装到桌面</button><span class="nav-link" onclick="go('#/history')">历史记录</span></div></div></nav>
 <main id="view" class="wrap"></main>
+<!-- PWA 静态资源引用：发布打包器按 img src 收集，避免 512/maskable/苹果图标漏打 -->
+<div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;">
+  <img src="./icons/icon-512.png" alt="" width="1" height="1" loading="lazy">
+  <img src="./icons/icon-maskable-512.png" alt="" width="1" height="1" loading="lazy">
+  <img src="./icons/apple-touch-icon.png" alt="" width="1" height="1" loading="lazy">
+</div>
+<div id="pwaTip" class="birth-mask" style="display:none;z-index:90;" onclick="if(event.target===this)closePwaTip()">
+  <div class="birth-modal" role="dialog" aria-modal="true" aria-label="添加到手机桌面">
+    <h3 style="font-size:15px;">添加到手机桌面</h3>
+    <p style="font-size:13px;color:var(--ink2);margin:0 0 9px;line-height:1.8;">iPhone / iPad：用 Safari 打开本页，点底部「分享」按钮，选择「添加到主屏幕」。</p>
+    <p style="font-size:13px;color:var(--ink2);margin:0;line-height:1.8;">安卓 / 鸿蒙：用浏览器打开本页，点右上角菜单，选择「添加到主屏幕」或「安装应用」。</p>
+    <div class="modal-actions"><button class="btn" type="button" onclick="closePwaTip()">知道了</button></div>
+  </div>
+</div>
 <script>
 /*__ALGO__*/
 
@@ -4028,7 +4056,45 @@ function fmtDate(s){
 /* 注意：不能直接把 render 挂成 hashchange 监听，否则事件对象会被当成 stay（真值），
    跳过 scrollTo(0,0)，结果页就停留在上一屏的滚动位置、看起来「被拉到下方」。 */
 window.addEventListener("hashchange", function(){ render(false); });
+
+/* ===================== PWA：添加到手机桌面与离线外壳 ===================== */
+var _pwaDeferred = null;
+function isStandalonePwa(){
+  try{
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  }catch(e){ return false; }
+}
+function closePwaTip(){ var m = document.getElementById("pwaTip"); if (m) m.style.display = "none"; }
+function initPwa(){
+  if (typeof navigator === "undefined" || typeof document === "undefined") return;
+  var btn = document.getElementById("pwaInstall");
+  if (!btn || !btn.addEventListener || isStandalonePwa()){ if (btn) btn.hidden = true; return; }
+  var ua = navigator.userAgent || "";
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); _pwaDeferred = e; btn.hidden = false;
+  });
+  window.addEventListener("appinstalled", function(){ btn.hidden = true; closePwaTip(); });
+  if (isIOS) btn.hidden = false;
+  btn.addEventListener("click", function(){
+    if (_pwaDeferred){
+      var e = _pwaDeferred; _pwaDeferred = null; e.prompt();
+      if (e.userChoice && e.userChoice.then) e.userChoice.then(function(){ btn.hidden = true; });
+      return;
+    }
+    var m = document.getElementById("pwaTip"); if (m) m.style.display = "flex";
+  });
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")){
+    window.addEventListener("load", function(){
+      var link = document.querySelector('link[rel="manifest"]');
+      var manifestHref = link ? link.href : new URL("manifest.webmanifest", location.href).href;
+      var base = manifestHref.replace(/[^/]*$/, "");
+      navigator.serviceWorker.register(base + "sw.js", { scope: base }).catch(function(){});
+    });
+  }
+}
 render();
+initPwa();
 </script>
 </body>
 </html>

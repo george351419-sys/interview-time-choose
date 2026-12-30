@@ -33,6 +33,7 @@
 | `tools/calibrate-scenes.js` | 旧版场景标定对照脚本（口径另叠时段 bias，与页面不一致，仅供参考，不再用于定线） |
 | 时辰层口径 | 值神黄黑道（按日支起青龙）、日时相冲、日干贵人/禄/帝旺、日时六合三合**三场景统一**；阴宅另加时支扶龙、入殓吉时表、午后夜间民俗 |
 | `index.html` | 构建产物，可直接双击打开或部署 |
+| `manifest.webmanifest` / `sw.js` / `icons/` | PWA 清单、离线缓存 Service Worker 与图标（`tools/make-icons.py` 可重新生成） |
 
 ## 构建
 
@@ -42,6 +43,10 @@ node --check /tmp/test_page.js && node /tmp/test_page.js   # 六个路由冒烟
 ```
 
 改代码请改 `template.html` 和 `algo.js`，不要直接改 `index.html`。
+
+## PWA（添加到手机桌面）
+
+页面已接入 Manifest、Service Worker 离线外壳与安装引导，线上 HTTPS 地址或用 `python3 -m http.server` 本地打开后，可在手机浏览器菜单“添加到主屏幕/安装应用”。直接双击 `file://` 打开不会启用 Service Worker 与安装。修改图标或 manifest 后请递增 `sw.js` 中的 `CACHE_VERSION`。
 
 ## 算法要点
 
