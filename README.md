@@ -30,7 +30,7 @@
 | `template.html` | 页面模板，含 `/*__ALGO__*/` 占位符 |
 | `build.py` | 把 `algo.js` 截掉导出段后注入模板，生成单文件 `index.html` |
 | `tools/calibrate-onboard.js` | 入职择时 2027–2031 分模式标定（无生辰 M0 / 仅生肖 M3 / 完整本命 M22） |
-| `tools/onboard-check.js` / `tools/onboard-page-check.js` | 入职 V1.0（v1.1.1 审查修订）T01–T27 规则层（25 项）与页面层（22 项）回归 |
+| `tools/onboard-check.js` / `tools/onboard-page-check.js` | 入职 V1.0（v1.1.1 审查修订）T01–T27 规则层（25 项）与页面层（23 项）回归 |
 | `tools/calibrate-general.js` | 各场景五年分布标定脚本（面试角色/入宅/嫁娶/阴宅，一般/综合/奇门），复算 p50/p85 分档线 |
 | `tools/calibrate-scenes.js` | 旧版场景标定对照脚本（口径另叠时段 bias，与页面不一致，仅供参考，不再用于定线） |
 | 时辰层口径 | 值神黄黑道（按日支起青龙）、日时相冲、日干贵人/禄/帝旺、日时六合三合**三场景统一**；阴宅另加时支扶龙、入殓吉时表、午后夜间民俗 |

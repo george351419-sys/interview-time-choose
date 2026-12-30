@@ -60,6 +60,7 @@ ok('T03 7 天/30 天同日日期分 N/等级完全一致且无日期级 T/Q', ro
 resetS({ date:'2027-01-04', dateEnd:'2027-01-14', onboardBirthMode:'full' });
 h=renderRoute('#/result');
 ok('结果页有首选卡、日期分/日课/本命/最高时辰、横向对比且无日期级奇门', h.includes('首选日期') && h.includes('日期分 /80') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('最高时辰') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.1.1') && !h.includes('综合 T') && !h.includes('奇门 /20') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
+ok('横向对比显示排序位次、排序规则与限档原因', h.includes('ob-cmp-rank') && h.includes('日期怎么排') && h.includes('原优先推荐 → 推荐（重忌1项限档）') && h.includes('日期分（同档比较）') && h.includes('不参与日期排名'));
 ok('排序键：等级降序、日期分 N 降序、日课降序、日期升序可验证', (()=>{ const a=S._obResult.active; for(let i=1;i<a.length;i++){ const x=a[i-1],y=a[i]; const gx=sandbox.OB_GRADE_RANK[x.grade],gy=sandbox.OB_GRADE_RANK[y.grade]; if(gx<gy) return false; if(gx===gy){ if(x.N<y.N-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && x.dr.D<y.dr.D-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && Math.abs(x.dr.D-y.dr.D)<1e-9 && x.date>y.date) return false; } } return a.length>0; })());
 
 
