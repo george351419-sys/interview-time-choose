@@ -271,6 +271,40 @@ canvas{width:100%;border-radius:14px;box-shadow:var(--shadow);display:block;}
 .ob-cmp-hint{font-size:9.5px;color:var(--red);margin-top:5px;text-align:right;}
 .ob-sort-rule{font-size:11px;color:var(--ink3);line-height:1.55;background:var(--paper2);border:1px dashed var(--line);border-radius:8px;padding:7px 9px;margin:0 0 8px;}
 .ob-grade-rule{font-size:11px;color:var(--ink3);line-height:1.55;background:var(--paper2);border:1px dashed var(--line);border-radius:8px;padding:7px 9px;margin-top:8px;}
+.ob-dtable-wrap{margin-top:8px;}
+.ob-dtable-legend{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;}
+.ob-dtable-legend .lg{font-size:9.5px;padding:1px 6px;border-radius:999px;border:1px solid;white-space:nowrap;}
+.ob-dtable{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper);}
+.ob-dtable table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;}
+.ob-dtable th{background:var(--paper2);color:var(--ink3);font-size:10px;font-weight:500;text-align:left;padding:6px 5px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.ob-dtable td{padding:7px 5px;border-bottom:1px solid rgba(0,0,0,.06);vertical-align:middle;line-height:1.35;overflow-wrap:anywhere;}
+.ob-dtable tr:last-child td{border-bottom:none;}
+.ob-dtable tr.clickable{cursor:pointer;}
+.ob-dtable .ob-dt-date{font-weight:600;white-space:nowrap;}
+.ob-dtable .ob-dt-date small{font-weight:500;color:var(--ink3);font-size:9px;}
+.ob-dtable .ob-dt-badge{display:inline-block;font-size:9.5px;padding:1px 5px;border-radius:999px;border:1px solid;white-space:nowrap;}
+.ob-dtable .ob-dt-why{display:block;font-size:9px;color:#8E2F22;margin-top:2px;line-height:1.3;}
+.ob-dtable small{font-size:9px;color:var(--ink3);}
+.ob-dtable-legend .lg.t1{color:#8A5A16;border-color:#D8B777;background:#FBF4E4;}
+.ob-dtable-legend .lg.t2{color:#2E6A4D;border-color:#9FC5AF;background:#F0F7F2;}
+.ob-dtable-legend .lg.t3{color:#6B5B45;border-color:#D6C7B1;background:#F8F4EC;}
+.ob-dtable-legend .lg.t4{color:#A63A2B;border-color:#DDAFA6;background:#FBF0EC;}
+.ob-dtable-legend .lg.tx{color:#7A7165;border-color:#CFC7BB;background:#F3F1ED;}
+.ob-dtable tr.t1 td{background:#FBF4E4;}
+.ob-dtable tr.t2 td{background:#F0F7F2;}
+.ob-dtable tr.t3 td{background:#F8F4EC;}
+.ob-dtable tr.t4 td{background:#FBF0EC;}
+.ob-dtable tr.tx td{background:#F3F1ED;color:#7A7165;}
+.ob-dtable tr.t1 td:first-child{box-shadow:inset 3px 0 0 #C79A4A;}
+.ob-dtable tr.t2 td:first-child{box-shadow:inset 3px 0 0 #74A988;}
+.ob-dtable tr.t3 td:first-child{box-shadow:inset 3px 0 0 #B9A588;}
+.ob-dtable tr.t4 td:first-child{box-shadow:inset 3px 0 0 #C97967;}
+.ob-dtable tr.tx td:first-child{box-shadow:inset 3px 0 0 #B8B0A4;}
+.ob-dtable tr.t1 .ob-dt-badge{color:#8A5A16;border-color:#D8B777;background:#fffaf0;}
+.ob-dtable tr.t2 .ob-dt-badge{color:#2E6A4D;border-color:#9FC5AF;background:#f8fcf9;}
+.ob-dtable tr.t3 .ob-dt-badge{color:#6B5B45;border-color:#D6C7B1;background:#fdfbf7;}
+.ob-dtable tr.t4 .ob-dt-badge{color:#A63A2B;border-color:#DDAFA6;background:#fff8f6;}
+.ob-dtable tr.tx .ob-dt-badge{color:#7A7165;border-color:#CFC7BB;background:#faf9f7;}
 .ob-cmp-rank{display:inline-block;font-size:10px;font-weight:700;color:var(--red);background:#FBF0EC;border-radius:4px;padding:0 4px;margin-right:3px;vertical-align:1px;}
 .ob-cmp-key{font-size:11px;margin:7px 0 2px;line-height:1.3;}
 .ob-cmp-key b{font-size:17px;color:var(--ink);}
@@ -3170,6 +3204,47 @@ function obCapWhy(r){
   if (r.bs.clashDay) bits.push("冲本命日支");
   return "原"+r.baseGrade+" → "+r.grade+(bits.length?"（"+bits.join("、")+"限档）":"");
 }
+function obCapShort(r){
+  if (r.grade === r.baseGrade) return "";
+  var bits = [];
+  if (r.dr.hard.length) bits.push("硬忌");
+  if (r.dr.majorCount >= 1) bits.push("重忌"+r.dr.majorCount);
+  if (r.dr.gradeCap) bits.push("建除");
+  if (r.bs.clashYear) bits.push("冲年支");
+  if (r.bs.clashDay) bits.push("冲日支");
+  return bits.join("·")+"限档";
+}
+function obExcludeWhy(r){
+  if (r.dr.hard.length) return "硬忌：" + r.dr.hard.map(function(x){ return x.name; }).join("、");
+  if (r.bs.clashYear) return "冲本命年支";
+  if (r.bs.clashDay) return "冲本命日支";
+  return "自动选日排除";
+}
+function obDateTable(res){
+  var rows = res.rows || [];
+  if (!rows.length) return "";
+  var rankMap = {};
+  (res.active || []).forEach(function(r, i){ rankMap[r.date] = i + 1; });
+  var body = rows.map(function(r){
+    var isEx = !!r.excludeAuto;
+    var cls = isEx ? "tx" : obGradeClass(r.grade);
+    var gradeTxt = isEx ? "不主动推荐" : r.grade;
+    var why = isEx ? obExcludeWhy(r) : obCapShort(r);
+    return '<tr class="clickable '+cls+'" onclick="obToggleDetail(\'date:'+r.date+'\')">'+
+      '<td class="ob-dt-date">'+shortDate(r.date)+(rankMap[r.date] ? ' <small>#'+rankMap[r.date]+'</small>' : '')+'</td>'+
+      '<td><span class="ob-dt-badge">'+gradeTxt+'</span>'+(why ? '<small class="ob-dt-why">'+why+'</small>' : '')+'</td>'+
+      '<td><b>'+r.N+'</b><small>/80</small></td>'+
+      '<td>'+r.dr.D+'<small>/50</small></td>'+
+      '<td>'+r.P+'<small>/'+r.M+'</small></td>'+
+      '</tr>';
+  }).join("");
+  return '<div class="ob-dtable-wrap">'+
+    '<div class="ob-dtable-legend"><span class="lg t1">优先推荐</span><span class="lg t2">推荐</span><span class="lg t3">一般</span><span class="lg t4">谨慎选择</span>'+(res.excluded && res.excluded.length ? '<span class="lg tx">不主动推荐（排除）</span>' : '')+'</div>'+
+    '<div class="ob-dtable"><table>'+
+      '<colgroup><col style="width:25%"><col style="width:27%"><col style="width:16%"><col style="width:16%"><col style="width:16%"></colgroup>'+
+      '<thead><tr><th>日期</th><th>档位 / 限档</th><th>日期分</th><th>日课</th><th>本命</th></tr></thead>'+
+      '<tbody>'+body+'</tbody></table></div></div>';
+}
 function obSlotReason(sl){
   var q = sl.scoreObj && sl.scoreObj.qimen ? sl.scoreObj.qimen : null;
   var bits = [];
@@ -3486,6 +3561,7 @@ function vOnboardResult(){
   if (res.mode === 'pickDate') {
     if (!res.active.length) {
       html += '<div class="card ob-empty"><b>全部候选日期都命中强忌，不强行生成首选。</b><p>可以放宽日期范围、改用「公司给的若干天」固定候选，或查看下方被排除日期。</p></div>';
+      html += '<div class="ob-section-title">日期表（按所选日期每天列出，颜色 = 最终推荐档位）</div>'+obDateTable(res);
     } else {
       var top = res.active[0];
       var topSlots = top.qr.valid || [];
@@ -3522,6 +3598,7 @@ function vOnboardResult(){
             '<div class="ob-cmp-hint">点击看评分明细</div>'+
             '</div>';
         }).join('')+'</div>';
+      html += '<div class="ob-section-title">日期表（按所选日期每天列出，颜色 = 最终推荐档位）</div>'+obDateTable(res);
       var openKey = S.onboardOpen || '';
       var openDate = openKey.indexOf('date:') === 0 ? openKey.slice(5) : (openKey.indexOf('slot:') === 0 ? openKey.split(':')[1] : '');
       var openRow = res.active.concat(res.excluded).filter(function(r){ return r.date === openDate; })[0];
