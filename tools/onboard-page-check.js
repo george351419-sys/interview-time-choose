@@ -18,7 +18,7 @@ function resetS(onb){
   Object.assign(S,{
     scene:'onboard', city:'', tz:8, dst:false, date:'', dateEnd:'', cands:[], cand:sandbox.DEFAULT_CAND.slice(),
     birthDate:'1990-02-13', birthTime:'15:30', birthCity:'', birthCal:'solar', birthLunar:null,
-    onboardMode:'pickDate', onboardDateMode:'range', onboardWinStart:'07:00', onboardWinEnd:'11:00',
+    onboardMode:'pickDate', onboardDateMode:'range', onboardSkipWeekend:true, onboardWinStart:'07:00', onboardWinEnd:'11:00',
     onboardFixed:'09:30', onboardBirthMode:'full', onboardZodiac:'', onboardFolkStrict:false,
     _savedId:null, _obResult:null
   }, onb||{});
@@ -32,6 +32,21 @@ let h=renderRoute('#/input');
 ok('输入页包含第五场景「入职」与三种入口', h.includes('data-scene="onboard"') && h.includes('data-obmode="pickDate"') && h.includes('data-obmode="pickTime"') && h.includes('data-obmode="fixed"') && h.includes('选入职日期') && h.includes('选报到时间') && h.includes('data-obbirth="full"'));
 ok('输入页默认窗口 07–11、含本命口径说明且已去掉奇门日均选择器', h.includes('07:00') && h.includes('11:00') && h.includes('本命适配共 22 分') && !h.includes('data-obpolicy') && h.includes('不取当天奇门平均分'));
 
+/* 自动区间默认跳过周六日；关闭开关后保留；仅周末且开启时阻止提交 */
+resetS({ date:'2027-01-04', dateEnd:'2027-01-10', onboardBirthMode:'none' });
+let rw=sandbox.obCompute();
+const wdDates=rw.dates;
+h=renderRoute('#/result');
+ok('自动区间默认跳过周六日且结果页标明', wdDates.join(',')==='2027-01-04,2027-01-05,2027-01-06,2027-01-07,2027-01-08' && !wdDates.includes('2027-01-09') && !wdDates.includes('2027-01-10') && h.includes('已跳过周六日') && S._obResult.skipWeekend===true, wdDates.join(','));
+resetS({ date:'2027-01-04', dateEnd:'2027-01-10', onboardSkipWeekend:false, onboardBirthMode:'none' });
+rw=sandbox.obCompute();
+h=renderRoute('#/result');
+ok('关闭跳过周六日后区间保留周末', rw.dates.includes('2027-01-09') && rw.dates.includes('2027-01-10') && rw.dates.length===7 && !h.includes('已跳过周六日'), rw.dates.join(','));
+resetS({ date:'2027-01-09', dateEnd:'2027-01-10', onboardSkipWeekend:true, onboardBirthMode:'none' });
+ok('区间只有周六日且开启跳过时阻止提交', sandbox.obDateList().length===0 && sandbox.obValidate()===false);
+resetS({ date:'2027-01-04', dateEnd:'2027-01-04', onboardBirthMode:'full', birthDate:'1990-02-13', birthTime:'' });
+ok('完整本命缺少出生时辰时阻止提交', sandbox.obValidate()===false);
+
 /* T03 页面层：7 天与 30 天同日分数等级一致 */
 resetS({ date:'2027-01-04', dateEnd:'2027-01-10', onboardBirthMode:'full' });
 let r7=sandbox.obCompute();
@@ -44,7 +59,7 @@ ok('T03 7 天/30 天同日日期分 N/等级完全一致且无日期级 T/Q', ro
 /* 首选卡与横向对比渲染 */
 resetS({ date:'2027-01-04', dateEnd:'2027-01-14', onboardBirthMode:'full' });
 h=renderRoute('#/result');
-ok('结果页有首选卡、日期分/日课/本命/最高时辰、横向对比且无日期级奇门', h.includes('首选日期') && h.includes('日期分 /80') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('最高时辰') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.1') && !h.includes('综合 T') && !h.includes('奇门 /20') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
+ok('结果页有首选卡、日期分/日课/本命/最高时辰、横向对比且无日期级奇门', h.includes('首选日期') && h.includes('日期分 /80') && h.includes('日课 /50') && h.includes('本命 /22') && h.includes('最高时辰') && h.includes('横向对比') && h.includes('标定 cal-onboard-v1.1.1') && !h.includes('综合 T') && !h.includes('奇门 /20') && !h.includes('undefined'), h.includes('undefined')?'has undefined':'clean');
 ok('排序键：等级降序、日期分 N 降序、日课降序、日期升序可验证', (()=>{ const a=S._obResult.active; for(let i=1;i<a.length;i++){ const x=a[i-1],y=a[i]; const gx=sandbox.OB_GRADE_RANK[x.grade],gy=sandbox.OB_GRADE_RANK[y.grade]; if(gx<gy) return false; if(gx===gy){ if(x.N<y.N-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && x.dr.D<y.dr.D-1e-9) return false; if(Math.abs(x.N-y.N)<1e-9 && Math.abs(x.dr.D-y.dr.D)<1e-9 && x.date>y.date) return false; } } return a.length>0; })());
 
 
@@ -89,6 +104,18 @@ const topSlotHtml=(rr.qr.valid||[]).sort((x,y)=>y.q-x.q)[0];
 h=renderRoute('#/result');
 ok('T11 仅重叠 2 分钟的巳时不达门槛且默认首选不为巳时', si && si.overlap===2 && !si.eligible && topSlotHtml && topSlotHtml.name==='辰时' && !h.includes('首选时段：<b>巳时'), si?`巳 overlap=${si.overlap}`:'no si');
 
+/* 仅生肖明细也能展开且可对账 */
+(()=>{
+  const d='2027-01-04';
+  const dz=sandbox.onboardDayRules(d,120,{tz:8}).dayZhi;
+  resetS({ date:d, dateEnd:d, onboardBirthMode:'zodiac', onboardZodiac:String(dz) });
+  sandbox.obCompute();
+  const rr=S._obResult.active[0] || S._obResult.rows[0];
+  sandbox.obToggleDetail('date:'+rr.date);
+  const hh=renderRoute('#/result');
+  ok('仅生肖明细含 M=3 口径与关系式', hh.includes('仅生肖模式 M=3') && hh.includes('3 × 系数 0.8 = 2.4') && hh.includes('同支') && !hh.includes('undefined'));
+})();
+
 /* pickTime：日期已定，取窗口内最高时辰 */
 resetS({ date:'2027-01-06', dateEnd:'2027-01-06', onboardMode:'pickTime', onboardBirthMode:'none' });
 sandbox.obCompute();
@@ -121,7 +148,7 @@ const before=S._obResult.active.map(sandbox.obResultSummaryRow);
 sandbox.saveRecord();
 const recs=sandbox.loadRecords();
 const rec=recs[0];
-ok('T19a 历史保存版本/时区/经度/窗口/明细（日期级无 T/Q）', !!rec && rec.scene==='onboard' && rec.onboard.versions.cal==='cal-onboard-v1.1' && rec.onboard.versions.algo==='onboard-1.1' && rec.tz===8 && rec.onboard.winStart==='07:00' && rec.onboard.details.length===before.length && before.every(x=>x.T===undefined && x.Q===undefined && x.N!=null && x.topTotal!=null) && rec.rows.every(x=>x.t.indexOf('日期分 ')===0), rec&&rec.id);
+ok('T19a 历史保存版本/时区/经度/窗口/明细（日期级无 T/Q）', !!rec && rec.scene==='onboard' && rec.onboard.versions.cal==='cal-onboard-v1.1.1' && rec.onboard.versions.algo==='onboard-1.1.1' && rec.tz===8 && rec.onboard.winStart==='07:00' && rec.onboard.details.length===before.length && before.every(x=>x.T===undefined && x.Q===undefined && x.N!=null && x.topTotal!=null) && rec.rows.every(x=>x.t.indexOf('日期分 ')===0) && rec.best.scoreLabel.includes('最高时辰总分') && rec.best.scoreLabel.includes('日期分 '), rec&&rec.id);
 resetS();
 sandbox.restoreRecord(rec.id);
 const after=S._obResult.active.map(sandbox.obResultSummaryRow);

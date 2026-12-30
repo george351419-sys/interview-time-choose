@@ -2006,11 +2006,11 @@ var OB_SHOU = [9,0,3,6];    /* 守日：春酉 夏子 秋卯 冬午 */
 var OB_PO = {0:9,9:0,6:3,3:6,4:1,1:4,10:7,7:10,2:11,11:2,5:8,8:5}; /* 六破 */
 var OB_SELF_XING = [4,6,9,11]; /* 辰午酉亥自刑 */
 /* 标定版本与分位（V1.0 工程初值，由 tools/calibrate-onboard.js 生成；上线前可重跑） */
-var OB_CAL_VER = "cal-onboard-v1.1";
+var OB_CAL_VER = "cal-onboard-v1.1.1";
 var OB_CAL = {
   none:   [0.1, 11.2, 24.0],   /* 无生辰：样本 P20/P50/P85（P20 实际为 0，下沿取 0.1 以保留零分日的最低档） */
   zodiac: [3.2, 12.2, 25.4],   /* 仅生肖（M=3） */
-  full:   [13.8, 20.0, 29.7]   /* V1.0 完整本命（M=22）；v1.1 修正地支五行索引后重标 */
+  full:   [13.8, 20.1, 29.7]   /* V1.0 完整本命（M=22）；v1.2 分项四舍五入对账后重标 */
 };
 var OB_GRADE_RANK = { "谨慎选择":1, "一般":2, "推荐":3, "优先推荐":4 };
 var OB_RANK_GRADE = { 1:"谨慎选择", 2:"一般", 3:"推荐", 4:"优先推荐" };
@@ -2189,6 +2189,7 @@ function obWxCoefInfo(w, prof){
   return taboo.indexOf(w) >= 0 ? { coef:0.20, label:"忌神" } : { coef:0.5, label:"中性" };
 }
 function obWxCoef(w, prof){ return obWxCoefInfo(w, prof).coef; }
+function obRound1(x){ return Math.round(x * 10) / 10; }
 
 /* 本命适配：V1.0 可用 M=22（喜用10+日柱6+年柱3+月柱3）；仅生肖 M=3；无生辰 M=0 */
 function onboardBirthScore(prof, dr, mode, zodiac){
@@ -2196,10 +2197,12 @@ function onboardBirthScore(prof, dr, mode, zodiac){
   if (mode === "none" || (!prof && mode !== "zodiac")) {
     if (mode === "zodiac" && zodiac != null && zodiac !== "" && !isNaN(+zodiac)) {
       var z = +zodiac;
-      var c = obBranchCoef(dr.dayZhi, z, [z]);
+      var zR = obBranchRel(dr.dayZhi, z, [z]);
+      var c = zR.coef;
       out.P = Math.round(3 * c * 10) / 10;
       out.M = 3;
-      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c });
+      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c, base:3,
+        rel:"日支"+ZHI[dr.dayZhi]+" vs 生肖"+ZHI[z]+"·"+zR.label });
       out.clashYear = CHONG_ZHI[z] === dr.dayZhi;
       return out;
     }
@@ -2209,10 +2212,12 @@ function onboardBirthScore(prof, dr, mode, zodiac){
     var zz = zodiac;
     if ((zz === "" || zz == null || isNaN(+zz)) && prof) zz = prof.pillars.yIdx % 12;
     if (zz !== "" && zz != null && !isNaN(+zz)){
-      var c2 = obBranchCoef(dr.dayZhi, +zz, [+zz]);
+      var zzI = +zz, zR2 = obBranchRel(dr.dayZhi, zzI, [zzI]);
+      var c2 = zR2.coef;
       out.P = Math.round(3 * c2 * 10) / 10; out.M = 3;
-      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c2 });
-      out.clashYear = CHONG_ZHI[+zz] === dr.dayZhi;
+      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c2, base:3,
+        rel:"日支"+ZHI[dr.dayZhi]+" vs 生肖"+ZHI[zzI]+"·"+zR2.label });
+      out.clashYear = CHONG_ZHI[zzI] === dr.dayZhi;
     }
     return out;
   }
@@ -2229,52 +2234,49 @@ function onboardBirthScore(prof, dr, mode, zodiac){
   var mainCoef = 0, otherCoef = 0;
   var mainWx = hidden[0] ? GAN_WX[hidden[0]] : "";
   var mainI = obWxCoefInfo(mainWx, prof);
-  var branchScore = 0;
+  /* 先算每项并各自四舍五入到 1 位，再由分项相加得到小计与 P，保证页面逐项能加平 */
+  var xyParts = [{ label:"日干"+GAN[dr.dayGan]+"·"+dgWx, base:5, coef:dgC, coefWhy:dgI.label, score:obRound1(5*dgC) }];
   if (hidden.length <= 1) {
     mainCoef = mainI.coef;
-    branchScore = 5 * mainCoef;
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"藏干·"+mainWx, base:5, coef:mainCoef, coefWhy:mainI.label, score:obRound1(5*mainCoef) });
   } else {
     mainCoef = mainI.coef;
     var others = hidden.slice(1).map(function(g){ return obWxCoef(GAN_WX[g], prof); });
     otherCoef = others.reduce(function(a,b){ return a + b; }, 0) / others.length;
-    branchScore = 3 * mainCoef + 2 * otherCoef;
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"主气·"+mainWx, base:3, coef:mainCoef, coefWhy:mainI.label, score:obRound1(3*mainCoef) });
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"余气（均系）", base:2, coef:Math.round(otherCoef*1000)/1000, coefWhy:"余气均值", score:obRound1(2*otherCoef) });
   }
-  var xiyongScore = 5 * dgC + branchScore;
-  var xyParts = [{ label:"日干"+GAN[dr.dayGan]+"·"+dgWx, base:5, coef:dgC, coefWhy:dgI.label, score:Math.round(5*dgC*10)/10 }];
-  if (hidden.length <= 1) {
-    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"藏干·"+mainWx, base:5, coef:mainCoef, coefWhy:mainI.label, score:Math.round(5*mainCoef*10)/10 });
-  } else {
-    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"主气·"+mainWx, base:3, coef:mainCoef, coefWhy:mainI.label, score:Math.round(3*mainCoef*10)/10 });
-    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"余气（均系）", base:2, coef:Math.round(otherCoef*1000)/1000, coefWhy:"余气均值", score:Math.round(2*otherCoef*10)/10 });
-  }
-  out.details.push({ key:"xiyong", label:"喜用适配（日干+日支藏干）", score:Math.round(xiyongScore*10)/10, max:10, parts:xyParts });
+  var xiyongScore = obRound1(xyParts.reduce(function(a,p){ return a + p.score; }, 0));
+  out.details.push({ key:"xiyong", label:"喜用适配（日干+日支藏干）", score:xiyongScore, max:10, parts:xyParts });
 
   /* 2) 日柱 6：干 2 + 支 4 */
   var dsR = obStemRel(dr.dayGan, ndg);
   var dbR = obBranchRel(dr.dayZhi, nd, natalSet);
   var dsC = dsR.coef, dbC = dbR.coef;
-  var dayScore = 2 * dsC + 4 * dbC;
-  out.details.push({ key:"day", label:"本命日柱", score:Math.round(dayScore*10)/10, max:6, parts:[
-    {label:"天干"+GAN[dr.dayGan]+" vs 本命"+GAN[ndg]+"·"+dsR.label, base:2, score:Math.round(2*dsC*10)/10, coef:dsC},
-    {label:"地支"+ZHI[dr.dayZhi]+" vs 本命"+ZHI[nd]+"·"+dbR.label, base:4, score:Math.round(4*dbC*10)/10, coef:dbC}] });
+  var dayP1 = obRound1(2*dsC), dayP2 = obRound1(4*dbC);
+  var dayScore = obRound1(dayP1 + dayP2);
+  out.details.push({ key:"day", label:"本命日柱", score:dayScore, max:6, parts:[
+    {label:"天干"+GAN[dr.dayGan]+" vs 本命"+GAN[ndg]+"·"+dsR.label, base:2, score:dayP1, coef:dsC},
+    {label:"地支"+ZHI[dr.dayZhi]+" vs 本命"+ZHI[nd]+"·"+dbR.label, base:4, score:dayP2, coef:dbC}] });
 
   /* 3) 年柱 3：只年支 */
   var yR = obBranchRel(dr.dayZhi, ny, natalSet);
   var yC = yR.coef;
-  var yScore = 3 * yC;
-  out.details.push({ key:"year", label:"本命年支（生肖）", score:Math.round(yScore*10)/10, max:3, coef:yC,
+  var yScore = obRound1(3*yC);
+  out.details.push({ key:"year", label:"本命年支（生肖）", score:yScore, max:3, coef:yC,
     rel:"日支"+ZHI[dr.dayZhi]+" vs 年支"+ZHI[ny]+"·"+yR.label, base:3 });
 
   /* 4) 月柱 3：干 1 + 支 2 */
   var msR = obStemRel(dr.dayGan, nmg);
   var mbR = obBranchRel(dr.dayZhi, nm, natalSet);
   var msC = msR.coef, mbC = mbR.coef;
-  var mScore = 1 * msC + 2 * mbC;
-  out.details.push({ key:"month", label:"本命月柱", score:Math.round(mScore*10)/10, max:3, parts:[
-    {label:"月干 vs "+GAN[nmg]+"·"+msR.label, base:1, score:Math.round(1*msC*10)/10, coef:msC},
-    {label:"月支 vs "+ZHI[nm]+"·"+mbR.label, base:2, score:Math.round(2*mbC*10)/10, coef:mbC}] });
+  var mP1 = obRound1(1*msC), mP2 = obRound1(2*mbC);
+  var mScore = obRound1(mP1 + mP2);
+  out.details.push({ key:"month", label:"本命月柱", score:mScore, max:3, parts:[
+    {label:"月干 vs "+GAN[nmg]+"·"+msR.label, base:1, score:mP1, coef:msC},
+    {label:"月支 vs "+ZHI[nm]+"·"+mbR.label, base:2, score:mP2, coef:mbC}] });
 
-  out.P = Math.round((xiyongScore + dayScore + yScore + mScore) * 10) / 10;
+  out.P = obRound1(xiyongScore + dayScore + yScore + mScore);
   out.M = 22;
   out.clashYear = CHONG_ZHI[ny] === dr.dayZhi;
   out.clashDay = CHONG_ZHI[nd] === dr.dayZhi;
@@ -2319,16 +2321,27 @@ function obSlotClock(zhi, dateStr, lon, tz, dst){
   return { start:start, end:end, mid:mid };
 }
 function obFmtMin(m){ m = ((m % 1440) + 1440) % 1440; return (m<10?"0":"")+Math.floor(m/60)+":"+(m%60<10?"0":"")+(m%60); }
+function _obSegs(s, e){
+  s = ((s % 1440) + 1440) % 1440;
+  e = ((e % 1440) + 1440) % 1440;
+  if (e > s) return [[s, e]];
+  if (e === s) return [[0, 1440]];
+  return [[s, 1440], [0, e]];
+}
 function obOverlap(a1,a2,b1,b2){
-  /* a 为时辰（可能跨午夜），b 为用户窗口；返回最大重叠分钟 */
-  var best = 0;
-  [-1440,0,1440].forEach(function(shift){
-    var s = a1 + shift, e = a2 + shift;
-    if (e < s) return;
-    var lo = Math.max(s,b1), hi = Math.min(e,b2);
-    if (hi > lo) best = Math.max(best, hi-lo);
+  /* a 为时辰（可能跨午夜），b 为用户窗口（b2 可 >1440 表示跨到次日）；
+     两端都拆成 [0,1440) 上的线性段，避免跨午夜时辰被整体平移后漏算。 */
+  var as = _obSegs(a1, a2);
+  var bStart = ((b1 % 1440) + 1440) % 1440, len = b2 - b1;
+  var bs = (bStart + len <= 1440) ? [[bStart, bStart + len]] : [[bStart, 1440], [0, bStart + len - 1440]];
+  var total = 0;
+  as.forEach(function(a){
+    bs.forEach(function(b){
+      var lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]);
+      if (hi > lo) total += hi - lo;
+    });
   });
-  return best;
+  return total;
 }
 function obClockInSlot(min, c){
   var m = ((min % 1440) + 1440) % 1440;

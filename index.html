@@ -2326,11 +2326,11 @@ var OB_SHOU = [9,0,3,6];    /* 守日：春酉 夏子 秋卯 冬午 */
 var OB_PO = {0:9,9:0,6:3,3:6,4:1,1:4,10:7,7:10,2:11,11:2,5:8,8:5}; /* 六破 */
 var OB_SELF_XING = [4,6,9,11]; /* 辰午酉亥自刑 */
 /* 标定版本与分位（V1.0 工程初值，由 tools/calibrate-onboard.js 生成；上线前可重跑） */
-var OB_CAL_VER = "cal-onboard-v1.1";
+var OB_CAL_VER = "cal-onboard-v1.1.1";
 var OB_CAL = {
   none:   [0.1, 11.2, 24.0],   /* 无生辰：样本 P20/P50/P85（P20 实际为 0，下沿取 0.1 以保留零分日的最低档） */
   zodiac: [3.2, 12.2, 25.4],   /* 仅生肖（M=3） */
-  full:   [13.8, 20.0, 29.7]   /* V1.0 完整本命（M=22）；v1.1 修正地支五行索引后重标 */
+  full:   [13.8, 20.1, 29.7]   /* V1.0 完整本命（M=22）；v1.2 分项四舍五入对账后重标 */
 };
 var OB_GRADE_RANK = { "谨慎选择":1, "一般":2, "推荐":3, "优先推荐":4 };
 var OB_RANK_GRADE = { 1:"谨慎选择", 2:"一般", 3:"推荐", 4:"优先推荐" };
@@ -2509,6 +2509,7 @@ function obWxCoefInfo(w, prof){
   return taboo.indexOf(w) >= 0 ? { coef:0.20, label:"忌神" } : { coef:0.5, label:"中性" };
 }
 function obWxCoef(w, prof){ return obWxCoefInfo(w, prof).coef; }
+function obRound1(x){ return Math.round(x * 10) / 10; }
 
 /* 本命适配：V1.0 可用 M=22（喜用10+日柱6+年柱3+月柱3）；仅生肖 M=3；无生辰 M=0 */
 function onboardBirthScore(prof, dr, mode, zodiac){
@@ -2516,10 +2517,12 @@ function onboardBirthScore(prof, dr, mode, zodiac){
   if (mode === "none" || (!prof && mode !== "zodiac")) {
     if (mode === "zodiac" && zodiac != null && zodiac !== "" && !isNaN(+zodiac)) {
       var z = +zodiac;
-      var c = obBranchCoef(dr.dayZhi, z, [z]);
+      var zR = obBranchRel(dr.dayZhi, z, [z]);
+      var c = zR.coef;
       out.P = Math.round(3 * c * 10) / 10;
       out.M = 3;
-      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c });
+      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c, base:3,
+        rel:"日支"+ZHI[dr.dayZhi]+" vs 生肖"+ZHI[z]+"·"+zR.label });
       out.clashYear = CHONG_ZHI[z] === dr.dayZhi;
       return out;
     }
@@ -2529,10 +2532,12 @@ function onboardBirthScore(prof, dr, mode, zodiac){
     var zz = zodiac;
     if ((zz === "" || zz == null || isNaN(+zz)) && prof) zz = prof.pillars.yIdx % 12;
     if (zz !== "" && zz != null && !isNaN(+zz)){
-      var c2 = obBranchCoef(dr.dayZhi, +zz, [+zz]);
+      var zzI = +zz, zR2 = obBranchRel(dr.dayZhi, zzI, [zzI]);
+      var c2 = zR2.coef;
       out.P = Math.round(3 * c2 * 10) / 10; out.M = 3;
-      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c2 });
-      out.clashYear = CHONG_ZHI[+zz] === dr.dayZhi;
+      out.details.push({ key:"year", label:"日支与生肖年支", score:out.P, max:3, coef:c2, base:3,
+        rel:"日支"+ZHI[dr.dayZhi]+" vs 生肖"+ZHI[zzI]+"·"+zR2.label });
+      out.clashYear = CHONG_ZHI[zzI] === dr.dayZhi;
     }
     return out;
   }
@@ -2549,52 +2554,49 @@ function onboardBirthScore(prof, dr, mode, zodiac){
   var mainCoef = 0, otherCoef = 0;
   var mainWx = hidden[0] ? GAN_WX[hidden[0]] : "";
   var mainI = obWxCoefInfo(mainWx, prof);
-  var branchScore = 0;
+  /* 先算每项并各自四舍五入到 1 位，再由分项相加得到小计与 P，保证页面逐项能加平 */
+  var xyParts = [{ label:"日干"+GAN[dr.dayGan]+"·"+dgWx, base:5, coef:dgC, coefWhy:dgI.label, score:obRound1(5*dgC) }];
   if (hidden.length <= 1) {
     mainCoef = mainI.coef;
-    branchScore = 5 * mainCoef;
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"藏干·"+mainWx, base:5, coef:mainCoef, coefWhy:mainI.label, score:obRound1(5*mainCoef) });
   } else {
     mainCoef = mainI.coef;
     var others = hidden.slice(1).map(function(g){ return obWxCoef(GAN_WX[g], prof); });
     otherCoef = others.reduce(function(a,b){ return a + b; }, 0) / others.length;
-    branchScore = 3 * mainCoef + 2 * otherCoef;
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"主气·"+mainWx, base:3, coef:mainCoef, coefWhy:mainI.label, score:obRound1(3*mainCoef) });
+    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"余气（均系）", base:2, coef:Math.round(otherCoef*1000)/1000, coefWhy:"余气均值", score:obRound1(2*otherCoef) });
   }
-  var xiyongScore = 5 * dgC + branchScore;
-  var xyParts = [{ label:"日干"+GAN[dr.dayGan]+"·"+dgWx, base:5, coef:dgC, coefWhy:dgI.label, score:Math.round(5*dgC*10)/10 }];
-  if (hidden.length <= 1) {
-    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"藏干·"+mainWx, base:5, coef:mainCoef, coefWhy:mainI.label, score:Math.round(5*mainCoef*10)/10 });
-  } else {
-    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"主气·"+mainWx, base:3, coef:mainCoef, coefWhy:mainI.label, score:Math.round(3*mainCoef*10)/10 });
-    xyParts.push({ label:"日支"+ZHI[dr.dayZhi]+"余气（均系）", base:2, coef:Math.round(otherCoef*1000)/1000, coefWhy:"余气均值", score:Math.round(2*otherCoef*10)/10 });
-  }
-  out.details.push({ key:"xiyong", label:"喜用适配（日干+日支藏干）", score:Math.round(xiyongScore*10)/10, max:10, parts:xyParts });
+  var xiyongScore = obRound1(xyParts.reduce(function(a,p){ return a + p.score; }, 0));
+  out.details.push({ key:"xiyong", label:"喜用适配（日干+日支藏干）", score:xiyongScore, max:10, parts:xyParts });
 
   /* 2) 日柱 6：干 2 + 支 4 */
   var dsR = obStemRel(dr.dayGan, ndg);
   var dbR = obBranchRel(dr.dayZhi, nd, natalSet);
   var dsC = dsR.coef, dbC = dbR.coef;
-  var dayScore = 2 * dsC + 4 * dbC;
-  out.details.push({ key:"day", label:"本命日柱", score:Math.round(dayScore*10)/10, max:6, parts:[
-    {label:"天干"+GAN[dr.dayGan]+" vs 本命"+GAN[ndg]+"·"+dsR.label, base:2, score:Math.round(2*dsC*10)/10, coef:dsC},
-    {label:"地支"+ZHI[dr.dayZhi]+" vs 本命"+ZHI[nd]+"·"+dbR.label, base:4, score:Math.round(4*dbC*10)/10, coef:dbC}] });
+  var dayP1 = obRound1(2*dsC), dayP2 = obRound1(4*dbC);
+  var dayScore = obRound1(dayP1 + dayP2);
+  out.details.push({ key:"day", label:"本命日柱", score:dayScore, max:6, parts:[
+    {label:"天干"+GAN[dr.dayGan]+" vs 本命"+GAN[ndg]+"·"+dsR.label, base:2, score:dayP1, coef:dsC},
+    {label:"地支"+ZHI[dr.dayZhi]+" vs 本命"+ZHI[nd]+"·"+dbR.label, base:4, score:dayP2, coef:dbC}] });
 
   /* 3) 年柱 3：只年支 */
   var yR = obBranchRel(dr.dayZhi, ny, natalSet);
   var yC = yR.coef;
-  var yScore = 3 * yC;
-  out.details.push({ key:"year", label:"本命年支（生肖）", score:Math.round(yScore*10)/10, max:3, coef:yC,
+  var yScore = obRound1(3*yC);
+  out.details.push({ key:"year", label:"本命年支（生肖）", score:yScore, max:3, coef:yC,
     rel:"日支"+ZHI[dr.dayZhi]+" vs 年支"+ZHI[ny]+"·"+yR.label, base:3 });
 
   /* 4) 月柱 3：干 1 + 支 2 */
   var msR = obStemRel(dr.dayGan, nmg);
   var mbR = obBranchRel(dr.dayZhi, nm, natalSet);
   var msC = msR.coef, mbC = mbR.coef;
-  var mScore = 1 * msC + 2 * mbC;
-  out.details.push({ key:"month", label:"本命月柱", score:Math.round(mScore*10)/10, max:3, parts:[
-    {label:"月干 vs "+GAN[nmg]+"·"+msR.label, base:1, score:Math.round(1*msC*10)/10, coef:msC},
-    {label:"月支 vs "+ZHI[nm]+"·"+mbR.label, base:2, score:Math.round(2*mbC*10)/10, coef:mbC}] });
+  var mP1 = obRound1(1*msC), mP2 = obRound1(2*mbC);
+  var mScore = obRound1(mP1 + mP2);
+  out.details.push({ key:"month", label:"本命月柱", score:mScore, max:3, parts:[
+    {label:"月干 vs "+GAN[nmg]+"·"+msR.label, base:1, score:mP1, coef:msC},
+    {label:"月支 vs "+ZHI[nm]+"·"+mbR.label, base:2, score:mP2, coef:mbC}] });
 
-  out.P = Math.round((xiyongScore + dayScore + yScore + mScore) * 10) / 10;
+  out.P = obRound1(xiyongScore + dayScore + yScore + mScore);
   out.M = 22;
   out.clashYear = CHONG_ZHI[ny] === dr.dayZhi;
   out.clashDay = CHONG_ZHI[nd] === dr.dayZhi;
@@ -2639,16 +2641,27 @@ function obSlotClock(zhi, dateStr, lon, tz, dst){
   return { start:start, end:end, mid:mid };
 }
 function obFmtMin(m){ m = ((m % 1440) + 1440) % 1440; return (m<10?"0":"")+Math.floor(m/60)+":"+(m%60<10?"0":"")+(m%60); }
+function _obSegs(s, e){
+  s = ((s % 1440) + 1440) % 1440;
+  e = ((e % 1440) + 1440) % 1440;
+  if (e > s) return [[s, e]];
+  if (e === s) return [[0, 1440]];
+  return [[s, 1440], [0, e]];
+}
 function obOverlap(a1,a2,b1,b2){
-  /* a 为时辰（可能跨午夜），b 为用户窗口；返回最大重叠分钟 */
-  var best = 0;
-  [-1440,0,1440].forEach(function(shift){
-    var s = a1 + shift, e = a2 + shift;
-    if (e < s) return;
-    var lo = Math.max(s,b1), hi = Math.min(e,b2);
-    if (hi > lo) best = Math.max(best, hi-lo);
+  /* a 为时辰（可能跨午夜），b 为用户窗口（b2 可 >1440 表示跨到次日）；
+     两端都拆成 [0,1440) 上的线性段，避免跨午夜时辰被整体平移后漏算。 */
+  var as = _obSegs(a1, a2);
+  var bStart = ((b1 % 1440) + 1440) % 1440, len = b2 - b1;
+  var bs = (bStart + len <= 1440) ? [[bStart, bStart + len]] : [[bStart, 1440], [0, bStart + len - 1440]];
+  var total = 0;
+  as.forEach(function(a){
+    bs.forEach(function(b){
+      var lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]);
+      if (hi > lo) total += hi - lo;
+    });
   });
-  return best;
+  return total;
 }
 function obClockInSlot(min, c){
   var m = ((min % 1440) + 1440) % 1440;
@@ -2813,7 +2826,7 @@ var S = {
   /* v6.2 嫁娶：双方生辰（date/time/city）、核心事项、翁姑在世（周堂回避条件） */
   brideBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, groomBirth:{date:"",time:"",city:"",cal:"solar",lunar:null}, mact:"拜堂", wengu:"both",
   /* 入职择时 v1.0（方案 v0.3） */
-  onboardMode:"pickDate", onboardDateMode:"range", onboardWinStart:"07:00", onboardWinEnd:"11:00", onboardFixed:"09:30", onboardBirthMode:"full", onboardZodiac:"", onboardFolkStrict:false, onboardOpen:"",
+  onboardMode:"pickDate", onboardDateMode:"range", onboardSkipWeekend:true, onboardWinStart:"07:00", onboardWinEnd:"11:00", onboardFixed:"09:30", onboardBirthMode:"full", onboardZodiac:"", onboardFolkStrict:false, onboardOpen:"",
   /* 自用阶段默认：1990-02-13 申时，求财，能力验证 */
   birthDate:"1990-02-13", birthTime:"15:30", birthHour:"", birthCity:"", birthCal:"solar", birthLunar:null, gender:"f", job:"money", topic:"cap"
 };
@@ -5438,6 +5451,7 @@ function obEnsureState(){
   if (S.scene !== "onboard") return;
   if (!S.onboardMode) S.onboardMode = "pickDate";
   if (!S.onboardDateMode) S.onboardDateMode = "range";
+  if (S.onboardSkipWeekend == null) S.onboardSkipWeekend = true;
   if (!S.onboardWinStart) S.onboardWinStart = "07:00";
   if (!S.onboardWinEnd) S.onboardWinEnd = "11:00";
   if (!S.onboardFixed) S.onboardFixed = "09:30";
@@ -5458,7 +5472,11 @@ function obDateList(){
       (S.cands || []).forEach(function(c){ if (c && validDate(c.date) && !seen[c.date]) { seen[c.date]=1; out.push(c.date); } });
       return out.sort();
     }
-    return dateRangeDates();
+    var ds = dateRangeDates();
+    if (S.onboardSkipWeekend !== false) {
+      ds = ds.filter(function(d){ var wd = new Date(d + "T00:00:00Z").getUTCDay(); return wd !== 0 && wd !== 6; });
+    }
+    return ds;
   }
   var a = validDate(S.date) ? S.date : todayStr();
   return [a];
@@ -5483,11 +5501,11 @@ function obOpts(fixedDate){
 function obValidate(){
   if (!validDate(S.date)) { toast("请先选择日期"); return false; }
   var dates = obDateList();
-  if (!dates.length) { toast("请至少选择一个日期"); return false; }
+  if (!dates.length) { toast((S.onboardMode === "pickDate" && S.onboardDateMode === "range") ? "所选区间只有周六日；可关闭「跳过周六日」或改用公司给的若干天" : "请至少选择一个日期"); return false; }
   if (dates.length > 60) { toast("最多同时比较 60 天"); return false; }
   var win = obWindow();
   if (win.endMin - win.startMin < 30) { toast("报到时间窗口至少要有 30 分钟"); return false; }
-  if (S.onboardBirthMode === "full" && !validDate(S.birthDate)) { toast("请选择出生日期与时辰，或改为无生辰/仅生肖"); return false; }
+  if (S.onboardBirthMode === "full" && (!validDate(S.birthDate) || !/^\d{1,2}:\d{2}$/.test(S.birthTime || ""))) { toast("请选择出生日期与时辰，或改为无生辰/仅生肖"); return false; }
   if (S.onboardBirthMode === "zodiac" && (S.onboardZodiac === "" || S.onboardZodiac == null)) { toast("请选择生肖"); return false; }
   return true;
 }
@@ -5509,9 +5527,9 @@ function obCompute(){
   var active = allSorted.filter(function(r){ return !r.excludeAuto; });
   var excluded = allSorted.filter(function(r){ return r.excludeAuto; });
   S._obResult = {
-    mode:S.onboardMode, dateMode:S.onboardDateMode, dates:dates, rows:rows,
+    mode:S.onboardMode, dateMode:S.onboardDateMode, skipWeekend:(S.onboardSkipWeekend !== false), dates:dates, rows:rows,
     active:active, excluded:excluded, opts:opts, lon:lon,
-    versions:{ algo:"onboard-1.1", rules:"方案v0.3·日期去奇门", cal:OB_CAL_VER }
+    versions:{ algo:"onboard-1.1.1", rules:"方案v0.3·日期去奇门", cal:OB_CAL_VER }
   };
   return S._obResult;
 }
@@ -5629,12 +5647,15 @@ function obDateDetail(r, includeSlots){
   var dr = r.dr, bs = r.bs;
   var goodG = dr.good.filter(function(x){ return OB_G_NAMES.indexOf(x.name) >= 0; });
   var goodW = dr.good.filter(function(x){ return OB_W_NAMES.indexOf(x.name) >= 0; });
+  var gRaw = goodG.reduce(function(a,x){ return a + x.w; }, 0);
+  var wRaw = goodW.reduce(function(a,x){ return a + x.w; }, 0);
+  var groupMap = { year_break:"岁破", month_sha:"月三煞（劫煞/灾煞/月煞）", month_xing:"月刑", month_yan:"月厌", si_fei:"四废", wu_mu:"五墓", day_officer:"大时/天吏", month_break:"月破", wangwang:"往亡", si_li:"四离", si_jue:"四绝" };
   function goodList(list){
     if (!list.length) return '<span class="ob-dtl-none">未命中（0 分）</span>';
     return list.map(function(x){ return '<span class="ob-dtl-item hit">'+x.name+' +'+x.w+'</span>'; }).join("");
   }
   var badHtml = dr.bad.length
-    ? dr.bad.map(function(x){ return '<span class="ob-dtl-item bad">'+x.name+' '+x.delta+' 分（'+x.group+'）</span>'; }).join("")
+    ? dr.bad.map(function(x){ return '<span class="ob-dtl-item bad">'+x.name+' '+x.delta+' 分（同组：'+(groupMap[x.group]||x.group)+'）</span>'; }).join("")
     : '<span class="ob-dtl-none">未命中重忌（0 分）</span>';
   var hardHtml = dr.hard.length
     ? dr.hard.map(function(x){ return '<span class="ob-dtl-item bad">'+x.name+'（A 级资格忌，不重复扣分）</span>'; }).join("")
@@ -5668,7 +5689,9 @@ function obDateDetail(r, includeSlots){
       '<div class="ob-dtl-formula"><b>关系系数表：</b>天干 五合 0.8、相生/比和 0.7、平 0.5、相克 0.25、冲 0；地支 冲 0、刑/害 0.25、破 0.2、六合 0.9、三合全 1.0、半合 0.7、拱合 0.5、同支 0.8（辰午酉亥自刑 0.25）、相生 0.65、相克按平 0.5、平 0.5。负面优先（冲>刑>害>破），无负面取最高正面，不判合化。</div>'+
       '<div class="ob-dtl-formula">权重来源：方案 v0.3 的工程权重（日课 50 为主、本命 22 为辅），用于同一候选池内相对比较，不是古籍固定分数，也不是吉凶概率。</div>'+
       factsHtml+
-      '<div class="ob-dtl-formula">P = 喜用 '+((bs.details[0]||{}).score||0)+' + 日柱 '+((bs.details[1]||{}).score||0)+' + 年支 '+((bs.details[2]||{}).score||0)+' + 月柱 '+((bs.details[3]||{}).score||0)+' = '+r.P+' / '+r.M+'</div>'+
+      (bs.mode === 'zodiac'
+        ? '<div class="ob-dtl-formula">仅生肖模式 M=3：只看日支与生肖年支的关系，不计日干/喜用/日柱/月柱。</div><div class="ob-dtl-formula">P = 生肖年支适配 '+r.P+' / 3</div>'
+        : '<div class="ob-dtl-formula">P = 喜用 '+((bs.details[0]||{}).score||0)+' + 日柱 '+((bs.details[1]||{}).score||0)+' + 年支 '+((bs.details[2]||{}).score||0)+' + 月柱 '+((bs.details[3]||{}).score||0)+' = '+r.P+' / '+r.M+'</div>')+
       (bs.clashYear||bs.clashDay ? '<div class="ob-dtl-formula"><b>个人冲忌：</b>'+(bs.clashYear?'日支冲本命年支 ':'')+(bs.clashDay?'日支冲本命日支':'')+'</div>' : '');
   }
 
@@ -5679,8 +5702,8 @@ function obDateDetail(r, includeSlots){
     '<div class="ob-dtl-sec"><div class="ob-dtl-h">① 日课 D = '+dr.D+' / 50</div>'+
       '<div class="ob-dtl-formula">B 建除 '+dr.B+' + G 通用吉神 '+dr.G+' + W 赴任专用 '+dr.W+' + F 重忌 '+dr.F+' ；日课 = max(0, min(50, B+G+W+F)) = '+dr.D+'</div>'+
       '<div class="ob-dtl-sub"><b>建除</b> '+dr.jian+'日 '+dr.B+' / 15</div>'+
-      '<div class="ob-dtl-sub"><b>G 通用吉神（封顶 15）</b> '+dr.G+' 分<div class="ob-dtl-items">'+goodList(goodG)+'</div></div>'+
-      '<div class="ob-dtl-sub"><b>W 赴任专用（封顶 20）</b> '+dr.W+' 分<div class="ob-dtl-items">'+goodList(goodW)+'</div></div>'+
+      '<div class="ob-dtl-sub"><b>G 通用吉神（封顶 15）</b> '+dr.G+' 分'+(gRaw>dr.G?'<span class="ob-dtl-none">（命中合计 '+gRaw+'，封顶后 '+dr.G+'）</span>':'')+'<div class="ob-dtl-items">'+goodList(goodG)+'</div></div>'+
+      '<div class="ob-dtl-sub"><b>W 赴任专用（封顶 20）</b> '+dr.W+' 分'+(wRaw>dr.W?'<span class="ob-dtl-none">（命中合计 '+wRaw+'，封顶后 '+dr.W+'）</span>':'')+'<div class="ob-dtl-items">'+goodList(goodW)+'</div></div>'+
       '<div class="ob-dtl-sub"><b>F 重忌（同源去重后 '+dr.majorCount+' 项）</b> '+dr.F+' 分<div class="ob-dtl-items">'+badHtml+'</div></div>'+
       '<div class="ob-dtl-sub"><b>A 级硬忌</b><div class="ob-dtl-items">'+hardHtml+'</div></div>'+
       '<div class="ob-dtl-sub"><b>民俗提示</b><div class="ob-dtl-items">'+folkHtml+'</div></div>'+
@@ -5757,7 +5780,9 @@ function vOnboard(){
     } else {
       dateBody += '<div class="field"><label class="field-lbl" for="f-date">开始日期</label><input class="input" type="date" id="f-date" value="'+(S.date||'')+'"></div>'+
         '<div class="field"><label class="field-lbl" for="f-dateEnd">结束日期</label><input class="input" type="date" id="f-dateEnd" min="'+(S.date||'')+'" value="'+(S.dateEnd||S.date||'')+'">'+
-        (rangeTooLong()?'<p class="err-tip">起止超过 60 天，只按前 60 天计算。</p>':'<p class="hint">最多同时比较 60 天；自动选日时 A 级强忌会排除。</p>')+'</div>';
+        '<div class="chips"><div class="chip '+(S.onboardSkipWeekend!==false?'on':'')+'" id="f-ob-skipweekend">跳过周六日'+(S.onboardSkipWeekend!==false?' · 已启用':'')+'</div></div>'+
+        '<p class="hint">自动选日默认跳过周六日；公司给的若干天固定候选不删周末。最多同时比较 60 天；自动选日时 A 级强忌会排除。</p>'+
+        (rangeTooLong()?'<p class="err-tip">起止超过 60 天，只按前 60 天计算。</p>':'')+'</div>';
     }
   } else {
     dateBody += '<div class="field"><label class="field-lbl" for="f-date">'+(mode==='pickTime'?'已定报到日期':'公司确定的报到日期')+'</label><input class="input" type="date" id="f-date" value="'+(S.date||'')+'"></div>';
@@ -5839,7 +5864,8 @@ function vOnboardResult(){
     '<h2 class="sect-title">'+({pickDate:"帮我选入职日期",pickTime:"帮我选报到时间",fixed:"评估已确定时间"}[res.mode]||"入职择时")+'</h2>'+
     '<div class="ob-subline">'+(res.mode==='pickDate'&&res.dateMode==='range'?(res.dates[0]+' 至 '+res.dates[res.dates.length-1]):res.dates.join('、'))+
       ' · '+(S.city||'基准120°')+' · 时区 UTC'+(o.tz>=0?'+':'')+o.tz+(o.dst?' · 夏令时':'')+
-      ' · 窗口 '+obFmtHM(o.startMin)+'–'+obFmtHM(o.endMin)+'</div>'+
+      ' · 窗口 '+obFmtHM(o.startMin)+'–'+obFmtHM(o.endMin)+
+      (res.mode==='pickDate'&&res.dateMode==='range'&&res.skipWeekend?' · 已跳过周六日':'')+'</div>'+
     '<div class="ob-ver">算法 '+v.algo+' · 规则 '+v.rules+' · 标定 '+v.cal+' · 本命口径 '+({none:'无生辰 M=0',zodiac:'仅生肖 M=3',full:'完整本命 M=22'}[o.birthMode])+'</div>'+
     '</div>';
   var html = header;
@@ -5873,7 +5899,7 @@ function vOnboardResult(){
           return '<div class="ob-cmp clickable'+(idx===0?' top':'')+'" onclick="obToggleDetail(\'date:'+r.date+'\')">'+
             '<div class="ob-cmp-hd"><b>'+shortDate(r.date)+'</b><span class="ob-grade sm '+obGradeClass(r.grade)+'">'+r.grade+'</span></div>'+
             '<div class="ob-cmp-nums"><span><i>日期分</i> '+r.N+'</span><span><i>日课</i> '+r.dr.D+'</span><span><i>本命</i> '+r.P+'/'+r.M+'</span><span><i>最高时辰</i> '+(sn?sn.total:'—')+'</span></div>'+
-            '<div class="ob-cmp-meta">'+r.dr.jian+'日'+(sn?(' · '+sn.name+' 第'+(sn.rank==null?'–':sn.rank)+'名'):'')+(sn?'<br>时辰总分 '+sn.total+'（N '+r.N+' + Q '+sn.q+'）':'')+'</div>'+
+            '<div class="ob-cmp-meta">'+r.dr.jian+'日'+(sn?(' · '+sn.name+(sn.rank==null?' 不排名':' 第'+sn.rank+'名')):'')+(sn?'<br>时辰总分 '+sn.total+'（N '+r.N+' + Q '+sn.q+'）':'')+'</div>'+
             (tag.length?'<div class="ob-tags">'+tag.map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div>':'')+
             '<div class="ob-cmp-hint">点击看评分明细</div>'+
             '</div>';
@@ -6866,6 +6892,8 @@ function bind(){
   document.querySelectorAll("[data-obdatemode]").forEach(function(el){
     el.onclick = function(){ S.onboardDateMode = el.dataset.obdatemode; _dayCache = {}; render(true); };
   });
+  var osw = document.getElementById("f-ob-skipweekend");
+  if (osw) osw.onclick = function(){ S.onboardSkipWeekend = !(S.onboardSkipWeekend !== false); _dayCache = {}; render(true); };
   document.querySelectorAll("[data-obbirth]").forEach(function(el){
     el.onclick = function(){ S.onboardBirthMode = el.dataset.obbirth; _dayCache = {}; render(true); };
   });
@@ -6963,7 +6991,10 @@ function saveOnboardRecord(){
   var topRanked = top ? obRankSlots(top) : [];
   var topSlot = topRanked.filter(function(x){ return x.rank != null; })[0] || topRanked[0] || null;
   var modeLbl = ({pickDate:"帮我选入职日期",pickTime:"帮我选报到时间",fixed:"评估已确定时间"}[res.mode]||"入职择时");
-  var topScore = res.mode === 'pickDate' ? (top ? top.N : "") : (topSlot ? topSlot.total : (top ? top.N : ""));
+  var topScore = res.mode === 'pickDate' ? (topSlot ? topSlot.total : (top ? top.N : "")) : (topSlot ? topSlot.total : (top ? top.N : ""));
+  var topScoreLabel = res.mode === 'pickDate'
+    ? (topSlot ? ("最高时辰总分 "+topSlot.total+" / 100 · 日期分 "+top.N+" / 80") : ((top ? top.N : "")+" / 80 分"))
+    : (topSlot ? (topSlot.total+" / 100 分") : ((top ? top.N : "")+" / 80 分"));
   var topSay = top ? (modeLbl+"；"+top.grade+"；日期分 "+top.N+"/80（日课 "+top.dr.D+"/50 · 本命 "+top.P+"/"+top.M+"）"+(topSlot ? (res.mode==='pickDate'?'；最高时辰 ':'；时段 ')+topSlot.name+" 总分 "+topSlot.total+"（Q "+topSlot.q+"）" : "")) : "";
   var rec = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
@@ -6972,11 +7003,11 @@ function saveOnboardRecord(){
     cands: (S.cands||[]).slice(), cand:[], timeMode:"range", city:S.city||"", zhi:"", form:S.form, role:S.role, dir:"",
     tz:(S.tz==null?8:S.tz), dst:!!S.dst, optFolk:!S.onboardFolkStrict, optLiyue:true,
     birthDate:S.birthDate||"", birthTime:S.birthTime||"", birthHour:S.birthHour||"", birthCity:S.birthCity||"", birthCal:S.birthCal||"solar", birthLunar:S.birthLunar||null,
-    best: top ? { name:(topSlot?topSlot.name:"无首选"), t:(topSlot?topSlot.clockT:top.date), score:topScore, say:topSay, date:top.date } : { name:"无首选", t:"", score:"", say:modeLbl+"：全部候选日期命中强忌，不强行生成首选。", date:res.dates[0]||"" },
-    rows: rows.slice(0,8).map(function(r){ return { name:r.grade+" · "+r.dr.jian+"日", t:"日期分 "+r.N+"/80"+(r.dr.hard.length?" · 硬忌":""), score:r.N, date:r.date }; }),
+    best: top ? { name:(topSlot?topSlot.name:"无首选"), t:(topSlot?topSlot.clockT:top.date), score:topScore, scoreLabel:topScoreLabel, say:topSay, date:top.date } : { name:"无首选", t:"", score:"", say:modeLbl+"：全部候选日期命中强忌，不强行生成首选。", date:res.dates[0]||"" },
+    rows: rows.slice(0,8).map(function(r){ return { name:r.grade+" · "+r.dr.jian+"日", t:"日期分 "+r.N+"/80"+(r.dr.hard.length?" · 硬忌":""), score:r.N, scoreLabel:"日期分 "+r.N+"/80", date:r.date }; }),
     accurate:"pending", passed:"pending", chosen:"", feeling:"", feedback:"",
     onboard:{
-      mode:res.mode, dateMode:res.dateMode, winStart:S.onboardWinStart, winEnd:S.onboardWinEnd,
+      mode:res.mode, dateMode:res.dateMode, skipWeekend:S.onboardSkipWeekend !== false, winStart:S.onboardWinStart, winEnd:S.onboardWinEnd,
       fixed:S.onboardFixed, birthMode:S.onboardBirthMode, zodiac:S.onboardZodiac, folkStrict:!!S.onboardFolkStrict,
       versions:JSON.parse(JSON.stringify(res.versions||{})),
       details: rows.map(obResultSummaryRow)
@@ -7031,6 +7062,7 @@ function restoreRecord(id){
     var ob = r.onboard || {};
     S.onboardMode = ob.mode || "pickDate";
     S.onboardDateMode = ob.dateMode || "range";
+    S.onboardSkipWeekend = (ob.skipWeekend == null) ? false : !!ob.skipWeekend;
     S.onboardWinStart = ob.winStart || "07:00";
     S.onboardWinEnd = ob.winEnd || "11:00";
     S.onboardFixed = ob.fixed || "09:30";
@@ -7075,14 +7107,14 @@ function vHistory(){
         opts.map(function(o){ return '<option value="'+o[0]+'" '+(val===o[0]?"selected":"")+'>'+o[1]+'</option>'; }).join("") +
         '</select>';
     };
-    var rowsLine = (r.rows||[]).map(function(x){ return (x.date ? shortDate(x.date)+" " : "") + x.name+" "+x.score; }).join(" · ");
+    var rowsLine = (r.rows||[]).map(function(x){ return (x.date ? shortDate(x.date)+" " : "") + x.name+" "+(x.scoreLabel || x.score); }).join(" · ");
     var d = new Date(r.savedAt || Date.now());
     var when = isNaN(d.getTime()) ? "" : d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
     var best = r.best || { name:"", t:"", score:"", say:"" };
     var chosenOpts = [{ v:"", n:"待定" }];
     var seenChosen = {};
     /* 选项值带日期：跨天记录里同名同时辰的格子不会合并成一项 */
-    function pushChosen(x, sc){ var v = (x.date?x.date+" ":"")+x.name+" "+x.t; if (seenChosen[v]) return; seenChosen[v]=1; chosenOpts.push({ v:v, n:(x.date?shortDate(x.date)+" ":"")+x.name+" "+x.t+(sc!=null?" "+sc+"分":"") }); }
+    function pushChosen(x, sc){ var v = (x.date?x.date+" ":"")+x.name+" "+x.t; if (seenChosen[v]) return; seenChosen[v]=1; chosenOpts.push({ v:v, n:(x.date?shortDate(x.date)+" ":"")+x.name+" "+x.t+(x.scoreLabel?" "+x.scoreLabel:(sc!=null?" "+sc+"分":"")) }); }
     if (best.name) pushChosen(best, best.score);
     (r.rows||[]).forEach(function(x){ pushChosen(x, x.score); });
     if (r.chosen && !seenChosen[r.chosen]) { seenChosen[r.chosen]=1; chosenOpts.push({ v:r.chosen, n:r.chosen }); }
@@ -7094,7 +7126,7 @@ function vHistory(){
       : `${when} 保存 · ${fmtDate(r.date)} · ${r.city||"基准120°"} · ${(SCENE_META[r.scene]||{}).title||"择时"}`;
     return `<div class="card hist-card">
       <div class="hist-meta">${metaLine}</div>
-      <div class="hist-best">${best.name} ${best.t} <span>${best.score} 分</span></div>
+      <div class="hist-best">${best.name} ${best.t} <span>${best.scoreLabel || (best.score + " 分")}</span></div>
       <div class="hist-rows">备选：${escapeHtml(rowsLine)}<br>${escapeHtml(best.say)}</div>
       <div class="hist-fb">
         <label>最终定的时段${chosenSel}</label>

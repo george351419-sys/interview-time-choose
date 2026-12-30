@@ -175,6 +175,37 @@ const optsNone=extra=>Object.assign({tz:8,birthMode:'none',startMin:420,endMin:6
     `喜用part=${JSON.stringify(xy)} basis=${JSON.stringify(bs.basis)}`);
 })();
 
+/* T25 跨午夜窗口：子时覆盖不能被漏算 */
+(()=>{
+  const q1=a.onboardSlots('2027-01-06',120,{tz:8,startMin:1320,endMin:1560}); // 22:00–02:00
+  const zi=q1.slots.filter(x=>x.name==='子时')[0], chou=q1.slots.filter(x=>x.name==='丑时')[0];
+  const q2=a.onboardSlots('2027-01-06',120,{tz:8,startMin:0,endMin:120});     // 00:00–02:00
+  const zi2=q2.slots.filter(x=>x.name==='子时')[0], chou2=q2.slots.filter(x=>x.name==='丑时')[0];
+  ok('T25 跨午夜窗口子/丑时重叠正确：22–02 子120/丑55，00–02 子65/丑55',
+    zi && zi.overlap===120 && chou && chou.overlap===55 && zi2 && zi2.overlap===65 && chou2 && chou2.overlap===55 &&
+    zi.eligible && zi2.eligible && chou.eligible && chou2.eligible,
+    `22–02 子${zi&&zi.overlap}/丑${chou&&chou.overlap}；00–02 子${zi2&&zi2.overlap}/丑${chou2&&chou2.overlap}`);
+})();
+
+/* T26 仅生肖也有基数/关系系数可核对 */
+(()=>{
+  const dr=a.onboardDayRules('2027-01-04',120,{tz:8});
+  const bs=a.onboardBirthScore(prof,dr,'zodiac',dr.dayZhi);
+  const d=bs.details[0];
+  ok('T26 仅生肖明细带 base=3、coef=0.8、关系标签', !!d && d.base===3 && Math.abs(d.coef-0.8)<1e-9 && /同支/.test(d.rel||'') && Math.abs(bs.P-2.4)<0.01,
+    d?`${d.rel} 3×${d.coef}=${d.score}`:'no detail');
+})();
+
+/* T27 分项四舍五入后能逐级加平 */
+(()=>{
+  const dr=a.onboardDayRules('2027-01-06',120,{tz:8});
+  const bs=a.onboardBirthScore(prof,dr,'full');
+  const secSum=Math.round(bs.details.reduce((x,d)=>x+d.score,0)*10)/10;
+  let partOk=true;
+  bs.details.forEach(d=>{ if(d.parts){ const ps=Math.round(d.parts.reduce((x,p)=>x+p.score,0)*10)/10; if(Math.abs(ps-d.score)>1e-9) partOk=false; } });
+  ok('T27 本命分项与 P 可加平：part→分项→P', partOk && Math.abs(secSum-bs.P)<1e-9, `P=${bs.P} secSum=${secSum} details=${bs.details.map(x=>x.score).join('+')}`);
+})();
+
 /* T21 冲生肖固定日提示且不淘汰 */
 (()=>{
   const z=prof.pillars.yIdx%12;
